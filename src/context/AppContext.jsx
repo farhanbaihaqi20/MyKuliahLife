@@ -99,14 +99,10 @@ const reconcileUserData = (cloudData, cached, userId) => {
   const mergedUnlocked = Array.from(new Set([...cloudUnlocked, ...cachedUnlocked, finalSem])).sort((a, b) => a - b);
   cloudData.unlockedSemesters = mergedUnlocked;
 
-  // 4. Reconcile Budget (if cloud total is default 1500000 but local has custom total)
+  // 4. Reconcile Budget (Cloud is authoritative for logged-in user)
   if (cloudData.budget) {
-    if (cached?.budget && Number(cloudData.budget.totalBudget) === 1500000 && Number(cached.budget.totalBudget) && Number(cached.budget.totalBudget) !== 1500000) {
-      cloudData.budget.totalBudget = Number(cached.budget.totalBudget);
-      healingPayload.monthlyBudget = Number(cached.budget.totalBudget);
-      needsCloudHealing = true;
-    }
-    const tot = Number(cloudData.budget.totalBudget) || 1500000;
+    const tot = Number(cloudData.budget.totalBudget) > 0 ? Number(cloudData.budget.totalBudget) : 1000000;
+    cloudData.budget.totalBudget = tot;
     cloudData.budget.categories = normalizeBudgetCategories(cloudData.budget.categories, tot);
   }
   if (Array.isArray(cloudData.transactions)) {
@@ -450,6 +446,132 @@ export const AppProvider = ({ children }) => {
     };
   }, []);
 
+  // Multi-Device Realtime Synchronization (Supabase Realtime)
+  useEffect(() => {
+    if (!isSupabaseConfigured() || !supabase || !user?.id) return;
+
+    const channel = supabase
+      .channel(`realtime:user_profile_${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'profiles',
+          filter: `id=eq.${user.id}`
+        },
+        (payload) => {
+          if (!payload.new) return;
+          const updatedProf = payload.new;
+
+          setData(prev => {
+            const newTotalBudget = updatedProf.monthly_budget !== null && updatedProf.monthly_budget !== undefined && !isNaN(Number(updatedProf.monthly_budget))
+              ? Number(updatedProf.monthly_budget)
+              : (prev.budget?.totalBudget || 1000000);
+
+            const rawCats = updatedProf.budget_categories || prev.budget?.categories;
+            const updatedCategories = normalizeBudgetCategories(rawCats, newTotalBudget);
+
+            const nextData = {
+              ...prev,
+              activeSemester: updatedProf.active_semester || prev.activeSemester,
+              unlockedSemesters: updatedProf.unlocked_semesters || prev.unlockedSemesters,
+              budget: {
+                ...prev.budget,
+                totalBudget: newTotalBudget,
+                startDayOfMonth: updatedProf.start_day_of_month || prev.budget?.startDayOfMonth || 1,
+                categories: updatedCategories
+              },
+              profile: {
+                ...prev.profile,
+                fullName: updatedProf.full_name || prev.profile?.fullName,
+                university: updatedProf.university || prev.profile?.university,
+                major: updatedProf.major || prev.profile?.major,
+                targetGpa: Number(updatedProf.target_gpa) || prev.profile?.targetGpa,
+                semester: updatedProf.active_semester || prev.profile?.semester,
+                avatarUrl: updatedProf.avatar_url !== undefined ? updatedProf.avatar_url : prev.profile?.avatarUrl
+              }
+            };
+
+            saveLocalData(nextData, user.id);
+            return nextData;
+          });
+
+          setSyncStatus({
+            mode: 'online',
+            message: 'Tersinkron Realtime Antar-Perangkat',
+            lastSynced: new Date().toLocaleTimeString('id-ID')
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user?.id]);
+
+  // Auto-refresh when tab/window is focused or becomes visible across devices
+  useEffect(() => {
+    if (!user?.id || !isSupabaseConfigured()) return;
+
+    let lastFetchTime = Date.now();
+
+    const handleVisibilityOrFocus = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        const now = Date.now();
+        if (now - lastFetchTime < 5000) return; // Throttle 5 seconds
+        lastFetchTime = now;
+
+        try {
+          const rawCloudData = await dataSyncService.loadUserData(user.id);
+          if (rawCloudData) {
+            setData(prev => {
+              const newTotalBudget = Number(rawCloudData.budget?.totalBudget) || prev.budget?.totalBudget;
+              const newCats = normalizeBudgetCategories(rawCloudData.budget?.categories, newTotalBudget);
+
+              const merged = {
+                ...prev,
+                budget: {
+                  ...prev.budget,
+                  totalBudget: newTotalBudget,
+                  startDayOfMonth: rawCloudData.budget?.startDayOfMonth || prev.budget?.startDayOfMonth,
+                  categories: newCats
+                },
+                profile: {
+                  ...prev.profile,
+                  ...rawCloudData.profile
+                },
+                accounts: rawCloudData.accounts && rawCloudData.accounts.length > 0 ? rawCloudData.accounts : prev.accounts,
+                transactions: rawCloudData.transactions && rawCloudData.transactions.length > 0 ? rawCloudData.transactions : prev.transactions,
+                bills: rawCloudData.bills && rawCloudData.bills.length > 0 ? rawCloudData.bills : prev.bills,
+                savingsTargets: rawCloudData.savingsTargets && rawCloudData.savingsTargets.length > 0 ? rawCloudData.savingsTargets : prev.savingsTargets
+              };
+
+              saveLocalData(merged, user.id);
+              return merged;
+            });
+            setSyncStatus({
+              mode: 'online',
+              message: 'Tersinkron Aman ke Cloud',
+              lastSynced: new Date().toLocaleTimeString('id-ID')
+            });
+          }
+        } catch (e) {
+          console.warn('Auto focus refresh error:', e);
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+    };
+  }, [user?.id]);
+
   // Auth Action Methods
   const login = async (email, password) => {
     try {
@@ -537,15 +659,21 @@ export const AppProvider = ({ children }) => {
     return await authService.getLinkedIdentities();
   };
 
-  // Sync Action
+  // Sync Action (Pull latest from Cloud & ensure bilateral consistency)
   const triggerSync = async () => {
-    setSyncStatus(prev => ({ ...prev, message: 'Menyinkronkan data...' }));
-    const res = await syncWithCloud(data, user?.id);
+    if (!user?.id) {
+      return { success: false, mode: 'local', message: 'Belum masuk ke akun Supabase' };
+    }
+    setSyncStatus(prev => ({ ...prev, message: 'Menyinkronkan data dengan Cloud...' }));
 
-    // Sinkronkan juga avatar dari cloud jika akun terhubung
-    if (user?.id) {
-      try {
-        const rawCloudData = await dataSyncService.loadUserData(user.id);
+    try {
+      // 1. Ambil snapshot data paling baru dari Supabase
+      const rawCloudData = await dataSyncService.loadUserData(user.id);
+      if (rawCloudData) {
+        const cached = loadLocalData(user.id);
+        const resolvedData = reconcileUserData(rawCloudData, cached, user.id);
+
+        // Sinkronkan juga avatar dari cloud jika akun terhubung
         const freshUser = await authService.getUser();
         let cloudAvatar = rawCloudData?.profile?.avatarUrl || freshUser?.user_metadata?.avatar_url || null;
         if (!cloudAvatar) {
@@ -553,25 +681,31 @@ export const AppProvider = ({ children }) => {
         }
         if (cloudAvatar) {
           saveLocalAvatar(cloudAvatar);
-          setData(prev => ({
-            ...prev,
-            profile: {
-              ...prev.profile,
-              avatarUrl: cloudAvatar
-            }
-          }));
+          resolvedData.profile = {
+            ...resolvedData.profile,
+            avatarUrl: cloudAvatar
+          };
         }
-      } catch (err) {
-        console.warn('Avatar sync check warning:', err);
-      }
-    }
 
-    setSyncStatus({
-      mode: res.mode === 'cloud' ? 'online' : (res.mode === 'offline' ? 'offline' : 'ready'),
-      message: res.message,
-      lastSynced: new Date().toLocaleTimeString('id-ID')
-    });
-    return res;
+        setData(resolvedData);
+        saveLocalData(resolvedData, user.id);
+      }
+
+      setSyncStatus({
+        mode: 'online',
+        message: 'Tersinkron Aman ke Cloud',
+        lastSynced: new Date().toLocaleTimeString('id-ID')
+      });
+      return { success: true, mode: 'cloud', message: 'Data berhasil disinkronkan ke Cloud!' };
+    } catch (err) {
+      console.error('Trigger sync error:', err);
+      setSyncStatus(prev => ({
+        mode: 'error',
+        message: 'Gagal menyinkronkan data',
+        lastSynced: new Date().toLocaleTimeString('id-ID')
+      }));
+      return { success: false, mode: 'error', message: err.message };
+    }
   };
 
   // Local Avatar (Stored in browser localStorage & synced to Cloud Supabase)
@@ -735,7 +869,7 @@ export const AppProvider = ({ children }) => {
       // Always save to localStorage immediately
       saveLocalData(updated, user?.id);
 
-      // Safe partial update to Supabase
+      // Safe partial update to Supabase (profile fields only)
       if (user?.id) {
         profileService.updateProfile(user.id, {
           fullName: updated.profile?.fullName,
@@ -743,10 +877,7 @@ export const AppProvider = ({ children }) => {
           major: updated.profile?.major,
           activeSemester: currentActiveSem,
           unlockedSemesters: nextUnlocked,
-          targetGpa: updated.profile?.targetGpa,
-          startDayOfMonth: updated.budget?.startDayOfMonth,
-          monthlyBudget: updated.budget?.totalBudget,
-          budgetCategories: updated.budget?.categories
+          targetGpa: updated.profile?.targetGpa
         }).catch(err => console.warn('Supabase updateProfile error:', err));
       }
 
@@ -1347,15 +1478,16 @@ export const AppProvider = ({ children }) => {
 
   // Budget Management (Direct Cloud Sync + Safe Local Persistence)
   const updateBudget = async (newTotal, updatedCategories) => {
-    let targetTotal = 1500000;
-    let targetCategories = [];
-    let targetStartDay = 1;
+    const targetTotal = newTotal !== undefined && newTotal !== null
+      ? Number(newTotal)
+      : (data.budget?.totalBudget || 1000000);
+    const targetStartDay = data.budget?.startDayOfMonth || 1;
+    const targetCategories = normalizeBudgetCategories(
+      updatedCategories || data.budget?.categories,
+      targetTotal
+    );
 
     setData(prev => {
-      targetTotal = newTotal !== undefined ? Number(newTotal) : (prev.budget?.totalBudget || 1500000);
-      targetCategories = updatedCategories || prev.budget?.categories || [];
-      targetStartDay = prev.budget?.startDayOfMonth || 1;
-
       const nextData = {
         ...prev,
         budget: {

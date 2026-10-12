@@ -87,7 +87,7 @@ export const normalizeBudgetCategories = (categories, totalBudget = 1000000) => 
   } else {
     list = list.map(c => ({
       ...c,
-      budget: Number(c.budget) || Math.round((tot * (Number(c.percentage) || 0)) / 100)
+      budget: Math.round((tot * (Number(c.percentage) || 0)) / 100)
     }));
   }
 

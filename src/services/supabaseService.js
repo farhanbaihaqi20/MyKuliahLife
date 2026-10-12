@@ -407,7 +407,14 @@ export const profileService = {
         updatePayload.start_day_of_month = Number(startDayOfMonth);
       }
       if (budgetCategories && Array.isArray(budgetCategories)) {
-        updatePayload.budget_categories = budgetCategories;
+        updatePayload.budget_categories = budgetCategories.map(c => ({
+          id: c.id,
+          name: c.name,
+          percentage: Number(c.percentage) || 0,
+          budget: Number(c.budget) || 0,
+          icon: c.icon || '🏷️',
+          color: c.color || '#1665D8'
+        }));
       }
 
       // 1. Coba update penuh dengan budget_categories
@@ -432,6 +439,15 @@ export const profileService = {
           throw fallbackRes.error;
         }
         return fallbackRes.data || null;
+      }
+
+      // Jika baris profil belum pernah ada, buat via upsert
+      if (!data) {
+        return await profileService.upsertProfile(userId, {
+          monthlyBudget,
+          startDayOfMonth,
+          budgetCategories
+        });
       }
 
       return data || null;
@@ -617,9 +633,13 @@ export const dataSyncService = {
         unlockedSemesters,
         budget: {
           startDayOfMonth: prof.start_day_of_month || 1,
-          totalBudget: Number(prof.monthly_budget) || 1500000,
+          totalBudget: prof.monthly_budget !== null && prof.monthly_budget !== undefined && !isNaN(Number(prof.monthly_budget))
+            ? Number(prof.monthly_budget)
+            : 1000000,
           categories: (() => {
-            const tot = Number(prof.monthly_budget) || 1500000;
+            const tot = prof.monthly_budget !== null && prof.monthly_budget !== undefined && !isNaN(Number(prof.monthly_budget))
+              ? Number(prof.monthly_budget)
+              : 1000000;
             return normalizeBudgetCategories(prof.budget_categories, tot);
           })()
         },

@@ -149,10 +149,7 @@ export const syncWithCloud = async (localData, userId = null) => {
       major: localData.profile?.major,
       activeSemester: semNum,
       unlockedSemesters: localData.unlockedSemesters || [semNum],
-      targetGpa: localData.profile?.targetGpa,
-      startDayOfMonth: localData.budget?.startDayOfMonth,
-      monthlyBudget: localData.budget?.totalBudget,
-      budgetCategories: localData.budget?.categories || []
+      targetGpa: localData.profile?.targetGpa
     });
 
     // 2. Sync Wellness to Supabase Cloud
