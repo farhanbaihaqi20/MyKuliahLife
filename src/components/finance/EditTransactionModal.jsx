@@ -69,6 +69,15 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
     }
   }, [isOpen, transaction?.id]);
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !transaction) return null;
 
   const handleAmountChange = (e) => {

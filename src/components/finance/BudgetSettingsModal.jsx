@@ -18,7 +18,7 @@ import confetti from 'canvas-confetti';
 const PRESETS = [
   {
     id: 'standard',
-    name: '🍕 Standar Anak Kos',
+    name: 'Standar Anak Kos',
     desc: 'Proporsi seimbang makan, kos, dan kebutuhan',
     allocations: {
       'Makanan & minuman': 35,
@@ -31,7 +31,7 @@ const PRESETS = [
   },
   {
     id: 'frugal',
-    name: '🛡️ Mode Hemat Ekstra',
+    name: 'Mode Hemat Ekstra',
     desc: 'Prioritas makan & kebutuhan pokok',
     allocations: {
       'Makanan & minuman': 45,
@@ -44,7 +44,7 @@ const PRESETS = [
   },
   {
     id: 'academic',
-    name: '📚 Fokus Kuliah & Tugas',
+    name: 'Fokus Kuliah & Tugas',
     desc: 'Alokasi ekstra untuk print, buku, & materi',
     allocations: {
       'Makanan & minuman': 30,
@@ -163,6 +163,16 @@ export const BudgetSettingsModal = ({
       setAllocations(balanced);
     }
   }, [isOpen, totalBudget, categories]);
+
+  // Escape key closes modal cleanly
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   // Total allocated percentage
   const totalPercentage = useMemo(() => {

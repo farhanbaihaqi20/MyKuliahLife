@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { X, Sparkles, Wallet, ChevronRight, Layers } from 'lucide-react';
 import { AccountDetailModal } from './AccountDetailModal';
@@ -15,6 +15,15 @@ export const AccumulativeBalanceModal = ({ isOpen, onClose }) => {
   } = useApp();
 
   const [selectedAccountForDetail, setSelectedAccountForDetail] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen || selectedAccountForDetail) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, selectedAccountForDetail, onClose]);
 
   if (!isOpen && !selectedAccountForDetail) return null;
 

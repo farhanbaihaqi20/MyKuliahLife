@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   X,
   Plus,
@@ -24,6 +24,16 @@ export const CategoryDetailModal = ({
   onOpenBudgetSettings
 }) => {
   const [filterPeriod, setFilterPeriod] = useState('cycle'); // 'cycle' | 'all'
+
+  // Close cleanly with Escape key
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   // Calculate statistics for this category
   const stats = useMemo(() => {

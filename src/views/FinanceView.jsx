@@ -6,6 +6,7 @@ import { getBudgetMascotState } from '../utils/budgetMascot';
 import SwipeableItem from '../components/common/SwipeableItem';
 import EditTransactionModal from '../components/finance/EditTransactionModal';
 import { AccountDetailModal } from '../components/finance/AccountDetailModal';
+import { WalletFormModal } from '../components/finance/WalletFormModal';
 import { CategoryDetailModal } from '../components/finance/CategoryDetailModal';
 import { BudgetSettingsModal } from '../components/finance/BudgetSettingsModal';
 import { FinancialStatementModal } from '../components/finance/FinancialStatementModal';
@@ -761,7 +762,7 @@ export const FinanceView = () => {
       {/* 2. RIWAYAT TRANSAKSI (Searchable & Filterable Ledger) */}
       {financeSubtab === 'history' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div className="section-header-row" style={{ alignItems: 'center', marginBottom: 0 }}>
+          <div className="section-header-row fn-mobile-only-header" style={{ alignItems: 'center', marginBottom: 0 }}>
             <div>
               <h3 className="section-title">Semua Transaksi</h3>
               <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600 }}>
@@ -1079,7 +1080,7 @@ export const FinanceView = () => {
             </div>
           </div>
 
-          <div className="section-header-row" style={{ marginBottom: 0 }}>
+          <div className="section-header-row fn-mobile-only-header" style={{ marginBottom: 0 }}>
             <h3 className="section-title">Tagihan Mahasiswa</h3>
             <button
               type="button"
@@ -1109,44 +1110,47 @@ export const FinanceView = () => {
           ) : (
             <div className="finance-bills-grid" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {data.bills.map(bill => (
-                <div key={bill.id} className="card-standard" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ fontSize: '24px' }}>{bill.icon}</div>
-                    <div>
-                      <h4 style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A' }}>
+                <div key={bill.id} className={`fn-bill-card ${bill.isPaid ? 'is-paid' : ''}`}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: 1 }}>
+                    <div className="fn-bill-icon-box">
+                      {bill.isPaid ? <CheckCircle2 size={18} /> : <Receipt size={18} />}
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <h4 style={{ fontSize: '14.5px', fontWeight: 800, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {bill.title}
                       </h4>
-                      <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
-                        Jatuh Tempo: {new Date(bill.dueDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} • {bill.category}
+                      <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '2px' }}>
+                        Jatuh Tempo: {new Date(bill.dueDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} · {bill.category}
                       </div>
-                      <div style={{ fontSize: '14px', fontWeight: 800, color: '#1665D8', marginTop: '4px' }}>
-                        Rp {bill.amount.toLocaleString('id-ID')}
+                      <div style={{ fontSize: '14px', fontWeight: 800, color: bill.isPaid ? '#059669' : '#0F172A', marginTop: '4px' }}>
+                        {maskMoney(bill.amount, isBalanceVisible)}
                       </div>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
                     <button
+                      type="button"
+                      className={`fn-bill-pay-btn ${bill.isPaid ? 'paid' : ''}`}
                       onClick={() => toggleBillPaid(bill.id)}
-                      style={{
-                        padding: '8px 12px',
-                        borderRadius: '12px',
-                        border: 'none',
-                        background: bill.isPaid ? '#ECFDF5' : '#FEF2F2',
-                        color: bill.isPaid ? '#047857' : '#B91C1C',
-                        fontWeight: 800,
-                        fontSize: '12px',
-                        cursor: 'pointer'
-                      }}
                     >
-                      {bill.isPaid ? '✓ Lunas' : 'Bayar'}
+                      {bill.isPaid ? (
+                        <>
+                          <CheckCircle2 size={13} />
+                          <span>Lunas</span>
+                        </>
+                      ) : (
+                        <span>Bayar</span>
+                      )}
                     </button>
                     <button
+                      type="button"
+                      className="fn-icon-del-btn"
                       onClick={() => handleDeleteBill(bill.id, bill.title)}
-                      style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '4px' }}
                       title="Hapus Tagihan"
+                      aria-label="Hapus Tagihan"
                     >
-                      <Trash2 size={16} />
+                      <Trash2 size={15} />
                     </button>
                   </div>
                 </div>
@@ -1154,62 +1158,88 @@ export const FinanceView = () => {
             </div>
           )}
 
-          {/* Modal Tambah Tagihan */}
+          {/* Modal Tambah Tagihan (Precision Dialog) */}
           {isAddBillOpen && (
-            <div className="modal-overlay" onClick={() => setIsAddBillOpen(false)}>
-              <div className="modal-bottom-sheet" onClick={e => e.stopPropagation()}>
-                <div className="sheet-handle-bar" />
-                <h3 style={{ fontSize: '18px', fontWeight: 800, marginBottom: '14px' }}>Catat Tagihan Baru</h3>
-                <form onSubmit={handleCreateBill}>
-                  <div className="input-group">
-                    <label className="input-label">Nama Tagihan</label>
-                    <input
-                      type="text"
-                      placeholder="cth: Uang Kost, Wi-Fi, SPP/UKT"
-                      className="input-field"
-                      value={newBillTitle}
-                      onChange={e => setNewBillTitle(e.target.value)}
-                      required
-                    />
+            <div className="fn-dialog-overlay" onClick={() => setIsAddBillOpen(false)}>
+              <div
+                className="fn-dialog-shell"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Catat Tagihan Baru"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="fn-modal-header">
+                  <div>
+                    <h3 className="fn-modal-title">Catat Tagihan Baru</h3>
+                    <p className="fn-modal-subtitle">Pantau jadwal kost, Wi-Fi, SPP/UKT, atau langganan</p>
                   </div>
-                  <div className="input-group">
-                    <label className="input-label">Nominal (Rp)</label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="850.000"
-                      className="input-field"
-                      value={newBillAmount}
-                      onChange={e => setNewBillAmount(formatRupiahNumber(e.target.value))}
-                      required
-                    />
-                  </div>
-                  <div className="input-group">
-                    <label className="input-label">Tanggal Jatuh Tempo</label>
-                    <input
-                      type="date"
-                      className="input-field"
-                      value={newBillDate}
-                      onChange={e => setNewBillDate(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="input-group">
-                    <label className="input-label">Kategori</label>
-                    <select
-                      className="input-field"
-                      value={newBillCategory}
-                      onChange={e => setNewBillCategory(e.target.value)}
-                    >
-                      <option value="Kost & Rumah">Kost & Rumah</option>
-                      <option value="Pendidikan">Pendidikan / SPP / UKT</option>
-                      <option value="Internet">Internet / Wi-Fi</option>
-                      <option value="Langganan">Langganan Aplikasi</option>
-                    </select>
-                  </div>
-                  <button type="submit" className="btn-primary" style={{ marginTop: '14px' }}>
-                    Simpan Tagihan
+                  <button type="button" className="fn-modal-close" onClick={() => setIsAddBillOpen(false)} aria-label="Tutup">
+                    <X size={17} />
                   </button>
+                </div>
+                <form onSubmit={handleCreateBill} style={{ display: 'contents' }}>
+                  <div className="fn-modal-body">
+                    <div className="fn-field">
+                      <label className="fn-field-label">Nama Tagihan</label>
+                      <input
+                        type="text"
+                        placeholder="cth: Uang Kost, Wi-Fi, SPP/UKT"
+                        className="fn-input"
+                        value={newBillTitle}
+                        onChange={e => setNewBillTitle(e.target.value)}
+                        required
+                        autoFocus
+                      />
+                    </div>
+                    <div className="fn-form-row-2">
+                      <div className="fn-field">
+                        <label className="fn-field-label">Nominal</label>
+                        <div className="fn-input-prefix-wrap">
+                          <span className="fn-input-prefix">Rp</span>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            placeholder="850.000"
+                            className="fn-input has-prefix"
+                            value={newBillAmount}
+                            onChange={e => setNewBillAmount(formatRupiahNumber(e.target.value))}
+                            required
+                          />
+                        </div>
+                      </div>
+                      <div className="fn-field">
+                        <label className="fn-field-label">Jatuh Tempo</label>
+                        <input
+                          type="date"
+                          className="fn-input"
+                          value={newBillDate}
+                          onChange={e => setNewBillDate(e.target.value)}
+                          required
+                        />
+                      </div>
+                    </div>
+                    <div className="fn-field">
+                      <label className="fn-field-label">Kategori</label>
+                      <select
+                        className="fn-input"
+                        value={newBillCategory}
+                        onChange={e => setNewBillCategory(e.target.value)}
+                      >
+                        <option value="Kost & Rumah">Kost &amp; Rumah</option>
+                        <option value="Pendidikan">Pendidikan / SPP / UKT</option>
+                        <option value="Internet">Internet / Wi-Fi</option>
+                        <option value="Langganan">Langganan Aplikasi</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="fn-modal-footer">
+                    <button type="button" className="fn-outline-btn" onClick={() => setIsAddBillOpen(false)}>
+                      Batal
+                    </button>
+                    <button type="submit" className="fn-primary-btn">
+                      Simpan Tagihan
+                    </button>
+                  </div>
                 </form>
               </div>
             </div>
@@ -1240,7 +1270,7 @@ export const FinanceView = () => {
             </div>
           </div>
 
-          <div className="section-header-row" style={{ marginBottom: 0 }}>
+          <div className="section-header-row fn-mobile-only-header" style={{ marginBottom: 0 }}>
             <h3 className="section-title">Target & Celengan Kamu</h3>
             <button
               type="button"
@@ -1274,60 +1304,59 @@ export const FinanceView = () => {
                 const remaining = Math.max(0, target.targetAmount - target.currentAmount);
 
                 return (
-                  <div key={target.id} className="card-standard">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                      <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                        <span style={{ fontSize: '26px' }}>{target.icon}</span>
-                        <div>
-                          <h4 style={{ fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>{target.title}</h4>
-                          <div style={{ fontSize: '11px', color: '#64748B' }}>Target: {target.deadline}</div>
+                  <div key={target.id} className="fn-target-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                      <div style={{ display: 'flex', gap: '12px', alignItems: 'center', minWidth: 0 }}>
+                        <div className="fn-target-icon-box">
+                          <Target size={19} />
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <h4 style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {target.title}
+                          </h4>
+                          <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '1px' }}>
+                            Target: {target.deadline}
+                          </div>
                         </div>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '14px', fontWeight: 800, color: '#1665D8' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                        <span style={{ fontSize: '13.5px', fontWeight: 800, color: percent >= 100 ? '#059669' : '#1665D8' }}>
                           {percent}%
                         </span>
                         <button
+                          type="button"
+                          className="fn-icon-del-btn"
                           onClick={() => handleDeleteTarget(target.id, target.title)}
-                          style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '4px' }}
                           title="Hapus Target"
+                          aria-label="Hapus Target"
                         >
-                          <Trash2 size={16} />
+                          <Trash2 size={15} />
                         </button>
                       </div>
                     </div>
 
-                    <div className="progress-bar-container">
+                    <div className="progress-bar-container" style={{ margin: 0 }}>
                       <div className="progress-bar-fill success" style={{ width: `${percent}%` }} />
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginTop: '6px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
                       <div>
-                        <span style={{ fontSize: '11px', color: '#64748B' }}>Terkumpul: </span>
-                        <strong style={{ color: '#10B981' }}>Rp {target.currentAmount.toLocaleString('id-ID')}</strong>
+                        <span style={{ fontSize: '11px', color: '#64748B' }}>Terkumpul </span>
+                        <strong style={{ color: '#059669' }}>{maskMoney(target.currentAmount, isBalanceVisible)}</strong>
                       </div>
                       <div>
-                        <span style={{ fontSize: '11px', color: '#64748B' }}>Kurang: </span>
-                        <strong style={{ color: '#475569' }}>Rp {remaining.toLocaleString('id-ID')}</strong>
+                        <span style={{ fontSize: '11px', color: '#64748B' }}>Kurang </span>
+                        <strong style={{ color: '#334155' }}>{maskMoney(remaining, isBalanceVisible)}</strong>
                       </div>
                     </div>
 
                     <button
+                      type="button"
+                      className="fn-outline-btn"
+                      style={{ width: '100%', height: '38px', borderColor: '#BFDBFE', background: '#EFF6FF', color: '#1665D8' }}
                       onClick={() => setDepositModalTarget(target)}
-                      style={{
-                        width: '100%',
-                        background: '#EFF6FF',
-                        color: '#1665D8',
-                        border: '1px solid #BFDBFE',
-                        borderRadius: '12px',
-                        padding: '10px',
-                        fontWeight: 700,
-                        fontSize: '13px',
-                        marginTop: '12px',
-                        cursor: 'pointer'
-                      }}
                     >
-                      + Tambah Setoran Tabungan
+                      <Plus size={14} /> Tambah Setoran
                     </button>
                   </div>
                 );
@@ -1335,88 +1364,141 @@ export const FinanceView = () => {
             </div>
           )}
 
-          {/* Modal Setoran */}
+          {/* Modal Setoran (Precision Dialog) */}
           {depositModalTarget && (
-            <div className="modal-overlay" onClick={() => setDepositModalTarget(null)}>
-              <div className="modal-bottom-sheet" onClick={e => e.stopPropagation()}>
-                <div className="sheet-handle-bar" />
-                <h3 style={{ fontSize: '18px', fontWeight: 800, marginBottom: '6px' }}>
-                  Nabung untuk "{depositModalTarget.title}"
-                </h3>
-                <form onSubmit={handleDepositSubmit}>
-                  <div className="input-group">
-                    <label className="input-label">Nominal Setoran (Rp)</label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="50.000"
-                      className="input-field"
-                      value={depositAmount}
-                      onChange={e => setDepositAmount(formatRupiahNumber(e.target.value))}
-                      required
-                      autoFocus
-                    />
+            <div className="fn-dialog-overlay" onClick={() => setDepositModalTarget(null)}>
+              <div
+                className="fn-dialog-shell"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Tambah Setoran Tabungan"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="fn-modal-header">
+                  <div>
+                    <h3 className="fn-modal-title">Setor ke &ldquo;{depositModalTarget.title}&rdquo;</h3>
+                    <p className="fn-modal-subtitle">Tambahkan progres celengan target impianmu</p>
                   </div>
-                  <div className="input-group">
-                    <label className="input-label">Keterangan / Sumber Uang</label>
-                    <input
-                      type="text"
-                      placeholder="cth: Sisa jajan minggu ini"
-                      className="input-field"
-                      value={depositNote}
-                      onChange={e => setDepositNote(e.target.value)}
-                    />
-                  </div>
-                  <button type="submit" className="btn-primary" style={{ marginTop: '12px' }}>
-                    Konfirmasi Setoran Tabungan
+                  <button type="button" className="fn-modal-close" onClick={() => setDepositModalTarget(null)} aria-label="Tutup">
+                    <X size={17} />
                   </button>
+                </div>
+                <form onSubmit={handleDepositSubmit} style={{ display: 'contents' }}>
+                  <div className="fn-modal-body">
+                    <div className="fn-field">
+                      <label className="fn-field-label">Nominal Setoran</label>
+                      <div className="fn-input-prefix-wrap">
+                        <span className="fn-input-prefix">Rp</span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="50.000"
+                          className="fn-input has-prefix"
+                          value={depositAmount}
+                          onChange={e => setDepositAmount(formatRupiahNumber(e.target.value))}
+                          required
+                          autoFocus
+                        />
+                      </div>
+                    </div>
+                    <div className="fn-field">
+                      <label className="fn-field-label">
+                        <span>Keterangan</span>
+                        <span className="fn-field-optional">Opsional</span>
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="cth: Sisa jajan minggu ini"
+                        className="fn-input"
+                        value={depositNote}
+                        onChange={e => setDepositNote(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="fn-modal-footer">
+                    <button type="button" className="fn-outline-btn" onClick={() => setDepositModalTarget(null)}>
+                      Batal
+                    </button>
+                    <button type="submit" className="fn-primary-btn">
+                      Konfirmasi Setoran
+                    </button>
+                  </div>
                 </form>
               </div>
             </div>
           )}
 
-          {/* Modal Buat Target */}
+          {/* Modal Buat Target (Precision Dialog) */}
           {isAddTargetOpen && (
-            <div className="modal-overlay" onClick={() => setIsAddTargetOpen(false)}>
-              <div className="modal-bottom-sheet" onClick={e => e.stopPropagation()}>
-                <div className="sheet-handle-bar" />
-                <h3 style={{ fontSize: '18px', fontWeight: 800, marginBottom: '14px' }}>Buat Target Celengan Baru</h3>
-                <form onSubmit={handleCreateTarget}>
-                  <div className="input-group">
-                    <label className="input-label">Nama Target Impian</label>
-                    <input
-                      type="text"
-                      placeholder="cth: Beli Laptop Baru"
-                      className="input-field"
-                      value={newTargetTitle}
-                      onChange={e => setNewTargetTitle(e.target.value)}
-                      required
-                    />
+            <div className="fn-dialog-overlay" onClick={() => setIsAddTargetOpen(false)}>
+              <div
+                className="fn-dialog-shell"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Buat Target Baru"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="fn-modal-header">
+                  <div>
+                    <h3 className="fn-modal-title">Buat Target Celengan Baru</h3>
+                    <p className="fn-modal-subtitle">Tentukan tujuan dan target nominal tabunganmu</p>
                   </div>
-                  <div className="input-group">
-                    <label className="input-label">Target Nominal (Rp)</label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="5.000.000"
-                      className="input-field"
-                      value={newTargetAmount}
-                      onChange={e => setNewTargetAmount(formatRupiahNumber(e.target.value))}
-                      required
-                    />
-                  </div>
-                  <div className="input-group">
-                    <label className="input-label">Target Tanggal Capaian</label>
-                    <input
-                      type="date"
-                      className="input-field"
-                      value={newTargetDeadline}
-                      onChange={e => setNewTargetDeadline(e.target.value)}
-                    />
-                  </div>
-                  <button type="submit" className="btn-primary" style={{ marginTop: '14px' }}>
-                    Simpan Target
+                  <button type="button" className="fn-modal-close" onClick={() => setIsAddTargetOpen(false)} aria-label="Tutup">
+                    <X size={17} />
                   </button>
+                </div>
+                <form onSubmit={handleCreateTarget} style={{ display: 'contents' }}>
+                  <div className="fn-modal-body">
+                    <div className="fn-field">
+                      <label className="fn-field-label">Nama Target Impian</label>
+                      <input
+                        type="text"
+                        placeholder="cth: Beli Laptop Baru, Dana Darurat"
+                        className="fn-input"
+                        value={newTargetTitle}
+                        onChange={e => setNewTargetTitle(e.target.value)}
+                        required
+                        autoFocus
+                      />
+                    </div>
+                    <div className="fn-form-row-2">
+                      <div className="fn-field">
+                        <label className="fn-field-label">Target Nominal</label>
+                        <div className="fn-input-prefix-wrap">
+                          <span className="fn-input-prefix">Rp</span>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            placeholder="5.000.000"
+                            className="fn-input has-prefix"
+                            value={newTargetAmount}
+                            onChange={e => setNewTargetAmount(formatRupiahNumber(e.target.value))}
+                            required
+                          />
+                        </div>
+                      </div>
+                      <div className="fn-field">
+                        <label className="fn-field-label">
+                          <span>Target Tanggal</span>
+                          <span className="fn-field-optional">Opsional</span>
+                        </label>
+                        <input
+                          type="date"
+                          className="fn-input"
+                          value={newTargetDeadline}
+                          onChange={e => setNewTargetDeadline(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="fn-modal-footer">
+                    <button type="button" className="fn-outline-btn" onClick={() => setIsAddTargetOpen(false)}>
+                      Batal
+                    </button>
+                    <button type="submit" className="fn-primary-btn">
+                      Simpan Target
+                    </button>
+                  </div>
                 </form>
               </div>
             </div>
@@ -1847,234 +1929,32 @@ export const FinanceView = () => {
             </div>
           </section>
 
-          {/* Modal Tambah Dompet Baru */}
-          {isAddAccountOpen && (
-            <div className="modal-overlay" onClick={() => setIsAddAccountOpen(false)} style={{ zIndex: 1300 }}>
-              <div className="modal-bottom-sheet" onClick={e => e.stopPropagation()}>
-                <div className="sheet-handle-bar" />
-                <h3 style={{ fontSize: '18px', fontWeight: 800, marginBottom: '14px' }}>Tambah Dompet / Akun Baru</h3>
-                <form onSubmit={handleCreateAccount}>
-                  <div className="input-group">
-                    <label className="input-label">Nama Dompet / Bank</label>
-                    <input
-                      type="text"
-                      placeholder="cth: Bank Mandiri, OVO, ShopeePay, SeaBank"
-                      className="input-field"
-                      value={newAccName}
-                      onChange={e => setNewAccName(e.target.value)}
-                      required
-                    />
-                  </div>
+          {/* Precision Wallet Form Modals (Add & Edit with Live Card Preview + Presets) */}
+          <WalletFormModal
+            isOpen={isAddAccountOpen}
+            mode="add"
+            defaultType={newAccType}
+            onClose={() => setIsAddAccountOpen(false)}
+            onSubmit={(payload) => {
+              addAccount(payload);
+              setIsAddAccountOpen(false);
+            }}
+          />
 
-                  <div className="input-group">
-                    <label className="input-label">Tipe Akun</label>
-                    <select
-                      className="input-field"
-                      value={newAccType}
-                      onChange={e => setNewAccType(e.target.value)}
-                    >
-                      <option value="bank">Rekening Bank</option>
-                      <option value="ewallet">E-Wallet</option>
-                      <option value="cash">Uang Tunai / Cash</option>
-                    </select>
-                  </div>
-
-                  <div className="input-group">
-                    <label className="input-label">Saldo Awal (Rp)</label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="0"
-                      className="input-field"
-                      value={newAccBalance}
-                      onChange={e => setNewAccBalance(formatRupiahNumber(e.target.value))}
-                      required
-                    />
-                  </div>
-
-                  <div className="input-group">
-                    <label className="input-label">
-                      No. Rekening / No. HP E-Wallet <span style={{ fontSize: '11px', color: '#94A3B8', fontWeight: 'normal' }}>(Opsional)</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="cth: 1234567890 / 08123456789"
-                      className="input-field"
-                      value={newAccNumber}
-                      onChange={e => setNewAccNumber(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="input-group">
-                    <label className="input-label">
-                      Catatan Peruntukan <span style={{ fontSize: '11px', color: '#94A3B8', fontWeight: 'normal' }}>(Opsional)</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="cth: Rekening beasiswa, Tabungan darurat, Jajan harian"
-                      className="input-field"
-                      value={newAccNotes}
-                      onChange={e => setNewAccNotes(e.target.value)}
-                    />
-                  </div>
-
-                  {/* Aksen Warna & Brand Swatches */}
-                  <div className="input-group">
-                    <label className="input-label">
-                      Aksen Warna & Brand <span style={{ fontSize: '11px', color: '#94A3B8', fontWeight: 'normal' }}>(Opsional)</span>
-                    </label>
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
-                      {COLOR_SWATCHES.map(sw => (
-                        <button
-                          key={sw.hex}
-                          type="button"
-                          onClick={() => setNewAccColor(sw.hex)}
-                          style={{
-                            width: '26px',
-                            height: '26px',
-                            borderRadius: '50%',
-                            background: sw.hex,
-                            border: newAccColor === sw.hex ? '2.5px solid #0F172A' : '1.5px solid rgba(0,0,0,0.1)',
-                            cursor: 'pointer',
-                            transform: newAccColor === sw.hex ? 'scale(1.15)' : 'none',
-                            transition: 'all 0.15s ease'
-                          }}
-                          title={sw.name}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Opsi Jadikan Dompet Utama */}
-                  <div style={{ margin: '14px 0 10px', background: '#F8FAFC', padding: '10px 12px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>
-                      <input
-                        type="checkbox"
-                        checked={newAccIsPrimary}
-                        onChange={e => setNewAccIsPrimary(e.target.checked)}
-                        style={{ width: '16px', height: '16px', accentColor: '#1665D8', cursor: 'pointer' }}
-                      />
-                      <span>Jadikan Dompet Utama (Default Transaksi)</span>
-                    </label>
-                    <p style={{ fontSize: '11px', color: '#64748B', margin: '4px 0 0 24px' }}>
-                      Dompet ini akan otomatis dipilih pertama kali saat kamu mencatat transaksi baru.
-                    </p>
-                  </div>
-
-                  <button type="submit" className="btn-primary" style={{ marginTop: '14px' }}>
-                    Simpan Dompet
-                  </button>
-                </form>
-              </div>
-            </div>
-          )}
-
-          {/* Modal Edit Dompet */}
-          {editingAccount && (
-            <div className="modal-overlay" onClick={() => setEditingAccount(null)} style={{ zIndex: 1300 }}>
-              <div className="modal-bottom-sheet" onClick={e => e.stopPropagation()}>
-                <div className="sheet-handle-bar" />
-                <h3 style={{ fontSize: '18px', fontWeight: 800, marginBottom: '14px' }}>Edit Dompet: {editingAccount.name}</h3>
-                <form onSubmit={handleSaveEditAccount}>
-                  <div className="input-group">
-                    <label className="input-label">Nama Dompet</label>
-                    <input
-                      type="text"
-                      className="input-field"
-                      value={editAccName}
-                      onChange={e => setEditAccName(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="input-group">
-                    <label className="input-label">Koreksi Saldo (Rp)</label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      className="input-field"
-                      value={editAccBalance}
-                      onChange={e => setEditAccBalance(formatRupiahNumber(e.target.value))}
-                      required
-                    />
-                  </div>
-
-                  <div className="input-group">
-                    <label className="input-label">
-                      No. Rekening / No. HP E-Wallet <span style={{ fontSize: '11px', color: '#94A3B8', fontWeight: 'normal' }}>(Opsional)</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="cth: 1234567890 / 08123456789"
-                      className="input-field"
-                      value={editAccNumber}
-                      onChange={e => setEditAccNumber(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="input-group">
-                    <label className="input-label">
-                      Catatan Peruntukan <span style={{ fontSize: '11px', color: '#94A3B8', fontWeight: 'normal' }}>(Opsional)</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="cth: Rekening beasiswa, Tabungan darurat, Jajan harian"
-                      className="input-field"
-                      value={editAccNotes}
-                      onChange={e => setEditAccNotes(e.target.value)}
-                    />
-                  </div>
-
-                  {/* Aksen Warna & Brand Swatches */}
-                  <div className="input-group">
-                    <label className="input-label">
-                      Aksen Warna & Brand <span style={{ fontSize: '11px', color: '#94A3B8', fontWeight: 'normal' }}>(Opsional)</span>
-                    </label>
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
-                      {COLOR_SWATCHES.map(sw => (
-                        <button
-                          key={sw.hex}
-                          type="button"
-                          onClick={() => setEditAccColor(sw.hex)}
-                          style={{
-                            width: '26px',
-                            height: '26px',
-                            borderRadius: '50%',
-                            background: sw.hex,
-                            border: editAccColor === sw.hex ? '2.5px solid #0F172A' : '1.5px solid rgba(0,0,0,0.1)',
-                            cursor: 'pointer',
-                            transform: editAccColor === sw.hex ? 'scale(1.15)' : 'none',
-                            transition: 'all 0.15s ease'
-                          }}
-                          title={sw.name}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Opsi Jadikan Dompet Utama */}
-                  <div style={{ margin: '14px 0 10px', background: '#F8FAFC', padding: '10px 12px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>
-                      <input
-                        type="checkbox"
-                        checked={editAccIsPrimary}
-                        onChange={e => setEditAccIsPrimary(e.target.checked)}
-                        style={{ width: '16px', height: '16px', accentColor: '#1665D8', cursor: 'pointer' }}
-                      />
-                      <span>Jadikan Dompet Utama (Default Transaksi)</span>
-                    </label>
-                    <p style={{ fontSize: '11px', color: '#64748B', margin: '4px 0 0 24px' }}>
-                      Dompet ini akan otomatis dipilih pertama kali saat kamu mencatat transaksi baru.
-                    </p>
-                  </div>
-
-                  <button type="submit" className="btn-primary" style={{ marginTop: '14px' }}>
-                    Simpan Perubahan
-                  </button>
-                </form>
-              </div>
-            </div>
-          )}
+          <WalletFormModal
+            isOpen={Boolean(editingAccount)}
+            mode="edit"
+            initialAccount={editingAccount}
+            onClose={() => setEditingAccount(null)}
+            onSubmit={(payload) => {
+              if (!editingAccount) return;
+              editAccount(editingAccount.id, payload);
+              if (selectedAccountDetail && selectedAccountDetail.id === editingAccount.id) {
+                setSelectedAccountDetail((prev) => ({ ...prev, ...payload }));
+              }
+              setEditingAccount(null);
+            }}
+          />
         </div>
       )}
 
