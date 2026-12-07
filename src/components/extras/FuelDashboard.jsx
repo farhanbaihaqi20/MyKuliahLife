@@ -95,6 +95,8 @@ export const FuelDashboard = ({ onBack }) => {
         </button>
       </div>
 
+      <div className="fuel-desktop-grid">
+        <div className="fuel-desktop-col-left">
       {/* Main Motor & Liquid Tank Visual (Mendukung Matic, Sport depan, Bebek) */}
       <MotorTankVisual
         tankLevel={fuelSettings?.currentTankLevel ?? 65}
@@ -162,7 +164,9 @@ export const FuelDashboard = ({ onBack }) => {
           ))}
         </div>
       </div>
+        </div>
 
+        <div className="fuel-desktop-col-right">
       {/* Main Action Bar (Full-Width Button, Tanpa Tombol Setting Redundan) */}
       <div className="fuel-cta-bar single-cta">
         <button
@@ -202,6 +206,8 @@ export const FuelDashboard = ({ onBack }) => {
         ) : (
           <FuelHistoryList fuelLogs={fuelLogs} onEditLog={handleEditLog} />
         )}
+      </div>
+        </div>
       </div>
 
       {/* Modals */}

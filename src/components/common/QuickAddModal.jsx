@@ -52,6 +52,16 @@ export const QuickAddModal = () => {
     }
   }, [isQuickAddOpen, quickAddCategory, data.budget?.categories]);
 
+  // Close QuickAddModal with Escape key on desktop
+  React.useEffect(() => {
+    if (!isQuickAddOpen) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setIsQuickAddOpen(false);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isQuickAddOpen, setIsQuickAddOpen]);
+
   // Synchronize txAccount, txToAccount, & txDate whenever modal opens
   React.useEffect(() => {
     if (isQuickAddOpen) {
@@ -231,7 +241,7 @@ export const QuickAddModal = () => {
 
   return (
     <div className="modal-overlay" onClick={() => setIsQuickAddOpen(false)} style={{ zIndex: 1300 }}>
-      <div className="modal-bottom-sheet" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-bottom-sheet" role="dialog" aria-modal="true" aria-label="Tambah Data Cepat" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle-bar" />
 
         {/* Modal Top Header */}

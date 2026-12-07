@@ -436,7 +436,7 @@ export const AcademicView = () => {
               )}
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div className="academic-courses-grid" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {filteredCourses.map(course => {
                 const stats = getAttendanceStats(course);
                 const semRecord = data.semesters?.find(s => s.semesterNumber === course.semester);
@@ -578,7 +578,7 @@ export const AcademicView = () => {
               }}
             />
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div className="academic-assignments-grid" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {semesterAssignments.map(asg => {
                 const isCompleted = asg.status === 'completed';
                 const deadlineDate = new Date(asg.deadline);
@@ -656,7 +656,7 @@ export const AcademicView = () => {
             </p>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div className="academic-attendance-grid" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {semesterCourses.length === 0 ? (
               <div className="card-standard" style={{ textAlign: 'center', padding: '30px 20px', color: '#64748B' }}>
                 Belum ada matakuliah di Semester {viewSemester} untuk dilacak presensinya.
@@ -788,7 +788,7 @@ export const AcademicView = () => {
               }}
             />
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div className="academic-notes-grid" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               {semesterNotes.map(note => (
                 <div key={note.id} className="card-standard">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>

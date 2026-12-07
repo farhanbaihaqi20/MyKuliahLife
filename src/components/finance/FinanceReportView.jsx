@@ -514,7 +514,7 @@ export const FinanceReportView = ({ onEditTransaction }) => {
         <>
           {/* TAB 1: KATEGORI */}
           {reportSubtab === 'kategori' && (
-            <div>
+            <div className="report-desktop-split">
               <div className="card-standard" style={{ borderRadius: '16px', padding: '18px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                   <h4 style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A' }}>
@@ -611,7 +611,7 @@ export const FinanceReportView = ({ onEditTransaction }) => {
 
           {/* TAB 2: AKUN */}
           {reportSubtab === 'akun' && (
-            <div>
+            <div className="report-desktop-split">
               <div className="card-standard" style={{ borderRadius: '16px', padding: '18px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                   <h4 style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A' }}>

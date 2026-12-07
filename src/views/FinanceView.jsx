@@ -388,7 +388,8 @@ export const FinanceView = () => {
 
       {/* 1. BUDGET BULANAN (Dinamis sesuai siklus gajian) */}
       {financeSubtab === 'budget' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <div className="finance-budget-section" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div className="finance-budget-top-grid">
           {/* Card Sisa Budget (Luxury Midnight Minimalist) */}
           <div className="budget-hero-card">
             <div className="budget-hero-header">
@@ -469,6 +470,7 @@ export const FinanceView = () => {
                 )}
               </div>
             </div>
+          </div>
           </div>
 
           {/* Kategori Budget */}
@@ -727,6 +729,17 @@ export const FinanceView = () => {
                               >
                                 <MoreVertical size={14} />
                               </button>
+                              <button
+                                type="button"
+                                className="desktop-hover-delete-btn"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteTransaction(tx.id, tx.note || tx.merchant || tx.category, tx.amount);
+                                }}
+                                title="Hapus Transaksi"
+                              >
+                                <Trash2 size={14} />
+                              </button>
                             </div>
                           </div>
                         </SwipeableItem>
@@ -787,7 +800,7 @@ export const FinanceView = () => {
               </button>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div className="finance-bills-grid" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {data.bills.map(bill => (
                 <div key={bill.id} className="card-standard" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -939,7 +952,7 @@ export const FinanceView = () => {
               </button>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div className="finance-targets-grid" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {data.savingsTargets.map(target => {
                 const percent = Math.min(100, Math.round((target.currentAmount / target.targetAmount) * 100));
                 const remaining = Math.max(0, target.targetAmount - target.currentAmount);

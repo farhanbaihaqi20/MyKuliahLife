@@ -330,7 +330,7 @@ export const ProfileSyncView = () => {
   );
 
   return (
-    <div className="main-content" style={{ paddingTop: '16px' }}>
+    <div className="main-content profile-desktop-view" style={{ paddingTop: '16px' }}>
       {/* 1. DIGITAL STUDENT CARD (KTM DIGITAL FRESH & MINIMALIST) */}
       <div className="ktm-digital-card">
         <div className="ktm-digital-top">

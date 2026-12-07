@@ -125,7 +125,10 @@ export const ExtrasView = () => {
                   <span className="extras-badge-soon">Segera</span>
                 )}
               </div>
-              <span className="action-icon-label">{feat.title}</span>
+              <div className="extras-card-text-wrap">
+                <span className="action-icon-label">{feat.title}</span>
+                <span className="extras-desktop-desc">{feat.desc}</span>
+              </div>
             </button>
           ))}
         </div>

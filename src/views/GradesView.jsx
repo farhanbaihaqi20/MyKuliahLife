@@ -128,6 +128,7 @@ export const GradesView = () => {
 
   return (
     <div className="main-content" style={{ paddingTop: '20px' }}>
+      <div className="grades-top-grid">
       {/* 1. Hero IPK Card */}
       <div
         className="card-standard"
@@ -231,6 +232,7 @@ export const GradesView = () => {
           })}
         </div>
       </div>
+      </div>
 
       {/* 3. Rekap Matakuliah per Semester (Tersinkron Penuh) */}
       <div>
@@ -261,7 +263,7 @@ export const GradesView = () => {
           </button>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="grades-semester-grid" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {unifiedSemesterData.map(sem => {
             const isExpanded = expandedSemester === sem.semesterNumber;
             const hasIps = sem.ips !== null;

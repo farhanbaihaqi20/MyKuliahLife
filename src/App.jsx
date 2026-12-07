@@ -14,10 +14,15 @@ import { AuthView } from './views/AuthView';
 import { ExtrasView } from './views/ExtrasView';
 import { ResetPasswordView } from './views/ResetPasswordView';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
+import { useIsDesktop } from './hooks/useIsDesktop';
+import { DesktopShell } from './components/desktop/DesktopShell';
+import { DesktopHomeView } from './components/desktop/DesktopHomeView';
 import './styles/app.css';
+import './styles/desktop.css';
 
 const MainScreen = () => {
   const { activeTab, setActiveTab, extrasSubtab } = useApp();
+  const isDesktop = useIsDesktop();
 
   const getPageTitle = () => {
     switch (activeTab) {
@@ -29,6 +34,26 @@ const MainScreen = () => {
       default: return 'MyKuliahLife';
     }
   };
+
+  if (isDesktop) {
+    return (
+      <>
+        <DesktopShell>
+          {activeTab === 'home' && <DesktopHomeView />}
+          {activeTab === 'academic' && <AcademicView />}
+          {activeTab === 'finance' && <FinanceView />}
+          {activeTab === 'grades' && <GradesView />}
+          {activeTab === 'profile' && <ProfileSyncView />}
+          {activeTab === 'extras' && <ExtrasView />}
+        </DesktopShell>
+
+        {/* Global Modals (Centered Dialogs on Desktop) */}
+        <QuickAddModal />
+        <CycleDatePickerModal />
+        <OnboardingModal />
+      </>
+    );
+  }
 
   const showGenericHeader = activeTab !== 'home' && !(activeTab === 'extras' && extrasSubtab !== 'menu');
 
@@ -100,10 +125,11 @@ const MainScreen = () => {
 
 const AppContent = () => {
   const { session, isGuestMode, isAuthLoading, isResetPasswordModalOpen } = useApp();
+  const isDesktop = useIsDesktop();
 
   if (isAuthLoading) {
     return (
-      <div className="mobile-device-frame app-splash-frame">
+      <div className={isDesktop ? 'desktop-splash-frame app-splash-frame' : 'mobile-device-frame app-splash-frame'}>
         <div className="app-splash-container">
           <div className="app-splash-icon-box">
             <img src="/logo.png" alt="MyKuliahLife Logo" className="app-splash-logo-img" />
@@ -133,7 +159,7 @@ const AppContent = () => {
   // Jika sedang memulihkan kata sandi, tampilkan halaman khusus Buat Kata Sandi Baru (bebas dari tampilan dashboard)
   if (isResetPasswordModalOpen) {
     return (
-      <div className="mobile-device-frame">
+      <div className={isDesktop ? 'desktop-auth-frame' : 'mobile-device-frame'}>
         <ResetPasswordView />
       </div>
     );
@@ -142,7 +168,7 @@ const AppContent = () => {
   return (
     <>
       {!session && !isGuestMode ? (
-        <div className="mobile-device-frame">
+        <div className={isDesktop ? 'desktop-auth-frame' : 'mobile-device-frame'}>
           <AuthView />
         </div>
       ) : (

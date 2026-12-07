@@ -334,6 +334,55 @@ export const AuthView = () => {
       <div className="auth-ambient-glow auth-glow-2" />
       <div className="auth-ambient-glow auth-glow-3" />
 
+      {/* Desktop-Only Left Showcase Panel (Hidden on Mobile < 1024px) */}
+      <aside className="auth-desktop-showcase" aria-hidden="true">
+        <div className="auth-showcase-inner">
+          <div className="auth-showcase-brand">
+            <img src="/logo.png" alt="MyKuliahLife" className="auth-showcase-logo" />
+            <div>
+              <div className="auth-showcase-title">MyKuliahLife</div>
+              <div className="auth-showcase-badge">Student Financial &amp; Academic OS</div>
+            </div>
+          </div>
+
+          <h2 className="auth-showcase-headline">
+            Satu ruang kerja rapi untuk keuangan, kuliah, dan keseharianmu.
+          </h2>
+          <p className="auth-showcase-copy">
+            Kelola dompet, budget siklus bulanan, jadwal kuliah, presensi 16 pertemuan, IPK, hingga BBM &amp; SehatKu dalam satu aplikasi yang tersinkron di HP dan Desktop.
+          </p>
+
+          <div className="auth-showcase-pillars">
+            <div className="auth-pillar-card">
+              <div className="auth-pillar-emoji">💳</div>
+              <div>
+                <strong>Keuangan &amp; Laporan Cerdas</strong>
+                <span>Multi-dompet, budget harian, laporan grafik, tagihan &amp; target nabung.</span>
+              </div>
+            </div>
+            <div className="auth-pillar-card">
+              <div className="auth-pillar-emoji">🎓</div>
+              <div>
+                <strong>Akademik &amp; Rekap IPK</strong>
+                <span>Jadwal mingguan, deadline tugas, presensi 75%, catatan, dan tren IPS.</span>
+              </div>
+            </div>
+            <div className="auth-pillar-card">
+              <div className="auth-pillar-emoji">🩺</div>
+              <div>
+                <strong>Utilitas Harian &amp; SehatKu</strong>
+                <span>Utang &amp; piutang, tangki BBM Pertamina live, obat, air, tidur &amp; mood.</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="auth-showcase-footer">
+            <ShieldCheck size={15} />
+            <span>Tersinkron aman ke Cloud &amp; mendukung Mode Tamu instan</span>
+          </div>
+        </div>
+      </aside>
+
       <div className="auth-modern-container">
         {/* Brand Header */}
         <header className="auth-modern-header">
