@@ -424,69 +424,39 @@ export const FinanceReportView = ({ onEditTransaction }) => {
         </button>
       </div>
 
-      {/* 2. SUBTAB SELECTOR: KATEGORI | AKUN | POLA HARI */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+      {/* 2. SUBTAB SELECTOR: KATEGORI | AKUN | POLA HARI (Precision Segmented Control) */}
+      <div className="fn-report-tabs" role="tablist" aria-label="Jenis Laporan Keuangan">
         <button
           type="button"
-          className="pill-btn"
-          style={{
-            flex: 1,
-            justifyContent: 'center',
-            padding: '10px 8px',
-            borderRadius: '12px',
-            fontWeight: 700,
-            fontSize: '13px',
-            background: reportSubtab === 'kategori' ? '#1665D8' : '#F1F5F9',
-            color: reportSubtab === 'kategori' ? '#FFFFFF' : '#475569',
-            borderColor: 'transparent',
-            boxShadow: reportSubtab === 'kategori' ? '0 4px 12px rgba(22, 101, 216, 0.25)' : 'none',
-            transition: 'all 0.2s ease'
-          }}
+          role="tab"
+          aria-selected={reportSubtab === 'kategori'}
+          className={`fn-report-tab-btn ${reportSubtab === 'kategori' ? 'active' : ''}`}
           onClick={() => setReportSubtab('kategori')}
         >
-          🏷️ Kategori
+          <Tag size={14} />
+          <span>Kategori</span>
         </button>
 
         <button
           type="button"
-          className="pill-btn"
-          style={{
-            flex: 1,
-            justifyContent: 'center',
-            padding: '10px 8px',
-            borderRadius: '12px',
-            fontWeight: 700,
-            fontSize: '13px',
-            background: reportSubtab === 'akun' ? '#1665D8' : '#F1F5F9',
-            color: reportSubtab === 'akun' ? '#FFFFFF' : '#475569',
-            borderColor: 'transparent',
-            boxShadow: reportSubtab === 'akun' ? '0 4px 12px rgba(22, 101, 216, 0.25)' : 'none',
-            transition: 'all 0.2s ease'
-          }}
+          role="tab"
+          aria-selected={reportSubtab === 'akun'}
+          className={`fn-report-tab-btn ${reportSubtab === 'akun' ? 'active' : ''}`}
           onClick={() => setReportSubtab('akun')}
         >
-          💳 Akun
+          <CreditCard size={14} />
+          <span>Dompet</span>
         </button>
 
         <button
           type="button"
-          className="pill-btn"
-          style={{
-            flex: 1,
-            justifyContent: 'center',
-            padding: '10px 8px',
-            borderRadius: '12px',
-            fontWeight: 700,
-            fontSize: '13px',
-            background: reportSubtab === 'pola_hari' ? '#1665D8' : '#F1F5F9',
-            color: reportSubtab === 'pola_hari' ? '#FFFFFF' : '#475569',
-            borderColor: 'transparent',
-            boxShadow: reportSubtab === 'pola_hari' ? '0 4px 12px rgba(22, 101, 216, 0.25)' : 'none',
-            transition: 'all 0.2s ease'
-          }}
+          role="tab"
+          aria-selected={reportSubtab === 'pola_hari'}
+          className={`fn-report-tab-btn ${reportSubtab === 'pola_hari' ? 'active' : ''}`}
           onClick={() => setReportSubtab('pola_hari')}
         >
-          🔥 Pola Hari
+          <Flame size={14} />
+          <span>Pola Hari</span>
         </button>
       </div>
 

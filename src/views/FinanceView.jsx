@@ -21,6 +21,14 @@ import {
   Plus,
   ArrowDown,
   ArrowUp,
+  ArrowDownLeft,
+  ArrowUpRight,
+  ArrowLeftRight,
+  History,
+  BarChart3,
+  Search,
+  Eye,
+  EyeOff,
   CreditCard,
   Building,
   CheckCircle2,
@@ -66,6 +74,7 @@ export const FinanceView = () => {
     setQuickAddCategory,
     setIsCycleModalOpen,
     isBalanceVisible,
+    setIsBalanceVisible,
     financeSubtab,
     setFinanceSubtab,
     updateBudget
@@ -126,14 +135,55 @@ export const FinanceView = () => {
   const [editAccIsPrimary, setEditAccIsPrimary] = useState(false);
   const [editAccColor, setEditAccColor] = useState('');
 
-  // Group transactions by date & sort descending (Hari Ini on top)
+  // History Search & Filters (Built for 180+ real transactions)
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyTypeFilter, setHistoryTypeFilter] = useState('all'); // 'all' | 'expense' | 'income' | 'transfer'
+  const [historyAccountFilter, setHistoryAccountFilter] = useState('all');
+  const [historyVisibleLimit, setHistoryVisibleLimit] = useState(40);
+
+  const filteredTransactions = useMemo(() => {
+    const q = historySearch.trim().toLowerCase();
+    return (data.transactions || []).filter((tx) => {
+      if (historyTypeFilter !== 'all' && tx.type !== historyTypeFilter) return false;
+      if (
+        historyAccountFilter !== 'all' &&
+        tx.accountName !== historyAccountFilter &&
+        tx.toAccountName !== historyAccountFilter
+      ) {
+        return false;
+      }
+      if (q) {
+        const hay = `${tx.category || ''} ${tx.merchant || ''} ${tx.note || ''} ${tx.accountName || ''} ${tx.toAccountName || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [data.transactions, historySearch, historyTypeFilter, historyAccountFilter]);
+
+  const historySummary = useMemo(() => {
+    let totalIn = 0;
+    let totalOut = 0;
+    filteredTransactions.forEach((tx) => {
+      const amt = Number(tx.amount) || 0;
+      if (tx.type === 'income' || tx.type === 'debt_in') totalIn += amt;
+      else if (tx.type === 'expense' || tx.type === 'debt_out') totalOut += amt;
+    });
+    return { totalIn, totalOut };
+  }, [filteredTransactions]);
+
+  const visibleTransactions = useMemo(
+    () => filteredTransactions.slice(0, historyVisibleLimit),
+    [filteredTransactions, historyVisibleLimit]
+  );
+
+  // Group filtered & visible transactions by date & sort descending (Hari Ini on top)
   const groupedTransactions = useMemo(() => {
-    return (data.transactions || []).reduce((acc, tx) => {
+    return visibleTransactions.reduce((acc, tx) => {
       if (!acc[tx.date]) acc[tx.date] = [];
       acc[tx.date].push(tx);
       return acc;
     }, {});
-  }, [data.transactions]);
+  }, [visibleTransactions]);
 
   const sortedDateGroups = useMemo(() => {
     return Object.entries(groupedTransactions).sort((a, b) => new Date(b[0]) - new Date(a[0]));
@@ -169,6 +219,29 @@ export const FinanceView = () => {
   }, [data.accounts, accountTypeFilter, bankAccounts, ewalletAccounts, cashAccounts, otherAccounts]);
 
   const unpaidBillsCount = useMemo(() => (data.bills || []).filter(b => !b.isPaid).length, [data.bills]);
+  const unpaidBillsTotal = useMemo(
+    () => (data.bills || []).filter(b => !b.isPaid).reduce((s, b) => s + (Number(b.amount) || 0), 0),
+    [data.bills]
+  );
+  const paidBillsCount = useMemo(() => (data.bills || []).filter(b => b.isPaid).length, [data.bills]);
+
+  const totalTargetsCollected = useMemo(
+    () => (data.savingsTargets || []).reduce((s, t) => s + (Number(t.currentAmount) || 0), 0),
+    [data.savingsTargets]
+  );
+  const totalTargetsGoal = useMemo(
+    () => (data.savingsTargets || []).reduce((s, t) => s + (Number(t.targetAmount) || 0), 0),
+    [data.savingsTargets]
+  );
+  const overallTargetsPct = totalTargetsGoal > 0
+    ? Math.min(100, Math.round((totalTargetsCollected / totalTargetsGoal) * 100))
+    : 0;
+
+  const openQuickTx = (mode, categoryName = null) => {
+    if (setQuickAddCategory) setQuickAddCategory(categoryName);
+    setQuickAddType(mode);
+    setIsQuickAddOpen(true);
+  };
 
   const handleDepositSubmit = (e) => {
     e.preventDefault();
@@ -308,82 +381,164 @@ export const FinanceView = () => {
     }
   };
 
+  const desktopMeta = {
+    accounts: {
+      title: 'Dompet & Kekayaan',
+      desc: `${(data.accounts || []).length} rekening & dompet aktif · Sinkron otomatis`
+    },
+    budget: {
+      title: 'Budget Siklus',
+      desc: `Periode ${financialCycle.periodLabel || financialCycle.label} · ${financialCycle.daysRemaining} hari tersisa`
+    },
+    history: {
+      title: 'Riwayat Transaksi',
+      desc: `${(data.transactions || []).length} catatan arus kas tersimpan`
+    },
+    report: {
+      title: 'Laporan & Analitik',
+      desc: 'Breakdown pengeluaran per kategori, dompet, dan pola harian'
+    },
+    bills: {
+      title: 'Tagihan Rutin',
+      desc: unpaidBillsCount > 0 ? `${unpaidBillsCount} tagihan menunggu pembayaran` : 'Semua tagihan periode ini lunas'
+    },
+    targets: {
+      title: 'Target & Celengan',
+      desc: `${(data.savingsTargets || []).length} target tabungan aktif`
+    }
+  }[financeSubtab] || { title: 'Keuangan', desc: 'Kelola dompet, budget, dan arus kas' };
+
   return (
-    <div className="main-content" style={{ paddingTop: '16px' }}>
-      {/* Subtab Bar (Modern Capsule Navigation) */}
-      <div className="subtab-bar">
+    <div className="main-content fn-root" style={{ paddingTop: '14px' }}>
+      {/* Mobile 6-Module Dock (100% visible without horizontal clipping; hidden on Desktop) */}
+      <nav className="fn-mobile-dock" aria-label="Menu Keuangan">
         <button
-          className={`subtab-btn ${financeSubtab === 'accounts' ? 'active' : ''}`}
-          onClick={(e) => {
-            setFinanceSubtab('accounts');
-            e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-          }}
+          type="button"
+          className={`fn-dock-item ${financeSubtab === 'accounts' ? 'active' : ''}`}
+          onClick={() => setFinanceSubtab('accounts')}
         >
-          <span>💳</span>
-          <span>Dompet</span>
-          <span className="subtab-btn-badge">{data.accounts.length}</span>
+          <Wallet size={14} />
+          <span className="fn-dock-label">Dompet</span>
+          <span className="fn-dock-badge">{data.accounts.length}</span>
         </button>
         <button
-          className={`subtab-btn ${financeSubtab === 'budget' ? 'active' : ''}`}
-          onClick={(e) => {
-            setFinanceSubtab('budget');
-            e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-          }}
+          type="button"
+          className={`fn-dock-item ${financeSubtab === 'budget' ? 'active' : ''}`}
+          onClick={() => setFinanceSubtab('budget')}
         >
-          <span>📊</span>
-          <span>Budget</span>
+          <PieChart size={14} />
+          <span className="fn-dock-label">Budget</span>
         </button>
         <button
-          className={`subtab-btn ${financeSubtab === 'history' ? 'active' : ''}`}
-          onClick={(e) => {
-            setFinanceSubtab('history');
-            e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-          }}
+          type="button"
+          className={`fn-dock-item ${financeSubtab === 'history' ? 'active' : ''}`}
+          onClick={() => setFinanceSubtab('history')}
         >
-          <span>🕒</span>
-          <span>Riwayat</span>
+          <History size={14} />
+          <span className="fn-dock-label">Riwayat</span>
           {data.transactions.length > 0 && (
-            <span className="subtab-btn-badge">{data.transactions.length}</span>
+            <span className="fn-dock-badge">{data.transactions.length}</span>
           )}
         </button>
         <button
-          className={`subtab-btn ${financeSubtab === 'report' ? 'active' : ''}`}
-          onClick={(e) => {
-            setFinanceSubtab('report');
-            e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-          }}
+          type="button"
+          className={`fn-dock-item ${financeSubtab === 'report' ? 'active' : ''}`}
+          onClick={() => setFinanceSubtab('report')}
         >
-          <span>📈</span>
-          <span>Laporan</span>
+          <BarChart3 size={14} />
+          <span className="fn-dock-label">Laporan</span>
         </button>
         <button
-          className={`subtab-btn ${financeSubtab === 'bills' ? 'active' : ''}`}
-          onClick={(e) => {
-            setFinanceSubtab('bills');
-            e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-          }}
+          type="button"
+          className={`fn-dock-item ${financeSubtab === 'bills' ? 'active' : ''}`}
+          onClick={() => setFinanceSubtab('bills')}
         >
-          <span>🧾</span>
-          <span>Tagihan</span>
+          <Receipt size={14} />
+          <span className="fn-dock-label">Tagihan</span>
           {unpaidBillsCount > 0 ? (
-            <span className="subtab-btn-badge alert">{unpaidBillsCount}</span>
+            <span className="fn-dock-badge alert">{unpaidBillsCount}</span>
           ) : data.bills.length > 0 ? (
-            <span className="subtab-btn-badge">{data.bills.length}</span>
+            <span className="fn-dock-badge">{data.bills.length}</span>
           ) : null}
         </button>
         <button
-          className={`subtab-btn ${financeSubtab === 'targets' ? 'active' : ''}`}
-          onClick={(e) => {
-            setFinanceSubtab('targets');
-            e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-          }}
+          type="button"
+          className={`fn-dock-item ${financeSubtab === 'targets' ? 'active' : ''}`}
+          onClick={() => setFinanceSubtab('targets')}
         >
-          <span>🎯</span>
-          <span>Target</span>
+          <Target size={14} />
+          <span className="fn-dock-label">Target</span>
           {data.savingsTargets.length > 0 && (
-            <span className="subtab-btn-badge">{data.savingsTargets.length}</span>
+            <span className="fn-dock-badge">{data.savingsTargets.length}</span>
           )}
         </button>
+      </nav>
+
+      {/* Desktop Contextual Header (Eliminates duplicate tab bar on >= 1024px) */}
+      <div className="fn-desktop-header">
+        <div className="fn-desktop-header-text">
+          <h2>{desktopMeta.title}</h2>
+          <p>{desktopMeta.desc}</p>
+        </div>
+        <div className="fn-desktop-header-actions">
+          {financeSubtab === 'accounts' && (
+            <>
+              <button type="button" className="fn-outline-btn" onClick={() => openQuickTx('transfer')}>
+                <ArrowLeftRight size={14} />
+                <span>Transfer</span>
+              </button>
+              <button
+                type="button"
+                className="fn-primary-btn"
+                onClick={() => {
+                  if (accountTypeFilter !== 'all' && ['bank', 'ewallet', 'cash'].includes(accountTypeFilter)) {
+                    setNewAccType(accountTypeFilter);
+                  }
+                  setIsAddAccountOpen(true);
+                }}
+              >
+                <Plus size={15} />
+                <span>Tambah Dompet</span>
+              </button>
+            </>
+          )}
+          {financeSubtab === 'budget' && (
+            <>
+              <button type="button" className="fn-outline-btn" onClick={() => setIsCycleModalOpen(true)}>
+                <Calendar size={14} />
+                <span>Ubah Siklus</span>
+              </button>
+              <button type="button" className="fn-primary-btn" onClick={() => setIsBudgetSettingsOpen(true)}>
+                <Sliders size={14} />
+                <span>Atur Plafon</span>
+              </button>
+            </>
+          )}
+          {financeSubtab === 'history' && (
+            <>
+              <button type="button" className="fn-outline-btn" onClick={() => setIsStatementModalOpen(true)}>
+                <FileText size={14} />
+                <span>Rekening Koran</span>
+              </button>
+              <button type="button" className="fn-primary-btn" onClick={() => openQuickTx('expense')}>
+                <Plus size={15} />
+                <span>Catat Transaksi</span>
+              </button>
+            </>
+          )}
+          {financeSubtab === 'bills' && (
+            <button type="button" className="fn-primary-btn" onClick={() => setIsAddBillOpen(true)}>
+              <Plus size={15} />
+              <span>Tambah Tagihan</span>
+            </button>
+          )}
+          {financeSubtab === 'targets' && (
+            <button type="button" className="fn-primary-btn" onClick={() => setIsAddTargetOpen(true)}>
+              <Plus size={15} />
+              <span>Buat Target</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* 1. BUDGET BULANAN (Dinamis sesuai siklus gajian) */}
@@ -539,6 +694,17 @@ export const FinanceView = () => {
                             ? `${catPercent}%`
                             : '••%'}
                         </span>
+                        <button
+                          type="button"
+                          className="fn-cat-quick-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openQuickTx('expense', cat.name);
+                          }}
+                          title={`Catat pengeluaran di ${cat.name}`}
+                        >
+                          <Plus size={13} />
+                        </button>
                         <ChevronRight size={14} className="budget-cat-chevron" />
                       </div>
                     </div>
@@ -592,14 +758,14 @@ export const FinanceView = () => {
         </div>
       )}
 
-      {/* 2. RIWAYAT TRANSAKSI DENGAN OPSI HAPUS */}
+      {/* 2. RIWAYAT TRANSAKSI (Searchable & Filterable Ledger) */}
       {financeSubtab === 'history' && (
-        <div>
-          <div className="section-header-row" style={{ alignItems: 'center' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div className="section-header-row" style={{ alignItems: 'center', marginBottom: 0 }}>
             <div>
               <h3 className="section-title">Semua Transaksi</h3>
               <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600 }}>
-                {data.transactions.length} transaksi tercatat
+                Menampilkan {filteredTransactions.length} dari {data.transactions.length} transaksi
               </span>
             </div>
 
@@ -623,32 +789,154 @@ export const FinanceView = () => {
               description="Semua catatan pemasukan dan pengeluaran harianmu akan otomatis tersusun rapi per tanggal di sini."
               actionText="Catat Transaksi Pertama"
               actionIcon={<Plus size={15} />}
-              onAction={() => {
-                setQuickAddType('expense');
-                setIsQuickAddOpen(true);
-              }}
+              onAction={() => openQuickTx('expense')}
             />
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {/* Gesture Hint Banner */}
-              <div
-                style={{
-                  background: '#F8FAFC',
-                  border: '1px solid #E2E8F0',
-                  borderRadius: '12px',
-                  padding: '8px 12px',
-                  fontSize: '11px',
-                  color: '#475569',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}
-              >
-                <span>💡</span>
-                <span>
-                  <strong>Tips:</strong> Geser kanan untuk <strong>Hapus</strong>, geser kiri untuk <strong>Edit</strong>, atau ketuk transaksi untuk koreksi data.
-                </span>
+            <>
+              {/* Search, Filter & Live Summary Controls */}
+              <div className="fn-history-controls">
+                <div className="fn-search-row">
+                  <div className="fn-search-box">
+                    <Search size={15} className="fn-search-icon" />
+                    <input
+                      type="text"
+                      className="fn-search-input"
+                      placeholder="Cari merchant, catatan, atau kategori..."
+                      value={historySearch}
+                      onChange={(e) => {
+                        setHistorySearch(e.target.value);
+                        setHistoryVisibleLimit(40);
+                      }}
+                    />
+                    {historySearch && (
+                      <button
+                        type="button"
+                        className="fn-search-clear"
+                        onClick={() => setHistorySearch('')}
+                        aria-label="Hapus pencarian"
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
+                  </div>
+
+                  <select
+                    className="fn-account-select"
+                    value={historyAccountFilter}
+                    onChange={(e) => {
+                      setHistoryAccountFilter(e.target.value);
+                      setHistoryVisibleLimit(40);
+                    }}
+                    aria-label="Filter berdasarkan dompet"
+                  >
+                    <option value="all">Semua Dompet</option>
+                    {(data.accounts || []).map((acc) => (
+                      <option key={acc.id} value={acc.name}>
+                        {acc.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="fn-filter-row">
+                  <div className="fn-type-pills">
+                    {[
+                      { id: 'all', label: 'Semua' },
+                      { id: 'expense', label: 'Pengeluaran' },
+                      { id: 'income', label: 'Pemasukan' },
+                      { id: 'transfer', label: 'Transfer' }
+                    ].map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className={`fn-type-pill ${historyTypeFilter === t.id ? 'active' : ''}`}
+                        onClick={() => {
+                          setHistoryTypeFilter(t.id);
+                          setHistoryVisibleLimit(40);
+                        }}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {(historySearch || historyTypeFilter !== 'all' || historyAccountFilter !== 'all') && (
+                    <button
+                      type="button"
+                      className="fn-outline-btn"
+                      style={{ height: '30px', padding: '0 10px', fontSize: '11.5px' }}
+                      onClick={() => {
+                        setHistorySearch('');
+                        setHistoryTypeFilter('all');
+                        setHistoryAccountFilter('all');
+                      }}
+                    >
+                      Reset Filter
+                    </button>
+                  )}
+                </div>
+
+                <div className="fn-history-summary-strip">
+                  <div className="fn-hsum-item">
+                    <span className="fn-hsum-label">Total Masuk</span>
+                    <span className="fn-hsum-val income">
+                      +{maskMoney(historySummary.totalIn, isBalanceVisible)}
+                    </span>
+                  </div>
+                  <div className="fn-hsum-item">
+                    <span className="fn-hsum-label">Total Keluar</span>
+                    <span className="fn-hsum-val expense">
+                      -{maskMoney(historySummary.totalOut, isBalanceVisible)}
+                    </span>
+                  </div>
+                  <div className="fn-hsum-item">
+                    <span className="fn-hsum-label">Hasil Filter</span>
+                    <span className="fn-hsum-val">{filteredTransactions.length} item</span>
+                  </div>
+                </div>
               </div>
+
+              {filteredTransactions.length === 0 ? (
+                <div className="empty-state-card" style={{ padding: '28px 20px', textAlign: 'center' }}>
+                  <h4 style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A', marginBottom: '6px' }}>
+                    Tidak ada transaksi yang cocok
+                  </h4>
+                  <p style={{ fontSize: '12.5px', color: '#64748B', marginBottom: '14px' }}>
+                    Coba ubah kata kunci pencarian atau pilih dompet / tipe transaksi lain.
+                  </p>
+                  <button
+                    type="button"
+                    className="fn-outline-btn"
+                    onClick={() => {
+                      setHistorySearch('');
+                      setHistoryTypeFilter('all');
+                      setHistoryAccountFilter('all');
+                    }}
+                  >
+                    Tampilkan Semua Transaksi
+                  </button>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  {/* Mobile-Only Gesture Hint (Hidden on Desktop) */}
+                  <div
+                    className="fn-mobile-swipe-hint"
+                    style={{
+                      background: '#F8FAFC',
+                      border: '1px solid #E2E8F0',
+                      borderRadius: '12px',
+                      padding: '8px 12px',
+                      fontSize: '11px',
+                      color: '#475569',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px'
+                    }}
+                  >
+                    <span>
+                      <strong>Tips:</strong> Geser kanan untuk <strong>Hapus</strong>, geser kiri untuk <strong>Edit</strong>, atau ketuk transaksi.
+                    </span>
+                  </div>
 
               {sortedDateGroups.map(([date, txs]) => {
                 const dayExpense = txs
@@ -748,7 +1036,19 @@ export const FinanceView = () => {
                   </div>
                 );
               })}
-            </div>
+
+                  {filteredTransactions.length > historyVisibleLimit && (
+                    <button
+                      type="button"
+                      className="fn-load-more-btn"
+                      onClick={() => setHistoryVisibleLimit((prev) => prev + 60)}
+                    >
+                      Tampilkan Lebih Banyak ({filteredTransactions.length - historyVisibleLimit} tersisa)
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
@@ -760,24 +1060,31 @@ export const FinanceView = () => {
 
       {/* 4. TAGIHAN MAHASISWA DENGAN OPSI HAPUS */}
       {financeSubtab === 'bills' && (
-        <div>
-          <div className="section-header-row">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Bills Summary Strip */}
+          <div className="fn-kpi-mini-row">
+            <div className="fn-kpi-mini-card">
+              <span className="fn-kpi-mini-label">Belum Dibayar</span>
+              <span className={`fn-kpi-mini-val ${unpaidBillsCount > 0 ? 'alert' : 'success'}`}>
+                {maskMoney(unpaidBillsTotal, isBalanceVisible)}
+              </span>
+              <span className="fn-kpi-mini-sub">
+                {unpaidBillsCount > 0 ? `${unpaidBillsCount} tagihan aktif` : 'Semua tagihan aman'}
+              </span>
+            </div>
+            <div className="fn-kpi-mini-card">
+              <span className="fn-kpi-mini-label">Sudah Lunas</span>
+              <span className="fn-kpi-mini-val success">{paidBillsCount} Tagihan</span>
+              <span className="fn-kpi-mini-sub">Dari total {data.bills.length} catatan</span>
+            </div>
+          </div>
+
+          <div className="section-header-row" style={{ marginBottom: 0 }}>
             <h3 className="section-title">Tagihan Mahasiswa</h3>
             <button
+              type="button"
+              className="fn-primary-btn"
               onClick={() => setIsAddBillOpen(true)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                background: '#1665D8',
-                color: 'white',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '6px 12px',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
             >
               <Plus size={14} /> Tambah Tagihan
             </button>
@@ -912,24 +1219,33 @@ export const FinanceView = () => {
 
       {/* 5. TARGET TABUNGAN DENGAN OPSI HAPUS */}
       {financeSubtab === 'targets' && (
-        <div>
-          <div className="section-header-row">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Savings Targets Summary Strip */}
+          <div className="fn-kpi-mini-row">
+            <div className="fn-kpi-mini-card">
+              <span className="fn-kpi-mini-label">Dana Terkumpul</span>
+              <span className="fn-kpi-mini-val primary">
+                {maskMoney(totalTargetsCollected, isBalanceVisible)}
+              </span>
+              <span className="fn-kpi-mini-sub">
+                {overallTargetsPct}% dari total target
+              </span>
+            </div>
+            <div className="fn-kpi-mini-card">
+              <span className="fn-kpi-mini-label">Total Target</span>
+              <span className="fn-kpi-mini-val">
+                {maskMoney(totalTargetsGoal, isBalanceVisible)}
+              </span>
+              <span className="fn-kpi-mini-sub">{data.savingsTargets.length} celengan aktif</span>
+            </div>
+          </div>
+
+          <div className="section-header-row" style={{ marginBottom: 0 }}>
             <h3 className="section-title">Target & Celengan Kamu</h3>
             <button
+              type="button"
+              className="fn-primary-btn"
               onClick={() => setIsAddTargetOpen(true)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                background: '#1665D8',
-                color: 'white',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '6px 12px',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
             >
               <Plus size={14} /> Buat Target
             </button>
@@ -1108,193 +1424,237 @@ export const FinanceView = () => {
         </div>
       )}
 
-      {/* 6. DAFTAR SEMUA AKUN / DOMPET (MINIMALIST & ELEGAN) */}
+      {/* 6. DAFTAR SEMUA AKUN / DOMPET (PRECISION EDITORIAL FINTECH) */}
       {financeSubtab === 'accounts' && (
-        <div className="accounts-management-view">
-          {/* Minimalist Hero Wealth Banner */}
-          <div className="accounts-hero-banner">
-            <div className="accounts-hero-header">
-              <div className="accounts-hero-tag">
-                <span className="live-sync-dot" />
-                <span>TOTAL ASET & DOMPET</span>
-              </div>
-              <button
-                type="button"
-                className="hero-add-wallet-btn"
-                onClick={() => {
-                  if (accountTypeFilter !== 'all' && ['bank', 'ewallet', 'cash'].includes(accountTypeFilter)) {
-                    setNewAccType(accountTypeFilter);
-                  }
-                  setIsAddAccountOpen(true);
-                }}
-                title="Tambah dompet baru"
-              >
-                <Plus size={13} strokeWidth={2.5} />
-                <span>Tambah</span>
-              </button>
-            </div>
+        <div className="accounts-management-view" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          {/* Top Grid: Sculpted Obsidian-Ink Wealth Hero + 4-Action Quick Command Strip */}
+          <div className="fn-dompet-top-grid">
+            <section className="fn-wealth-card" aria-label="Ringkasan Kekayaan Bersih">
+              <div>
+                <div className="fn-wealth-top">
+                  <span className="fn-wealth-eyebrow">
+                    <span className="fn-wealth-dot" />
+                    <span>Total Kekayaan Bersih</span>
+                  </span>
+                  <div className="fn-wealth-top-actions">
+                    <button
+                      type="button"
+                      className="fn-wealth-ghost-btn icon-only"
+                      onClick={() => setIsBalanceVisible(!isBalanceVisible)}
+                      title={isBalanceVisible ? 'Sembunyikan saldo' : 'Tampilkan saldo'}
+                      aria-label={isBalanceVisible ? 'Sembunyikan saldo' : 'Tampilkan saldo'}
+                    >
+                      {isBalanceVisible ? <Eye size={14} /> : <EyeOff size={14} />}
+                    </button>
+                    <button
+                      type="button"
+                      className="fn-wealth-ghost-btn"
+                      onClick={() => {
+                        if (accountTypeFilter !== 'all' && ['bank', 'ewallet', 'cash'].includes(accountTypeFilter)) {
+                          setNewAccType(accountTypeFilter);
+                        }
+                        setIsAddAccountOpen(true);
+                      }}
+                    >
+                      <Plus size={13} strokeWidth={2.5} />
+                      <span>Dompet</span>
+                    </button>
+                  </div>
+                </div>
 
-            <div className="accounts-hero-amount">
-              {maskMoney(totalBalance, isBalanceVisible)}
-            </div>
+                <div className="fn-wealth-figure-row">
+                  <div className="fn-wealth-amount">
+                    {maskMoney(totalBalance, isBalanceVisible)}
+                  </div>
+                </div>
 
-            <div className="accounts-hero-subtitle">
-              {accountTypeFilter !== 'all'
-                ? `Menampilkan ${filteredAccounts.length} akun ${accountTypeFilter === 'bank' ? 'Bank' : accountTypeFilter === 'ewallet' ? 'E-Wallet' : accountTypeFilter === 'cash' ? 'Tunai' : 'Lainnya'}`
-                : `${(data.accounts || []).length} akun aktif terhubung`}
-            </div>
-
-            {/* Dynamic Minimalist Allocation Strip */}
-            <div className="accounts-dynamic-allocation">
-              {/* Thin Multi-Segment Allocation Bar */}
-              <div className="dynamic-bar-track">
-                {pctBank > 0 && (
-                  <div
-                    className={`dynamic-bar-seg seg-bank ${accountTypeFilter === 'bank' ? 'active' : ''}`}
-                    style={{ width: `${pctBank}%` }}
-                    onClick={() => setAccountTypeFilter(prev => prev === 'bank' ? 'all' : 'bank')}
-                    title={`Bank: ${maskMoney(bankTotal, isBalanceVisible)} (${pctBank}%)`}
-                  />
-                )}
-                {pctEwallet > 0 && (
-                  <div
-                    className={`dynamic-bar-seg seg-ewallet ${accountTypeFilter === 'ewallet' ? 'active' : ''}`}
-                    style={{ width: `${pctEwallet}%` }}
-                    onClick={() => setAccountTypeFilter(prev => prev === 'ewallet' ? 'all' : 'ewallet')}
-                    title={`E-Wallet: ${maskMoney(ewalletTotal, isBalanceVisible)} (${pctEwallet}%)`}
-                  />
-                )}
-                {pctCash > 0 && (
-                  <div
-                    className={`dynamic-bar-seg seg-cash ${accountTypeFilter === 'cash' ? 'active' : ''}`}
-                    style={{ width: `${pctCash}%` }}
-                    onClick={() => setAccountTypeFilter(prev => prev === 'cash' ? 'all' : 'cash')}
-                    title={`Tunai: ${maskMoney(cashTotal, isBalanceVisible)} (${pctCash}%)`}
-                  />
-                )}
-                {pctOther > 0 && (
-                  <div
-                    className={`dynamic-bar-seg seg-other ${accountTypeFilter === 'other' ? 'active' : ''}`}
-                    style={{ width: `${pctOther}%` }}
-                    onClick={() => setAccountTypeFilter(prev => prev === 'other' ? 'all' : 'other')}
-                    title={`Lainnya: ${maskMoney(otherTotal, isBalanceVisible)} (${pctOther}%)`}
-                  />
-                )}
+                <div className="fn-wealth-subtitle">
+                  {accountTypeFilter !== 'all'
+                    ? `Filter aktif: ${filteredAccounts.length} akun ${accountTypeFilter === 'bank' ? 'Bank' : accountTypeFilter === 'ewallet' ? 'E-Wallet' : accountTypeFilter === 'cash' ? 'Tunai' : 'Lainnya'}`
+                    : `${(data.accounts || []).length} rekening & dompet aktif · Sinkron otomatis`}
+                </div>
               </div>
 
-              {/* Clean Category Allocation Pills */}
-              <div className="allocation-tags-row">
-                <button
-                  type="button"
-                  className={`allocation-tag-item ${accountTypeFilter === 'bank' ? 'active' : ''}`}
-                  onClick={() => setAccountTypeFilter(prev => prev === 'bank' ? 'all' : 'bank')}
-                  title="Filter Bank"
-                >
-                  <span className="allocation-tag-dot bank-dot" />
-                  <span className="allocation-tag-name">Bank {pctBank}%</span>
-                  <span className="allocation-tag-amount">{formatCompactRupiah(bankTotal, isBalanceVisible)}</span>
-                </button>
+              {/* Clean Segmented Allocation Bar + Interactive Filter Legend */}
+              <div className="fn-alloc-wrap">
+                <div className="fn-alloc-track">
+                  {pctBank > 0 && (
+                    <div
+                      className="fn-alloc-seg bank"
+                      style={{ width: `${pctBank}%` }}
+                      onClick={() => setAccountTypeFilter((p) => (p === 'bank' ? 'all' : 'bank'))}
+                      title={`Bank: ${maskMoney(bankTotal, isBalanceVisible)} (${pctBank}%)`}
+                    />
+                  )}
+                  {pctEwallet > 0 && (
+                    <div
+                      className="fn-alloc-seg ewallet"
+                      style={{ width: `${pctEwallet}%` }}
+                      onClick={() => setAccountTypeFilter((p) => (p === 'ewallet' ? 'all' : 'ewallet'))}
+                      title={`E-Wallet: ${maskMoney(ewalletTotal, isBalanceVisible)} (${pctEwallet}%)`}
+                    />
+                  )}
+                  {pctCash > 0 && (
+                    <div
+                      className="fn-alloc-seg cash"
+                      style={{ width: `${pctCash}%` }}
+                      onClick={() => setAccountTypeFilter((p) => (p === 'cash' ? 'all' : 'cash'))}
+                      title={`Tunai: ${maskMoney(cashTotal, isBalanceVisible)} (${pctCash}%)`}
+                    />
+                  )}
+                  {pctOther > 0 && (
+                    <div
+                      className="fn-alloc-seg other"
+                      style={{ width: `${pctOther}%` }}
+                      onClick={() => setAccountTypeFilter((p) => (p === 'other' ? 'all' : 'other'))}
+                      title={`Lainnya: ${maskMoney(otherTotal, isBalanceVisible)} (${pctOther}%)`}
+                    />
+                  )}
+                </div>
 
-                <button
-                  type="button"
-                  className={`allocation-tag-item ${accountTypeFilter === 'ewallet' ? 'active' : ''}`}
-                  onClick={() => setAccountTypeFilter(prev => prev === 'ewallet' ? 'all' : 'ewallet')}
-                  title="Filter E-Wallet"
-                >
-                  <span className="allocation-tag-dot ewallet-dot" />
-                  <span className="allocation-tag-name">E-Wallet {pctEwallet}%</span>
-                  <span className="allocation-tag-amount">{formatCompactRupiah(ewalletTotal, isBalanceVisible)}</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={`allocation-tag-item ${accountTypeFilter === 'cash' ? 'active' : ''}`}
-                  onClick={() => setAccountTypeFilter(prev => prev === 'cash' ? 'all' : 'cash')}
-                  title="Filter Tunai"
-                >
-                  <span className="allocation-tag-dot cash-dot" />
-                  <span className="allocation-tag-name">Tunai {pctCash}%</span>
-                  <span className="allocation-tag-amount">{formatCompactRupiah(cashTotal, isBalanceVisible)}</span>
-                </button>
-
-                {otherTotal > 0 && (
+                <div className="fn-alloc-legend">
                   <button
                     type="button"
-                    className={`allocation-tag-item ${accountTypeFilter === 'other' ? 'active' : ''}`}
-                    onClick={() => setAccountTypeFilter(prev => prev === 'other' ? 'all' : 'other')}
-                    title="Filter Lainnya"
+                    className={`fn-alloc-chip ${accountTypeFilter === 'bank' ? 'active' : ''}`}
+                    onClick={() => setAccountTypeFilter((p) => (p === 'bank' ? 'all' : 'bank'))}
                   >
-                    <span className="allocation-tag-dot other-dot" />
-                    <span className="allocation-tag-name">Lainnya {pctOther}%</span>
-                    <span className="allocation-tag-amount">{formatCompactRupiah(otherTotal, isBalanceVisible)}</span>
+                    <span className="fn-alloc-dot bank" />
+                    <span>Bank {pctBank}%</span>
+                    <span className="fn-alloc-amt">{formatCompactRupiah(bankTotal, isBalanceVisible)}</span>
                   </button>
-                )}
+                  <button
+                    type="button"
+                    className={`fn-alloc-chip ${accountTypeFilter === 'ewallet' ? 'active' : ''}`}
+                    onClick={() => setAccountTypeFilter((p) => (p === 'ewallet' ? 'all' : 'ewallet'))}
+                  >
+                    <span className="fn-alloc-dot ewallet" />
+                    <span>E-Wallet {pctEwallet}%</span>
+                    <span className="fn-alloc-amt">{formatCompactRupiah(ewalletTotal, isBalanceVisible)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`fn-alloc-chip ${accountTypeFilter === 'cash' ? 'active' : ''}`}
+                    onClick={() => setAccountTypeFilter((p) => (p === 'cash' ? 'all' : 'cash'))}
+                  >
+                    <span className="fn-alloc-dot cash" />
+                    <span>Tunai {pctCash}%</span>
+                    <span className="fn-alloc-amt">{formatCompactRupiah(cashTotal, isBalanceVisible)}</span>
+                  </button>
+                  {otherTotal > 0 && (
+                    <button
+                      type="button"
+                      className={`fn-alloc-chip ${accountTypeFilter === 'other' ? 'active' : ''}`}
+                      onClick={() => setAccountTypeFilter((p) => (p === 'other' ? 'all' : 'other'))}
+                    >
+                      <span className="fn-alloc-dot other" />
+                      <span>Lainnya {pctOther}%</span>
+                      <span className="fn-alloc-amt">{formatCompactRupiah(otherTotal, isBalanceVisible)}</span>
+                    </button>
+                  )}
+                </div>
               </div>
+            </section>
+
+            {/* 4-Action Quick Command Strip (1-Tap Daily Actions) */}
+            <div className="fn-quick-strip">
+              <button
+                type="button"
+                className="fn-quick-action"
+                onClick={() => openQuickTx('expense')}
+              >
+                <span className="fn-quick-icon expense">
+                  <ArrowUpRight size={18} />
+                </span>
+                <span>Catat Keluar</span>
+              </button>
+              <button
+                type="button"
+                className="fn-quick-action"
+                onClick={() => openQuickTx('income')}
+              >
+                <span className="fn-quick-icon income">
+                  <ArrowDownLeft size={18} />
+                </span>
+                <span>Catat Masuk</span>
+              </button>
+              <button
+                type="button"
+                className="fn-quick-action"
+                onClick={() => openQuickTx('transfer')}
+              >
+                <span className="fn-quick-icon transfer">
+                  <ArrowLeftRight size={17} />
+                </span>
+                <span>Transfer</span>
+              </button>
+              <button
+                type="button"
+                className="fn-quick-action"
+                onClick={() => setIsStatementModalOpen(true)}
+              >
+                <span className="fn-quick-icon statement">
+                  <FileText size={17} />
+                </span>
+                <span>Rek. Koran</span>
+              </button>
             </div>
           </div>
 
-          {/* Clean Segmented Filter Bar */}
-          <div className="accounts-filter-bar">
-            <button
-              type="button"
-              className={`accounts-filter-pill ${accountTypeFilter === 'all' ? 'active' : ''}`}
-              onClick={() => setAccountTypeFilter('all')}
-            >
-              <span>Semua</span>
-              <span className="pill-badge">{data.accounts.length}</span>
-            </button>
-            <button
-              type="button"
-              className={`accounts-filter-pill ${accountTypeFilter === 'bank' ? 'active' : ''}`}
-              onClick={() => setAccountTypeFilter(prev => prev === 'bank' ? 'all' : 'bank')}
-            >
-              <img src="/assets/accounts/account-bank.png" alt="Bank" className="filter-pill-img" />
-              <span>Bank</span>
-              <span className="pill-badge">{bankAccounts.length}</span>
-            </button>
-            <button
-              type="button"
-              className={`accounts-filter-pill ${accountTypeFilter === 'ewallet' ? 'active' : ''}`}
-              onClick={() => setAccountTypeFilter(prev => prev === 'ewallet' ? 'all' : 'ewallet')}
-            >
-              <img src="/assets/accounts/account-ewallet.png" alt="E-Wallet" className="filter-pill-img" />
-              <span>E-Wallet</span>
-              <span className="pill-badge">{ewalletAccounts.length}</span>
-            </button>
-            <button
-              type="button"
-              className={`accounts-filter-pill ${accountTypeFilter === 'cash' ? 'active' : ''}`}
-              onClick={() => setAccountTypeFilter(prev => prev === 'cash' ? 'all' : 'cash')}
-            >
-              <img src="/assets/accounts/account-cash.png" alt="Tunai" className="filter-pill-img" />
-              <span>Tunai</span>
-              <span className="pill-badge">{cashAccounts.length}</span>
-            </button>
-            {otherAccounts.length > 0 && (
+          {/* Wallet List Header & Clean Minimalist Filter Tabs */}
+          <div className="fn-section-head">
+            <h3 className="fn-section-title">
+              <span>Daftar Dompet</span>
+              <span className="fn-count-tag">{filteredAccounts.length}</span>
+            </h3>
+
+            <div className="fn-filter-tabs">
               <button
                 type="button"
-                className={`accounts-filter-pill ${accountTypeFilter === 'other' ? 'active' : ''}`}
-                onClick={() => setAccountTypeFilter(prev => prev === 'other' ? 'all' : 'other')}
+                className={`fn-filter-tab ${accountTypeFilter === 'all' ? 'active' : ''}`}
+                onClick={() => setAccountTypeFilter('all')}
               >
-                <span>📈 Lainnya</span>
-                <span className="pill-badge">{otherAccounts.length}</span>
+                <span>Semua</span>
+                <span className="cnt">{data.accounts.length}</span>
               </button>
-            )}
+              <button
+                type="button"
+                className={`fn-filter-tab ${accountTypeFilter === 'bank' ? 'active' : ''}`}
+                onClick={() => setAccountTypeFilter((p) => (p === 'bank' ? 'all' : 'bank'))}
+              >
+                <span>Bank</span>
+                <span className="cnt">{bankAccounts.length}</span>
+              </button>
+              <button
+                type="button"
+                className={`fn-filter-tab ${accountTypeFilter === 'ewallet' ? 'active' : ''}`}
+                onClick={() => setAccountTypeFilter((p) => (p === 'ewallet' ? 'all' : 'ewallet'))}
+              >
+                <span>E-Wallet</span>
+                <span className="cnt">{ewalletAccounts.length}</span>
+              </button>
+              <button
+                type="button"
+                className={`fn-filter-tab ${accountTypeFilter === 'cash' ? 'active' : ''}`}
+                onClick={() => setAccountTypeFilter((p) => (p === 'cash' ? 'all' : 'cash'))}
+              >
+                <span>Tunai</span>
+                <span className="cnt">{cashAccounts.length}</span>
+              </button>
+            </div>
           </div>
 
-          {/* Minimalist Smart Pocket Cards Grid */}
-          <div className="smart-pocket-grid">
+          {/* True Multi-Column Anti-Slop Wallet Cards Grid */}
+          <div className="fn-wallet-grid">
             {filteredAccounts.length === 0 ? (
-              <div className="empty-state-card" style={{ gridColumn: '1 / -1', padding: '36px 20px', textAlign: 'center' }}>
-                <div style={{ fontSize: '36px', marginBottom: '8px' }}>💳</div>
+              <div className="empty-state-card" style={{ gridColumn: '1 / -1', padding: '32px 20px', textAlign: 'center' }}>
                 <h4 style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A' }}>
                   {accountTypeFilter !== 'all'
                     ? `Belum Ada ${accountTypeFilter === 'bank' ? 'Rekening Bank' : accountTypeFilter === 'ewallet' ? 'E-Wallet' : 'Uang Tunai'}`
                     : 'Belum Ada Dompet'}
                 </h4>
-                <p style={{ fontSize: '12.5px', color: '#64748B', maxWidth: '320px', margin: '4px auto 16px' }}>
+                <p style={{ fontSize: '12.5px', color: '#64748B', maxWidth: '320px', margin: '6px auto 16px' }}>
                   {accountTypeFilter !== 'all'
-                    ? `Kamu belum memiliki dompet atau rekening di kategori ini.`
+                    ? 'Kamu belum memiliki dompet atau rekening di kategori ini.'
                     : 'Tambahkan rekening bank, e-wallet, atau uang tunai untuk mulai mencatat keuangan.'}
                 </p>
                 <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
@@ -1302,109 +1662,90 @@ export const FinanceView = () => {
                     <button
                       type="button"
                       onClick={() => setAccountTypeFilter('all')}
-                      className="btn-secondary"
-                      style={{ padding: '8px 14px', borderRadius: '10px', fontSize: '12px' }}
+                      className="fn-outline-btn"
                     >
                       Lihat Semua
                     </button>
                   )}
                   <button
+                    type="button"
                     onClick={() => {
                       if (accountTypeFilter !== 'all' && ['bank', 'ewallet', 'cash'].includes(accountTypeFilter)) {
                         setNewAccType(accountTypeFilter);
                       }
                       setIsAddAccountOpen(true);
                     }}
-                    className="btn-primary"
-                    style={{ padding: '8px 16px', borderRadius: '10px', fontSize: '12px' }}
+                    className="fn-primary-btn"
                   >
-                    <Plus size={14} style={{ marginRight: '6px' }} /> Tambah Dompet
+                    <Plus size={14} /> Tambah Dompet
                   </button>
                 </div>
               </div>
             ) : (
-              filteredAccounts.map(acc => {
+              filteredAccounts.map((acc) => {
                 const pct = totalBalance > 0 ? Math.max(0, Math.round((acc.balance / totalBalance) * 100)) : 0;
                 const isBank = acc.type === 'bank';
                 const isEwallet = acc.type === 'ewallet';
                 const isCash = acc.type === 'cash';
-
-                const themeClass = isBank ? 'theme-bank' : isEwallet ? 'theme-ewallet' : isCash ? 'theme-cash' : 'theme-other';
                 const brand = getAccountBrandInfo(acc);
+                const typeLabel = isBank ? 'Rekening Bank' : isEwallet ? 'E-Wallet' : isCash ? 'Dompet Tunai' : 'Investasi';
+                const shortMonogram = (brand.shortCode || acc.name.slice(0, 3)).slice(0, 4).toUpperCase();
 
                 return (
                   <div
                     key={acc.id}
-                    className={`smart-pocket-card ${themeClass}`}
+                    className="fn-wallet-card"
                     onClick={() => setSelectedAccountDetail(acc)}
-                    style={{
-                      cursor: 'pointer',
-                      borderLeft: `3.5px solid ${brand.color}`
-                    }}
                     role="button"
                     tabIndex={0}
-                    title="Klik untuk lihat detail & transaksi dompet"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedAccountDetail(acc);
+                      }
+                    }}
                   >
-                    {/* Left: Avatar & Identity */}
-                    <div className="pocket-left-section">
-                      <div className="pocket-avatar-wrapper">
-                        <img
-                          src={getAccountTypeIcon(acc.type)}
-                          alt={acc.name}
-                          className="pocket-avatar-img"
-                        />
-                        <span
-                          className="pocket-avatar-brand-dot"
-                          style={{
-                            backgroundColor: brand.color,
-                            color: '#FFFFFF'
-                          }}
-                          title={brand.label}
+                    <div className="fn-wallet-card-top">
+                      <div className="fn-wallet-identity">
+                        <div
+                          className="fn-wallet-monogram"
+                          style={{ background: brand.color || '#1665D8' }}
                         >
-                          {brand.shortCode || brand.label.slice(0, 2)}
-                        </span>
-                      </div>
-
-                      <div className="pocket-info">
-                        <div className="pocket-name-row">
-                          <span className="pocket-name">{acc.name}</span>
-                          {acc.isPrimary && (
-                            <span className="primary-pill" title="Dompet Utama Transaksi">
-                              <Star size={9} fill="currentColor" /> Utama
-                            </span>
-                          )}
+                          {shortMonogram}
                         </div>
-                        <div className="pocket-meta-row">
-                          <span className="pocket-type-badge">
-                            {isBank ? 'Bank' : isEwallet ? 'E-Wallet' : isCash ? 'Tunai' : 'Lainnya'}
-                          </span>
-                          <span
-                            className="pocket-brand-pill"
-                            style={{
-                              color: brand.color,
-                              backgroundColor: `${brand.color}14`,
-                              borderColor: `${brand.color}30`
-                            }}
-                          >
-                            {brand.label}
-                          </span>
-                          {acc.accountNumber && (
-                            <span className="pocket-acc-number">
-                              • {acc.accountNumber}
-                            </span>
-                          )}
+                        <div className="fn-wallet-name-wrap">
+                          <div className="fn-wallet-name-row">
+                            <span className="fn-wallet-name">{acc.name}</span>
+                            {acc.isPrimary && (
+                              <span className="fn-wallet-primary-badge">
+                                <Star size={9} fill="currentColor" /> Utama
+                              </span>
+                            )}
+                          </div>
+                          <div className="fn-wallet-type">
+                            {typeLabel}
+                            {acc.accountNumber ? ` · ${acc.accountNumber}` : ''}
+                          </div>
                         </div>
                       </div>
+                      <ChevronRight size={16} className="fn-wallet-chevron" />
                     </div>
 
-                    {/* Right: Balance, Allocation & Chevron */}
-                    <div className="pocket-right-section">
-                      <div className="pocket-balance-value">
-                        {maskMoney(acc.balance, isBalanceVisible)}
+                    <div className="fn-wallet-card-bottom">
+                      <div className="fn-wallet-balance-row">
+                        <span className="fn-wallet-balance">
+                          {maskMoney(acc.balance, isBalanceVisible)}
+                        </span>
+                        <span className="fn-wallet-share">{pct}% aset</span>
                       </div>
-                      <div className="pocket-sub-info">
-                        <span className="pocket-pct-badge">{pct}% aset</span>
-                        <ChevronRight size={15} className="pocket-chevron" />
+                      <div className="fn-wallet-share-track">
+                        <div
+                          className="fn-wallet-share-fill"
+                          style={{
+                            width: `${Math.min(100, Math.max(pct > 0 ? 4 : 0, pct))}%`,
+                            background: brand.color || '#1665D8'
+                          }}
+                        />
                       </div>
                     </div>
                   </div>
@@ -1413,13 +1754,98 @@ export const FinanceView = () => {
             )}
           </div>
 
-          {/* Minimalist Advice / Tip Strip */}
-          <div className="accounts-tip-card">
-            <ShieldCheck size={16} style={{ color: '#2563EB', flexShrink: 0 }} />
-            <div>
-              <strong>Sinkron Cloud Otomatis:</strong> Saldo dompet terhubung aman & diperbarui secara real-time saat transaksi dicatat.
+          {/* Cross-Module Finance Pulse (Surface Budget, Bills, Targets & Report in 1 Click!) */}
+          <section className="fn-pulse-section" aria-label="Ringkasan Modul Keuangan Lain">
+            <div className="fn-section-head">
+              <h3 className="fn-section-title">Status Keuangan Lainnya</h3>
             </div>
-          </div>
+
+            <div className="fn-pulse-grid">
+              <button
+                type="button"
+                className="fn-pulse-card"
+                onClick={() => setFinanceSubtab('budget')}
+              >
+                <div className="fn-pulse-left">
+                  <div className="fn-pulse-icon budget">
+                    <PieChart size={18} />
+                  </div>
+                  <div className="fn-pulse-meta">
+                    <div className="fn-pulse-label">Budget Siklus</div>
+                    <div className="fn-pulse-value">{maskMoney(remainingBudget, isBalanceVisible)}</div>
+                    <div className="fn-pulse-sub">
+                      {isBalanceVisible ? `${percentUsed || 0}%` : '••%'} terpakai · {financialCycle.daysRemaining}h sisa
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight size={15} style={{ color: '#94A3B8', flexShrink: 0 }} />
+              </button>
+
+              <button
+                type="button"
+                className="fn-pulse-card"
+                onClick={() => setFinanceSubtab('bills')}
+              >
+                <div className="fn-pulse-left">
+                  <div className={`fn-pulse-icon bills ${unpaidBillsCount === 0 ? 'clear' : ''}`}>
+                    <Receipt size={18} />
+                  </div>
+                  <div className="fn-pulse-meta">
+                    <div className="fn-pulse-label">Tagihan Rutin</div>
+                    <div className="fn-pulse-value">
+                      {unpaidBillsCount > 0 ? `${unpaidBillsCount} Belum Bayar` : 'Semua Lunas'}
+                    </div>
+                    <div className="fn-pulse-sub">
+                      {unpaidBillsCount > 0
+                        ? maskMoney(unpaidBillsTotal, isBalanceVisible)
+                        : `${data.bills.length} catatan tagihan`}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight size={15} style={{ color: '#94A3B8', flexShrink: 0 }} />
+              </button>
+
+              <button
+                type="button"
+                className="fn-pulse-card"
+                onClick={() => setFinanceSubtab('targets')}
+              >
+                <div className="fn-pulse-left">
+                  <div className="fn-pulse-icon targets">
+                    <Target size={18} />
+                  </div>
+                  <div className="fn-pulse-meta">
+                    <div className="fn-pulse-label">Target Nabung</div>
+                    <div className="fn-pulse-value">{overallTargetsPct}% Tercapai</div>
+                    <div className="fn-pulse-sub">
+                      {data.savingsTargets.length > 0
+                        ? `${data.savingsTargets.length} celengan aktif`
+                        : 'Buat target pertama'}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight size={15} style={{ color: '#94A3B8', flexShrink: 0 }} />
+              </button>
+
+              <button
+                type="button"
+                className="fn-pulse-card"
+                onClick={() => setFinanceSubtab('report')}
+              >
+                <div className="fn-pulse-left">
+                  <div className="fn-pulse-icon report">
+                    <BarChart3 size={18} />
+                  </div>
+                  <div className="fn-pulse-meta">
+                    <div className="fn-pulse-label">Laporan Siklus</div>
+                    <div className="fn-pulse-value">{maskMoney(cycleExpenses, isBalanceVisible)}</div>
+                    <div className="fn-pulse-sub">Analisis kategori & pola</div>
+                  </div>
+                </div>
+                <ChevronRight size={15} style={{ color: '#94A3B8', flexShrink: 0 }} />
+              </button>
+            </div>
+          </section>
 
           {/* Modal Tambah Dompet Baru */}
           {isAddAccountOpen && (

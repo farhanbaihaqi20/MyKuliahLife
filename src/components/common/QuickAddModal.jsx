@@ -37,6 +37,14 @@ export const QuickAddModal = () => {
   const [txDate, setTxDate] = useState(() => getLocalDateString());
   const [txError, setTxError] = useState('');
 
+  // Synchronize direct transaction sub-modes ('expense' | 'income' | 'transfer') into txType
+  React.useEffect(() => {
+    if (isQuickAddOpen && ['expense', 'income', 'transfer'].includes(quickAddType)) {
+      setTxType(quickAddType);
+      setQuickAddType('transaction');
+    }
+  }, [isQuickAddOpen, quickAddType, setQuickAddType]);
+
   // Synchronize txCategory when opened with pre-filled category or if current is invalid
   React.useEffect(() => {
     if (isQuickAddOpen) {

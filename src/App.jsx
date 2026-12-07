@@ -19,6 +19,7 @@ import { DesktopShell } from './components/desktop/DesktopShell';
 import { DesktopHomeView } from './components/desktop/DesktopHomeView';
 import './styles/app.css';
 import './styles/desktop.css';
+import './styles/finance-redesign.css';
 
 const MainScreen = () => {
   const { activeTab, setActiveTab, extrasSubtab } = useApp();

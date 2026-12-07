@@ -1,0 +1,1122 @@
+/* ============================================================================
+   MYKULIAHLIFE — PRECISION EDITORIAL FINTECH REDESIGN (FINANCE MODULE)
+   Works cohesively across BOTH Mobile (< 1024px) and Desktop (>= 1024px).
+   Design Principles:
+   - Anti-Slop: Restrained obsidian-ink & crisp white surfaces, zero emoji-soup,
+     tabular-nums financial typography, hairline borders, disciplined accents.
+   - Usability Heuristics: 100% discoverability (no clipped tabs), cross-module
+     awareness (Finance Pulse), instant search/filter for 180+ transactions,
+     1-tap quick actions (Keluar / Masuk / Transfer / Export).
+   ============================================================================ */
+
+.fn-root {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----------------------------------------------------------------------------
+   1. MOBILE 6-MODULE NAVIGATION DOCK (Zero Clipped Tabs, 100% Discoverable)
+   Hidden on Desktop (>= 1024px) because Left Sidebar already houses all 6!
+   ---------------------------------------------------------------------------- */
+.fn-mobile-dock {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.fn-dock-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 6px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475569;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  min-width: 0;
+}
+
+.fn-dock-item:hover {
+  background: #F8FAFC;
+  color: #0F172A;
+}
+
+.fn-dock-item.active {
+  background: #0F172A;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+}
+
+.fn-dock-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fn-dock-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: #F1F5F9;
+  color: #475569;
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+
+.fn-dock-item.active .fn-dock-badge {
+  background: rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
+}
+
+.fn-dock-badge.alert {
+  background: #FEE2E2;
+  color: #DC2626;
+}
+
+.fn-dock-item.active .fn-dock-badge.alert {
+  background: #EF4444;
+  color: #FFFFFF;
+}
+
+/* ----------------------------------------------------------------------------
+   2. DESKTOP CONTEXTUAL MODULE HEADER (Replaces Redundant Subtab Bar)
+   ---------------------------------------------------------------------------- */
+.fn-desktop-header {
+  display: none;
+}
+
+/* ----------------------------------------------------------------------------
+   3. SCULPTED OBSIDIAN-INK WEALTH HERO (Anti-Slop Signature Card)
+   ---------------------------------------------------------------------------- */
+.fn-wealth-card {
+  position: relative;
+  background: #0F172A;
+  color: #FFFFFF;
+  border-radius: 22px;
+  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 14px 34px -14px rgba(15, 23, 42, 0.42);
+  overflow: hidden;
+}
+
+.fn-wealth-card::before {
+  content: '';
+  position: absolute;
+  top: -80px;
+  right: -60px;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(22, 101, 216, 0.36) 0%, rgba(22, 101, 216, 0) 70%);
+  pointer-events: none;
+}
+
+.fn-wealth-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.fn-wealth-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: #94A3B8;
+}
+
+.fn-wealth-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10B981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+}
+
+.fn-wealth-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fn-wealth-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #F8FAFC;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fn-wealth-ghost-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.fn-wealth-ghost-btn.icon-only {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+.fn-wealth-figure-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.fn-wealth-amount {
+  font-size: 31px;
+  font-weight: 800;
+  letter-spacing: -0.9px;
+  color: #FFFFFF;
+  line-height: 1.15;
+}
+
+.fn-wealth-subtitle {
+  position: relative;
+  z-index: 1;
+  font-size: 12px;
+  color: #94A3B8;
+  font-weight: 500;
+  margin-bottom: 18px;
+}
+
+/* Segmented Asset Allocation Bar */
+.fn-alloc-wrap {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fn-alloc-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  display: flex;
+  gap: 2px;
+}
+
+.fn-alloc-seg {
+  height: 100%;
+  border-radius: 99px;
+  cursor: pointer;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.fn-alloc-seg:hover {
+  opacity: 0.85;
+}
+
+.fn-alloc-seg.bank { background: #3B82F6; }
+.fn-alloc-seg.ewallet { background: #A855F7; }
+.fn-alloc-seg.cash { background: #10B981; }
+.fn-alloc-seg.other { background: #F59E0B; }
+
+.fn-alloc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fn-alloc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #E2E8F0;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fn-alloc-chip:hover,
+.fn-alloc-chip.active {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #FFFFFF;
+}
+
+.fn-alloc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.fn-alloc-dot.bank { background: #3B82F6; }
+.fn-alloc-dot.ewallet { background: #A855F7; }
+.fn-alloc-dot.cash { background: #10B981; }
+.fn-alloc-dot.other { background: #F59E0B; }
+
+.fn-alloc-amt {
+  color: #94A3B8;
+  font-weight: 700;
+}
+
+.fn-alloc-chip.active .fn-alloc-amt {
+  color: #E2E8F0;
+}
+
+/* Integrated 4-Action Quick Command Strip */
+.fn-quick-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fn-quick-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 6px;
+  border-radius: 15px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.fn-quick-action:hover {
+  border-color: #BFDBFE;
+  background: #F8FAFC;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.12);
+}
+
+.fn-quick-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fn-quick-icon.expense { background: #FEF2F2; color: #DC2626; }
+.fn-quick-icon.income { background: #ECFDF5; color: #059669; }
+.fn-quick-icon.transfer { background: #EFF6FF; color: #1665D8; }
+.fn-quick-icon.statement { background: #F1F5F9; color: #334155; }
+
+/* ----------------------------------------------------------------------------
+   4. ANTI-SLOP WALLET FILTER & CARDS (Clean Hierarchy, Zero Redundant Tags)
+   ---------------------------------------------------------------------------- */
+.fn-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fn-section-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.25px;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fn-count-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #F1F5F9;
+  color: #475569;
+}
+
+.fn-filter-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.fn-filter-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #475569;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fn-filter-tab:hover {
+  border-color: #CBD5E1;
+  color: #0F172A;
+}
+
+.fn-filter-tab.active {
+  background: #0F172A;
+  border-color: #0F172A;
+  color: #FFFFFF;
+}
+
+.fn-filter-tab span.cnt {
+  font-size: 10.5px;
+  opacity: 0.75;
+}
+
+/* Wallet Cards Grid */
+.fn-wallet-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.fn-wallet-card {
+  position: relative;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  text-align: left;
+}
+
+.fn-wallet-card:hover {
+  border-color: #93C5FD;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.12);
+}
+
+.fn-wallet-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fn-wallet-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.fn-wallet-monogram {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  color: #FFFFFF;
+  flex-shrink: 0;
+}
+
+.fn-wallet-name-wrap {
+  min-width: 0;
+  flex: 1;
+}
+
+.fn-wallet-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fn-wallet-name {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fn-wallet-primary-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #FEF3C7;
+  color: #B45309;
+  flex-shrink: 0;
+}
+
+.fn-wallet-type {
+  font-size: 12px;
+  color: #64748B;
+  font-weight: 500;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fn-wallet-chevron {
+  color: #94A3B8;
+  flex-shrink: 0;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.fn-wallet-card:hover .fn-wallet-chevron {
+  color: #1665D8;
+  transform: translateX(2px);
+}
+
+.fn-wallet-card-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fn-wallet-balance-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fn-wallet-balance {
+  font-size: 19px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.45px;
+}
+
+.fn-wallet-share {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #64748B;
+}
+
+.fn-wallet-share-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 99px;
+  background: #F1F5F9;
+  overflow: hidden;
+}
+
+.fn-wallet-share-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.3s ease;
+}
+
+/* ----------------------------------------------------------------------------
+   5. CROSS-MODULE "FINANCE PULSE" (Solves Hidden / Under-Used Features!)
+   ---------------------------------------------------------------------------- */
+.fn-pulse-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.fn-pulse-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.fn-pulse-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: all 0.16s ease;
+}
+
+.fn-pulse-card:hover {
+  border-color: #93C5FD;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -10px rgba(22, 101, 216, 0.18);
+}
+
+.fn-pulse-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.fn-pulse-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.fn-pulse-icon.budget { background: #EFF6FF; color: #1665D8; }
+.fn-pulse-icon.bills { background: #FFF7ED; color: #EA580C; }
+.fn-pulse-icon.bills.clear { background: #ECFDF5; color: #059669; }
+.fn-pulse-icon.targets { background: #F5F3FF; color: #7C3AED; }
+.fn-pulse-icon.report { background: #F0FDF4; color: #15803D; }
+
+.fn-pulse-meta {
+  min-width: 0;
+}
+
+.fn-pulse-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #64748B;
+}
+
+.fn-pulse-value {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #0F172A;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fn-pulse-sub {
+  font-size: 11.5px;
+  color: #64748B;
+  margin-top: 1px;
+}
+
+/* ----------------------------------------------------------------------------
+   6. SEARCHABLE & FILTERABLE RIWAYAT LEDGER (Built for 180+ Transactions)
+   ---------------------------------------------------------------------------- */
+.fn-history-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 14px;
+}
+
+.fn-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fn-search-box {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.fn-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94A3B8;
+  pointer-events: none;
+}
+
+.fn-search-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 34px 0 36px;
+  border-radius: 11px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  outline: none;
+  transition: all 0.15s ease;
+}
+
+.fn-search-input:focus {
+  background: #FFFFFF;
+  border-color: #1665D8;
+  box-shadow: 0 0 0 3px rgba(22, 101, 216, 0.1);
+}
+
+.fn-search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: #E2E8F0;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.fn-account-select {
+  height: 40px;
+  line-height: 38px;
+  padding: 0 10px;
+  border-radius: 11px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #334155;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  outline: none;
+  cursor: pointer;
+  max-width: 140px;
+}
+
+.fn-account-select:focus {
+  border-color: #1665D8;
+  background: #FFFFFF;
+}
+
+.fn-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fn-type-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.fn-type-pill {
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #475569;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fn-type-pill.active {
+  background: #0F172A;
+  border-color: #0F172A;
+  color: #FFFFFF;
+}
+
+.fn-history-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #F1F5F9;
+}
+
+.fn-hsum-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fn-hsum-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #94A3B8;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.fn-hsum-val {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.fn-hsum-val.income { color: #059669; }
+.fn-hsum-val.expense { color: #DC2626; }
+
+.fn-load-more-btn {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #1665D8;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fn-load-more-btn:hover {
+  background: #EFF6FF;
+  border-color: #BFDBFE;
+}
+
+/* ----------------------------------------------------------------------------
+   7. CLEAN KPI STRIPS FOR BILLS & TARGETS + REFINED CARDS
+   ---------------------------------------------------------------------------- */
+.fn-kpi-mini-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fn-kpi-mini-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fn-kpi-mini-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748B;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.fn-kpi-mini-val {
+  font-size: 19px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.4px;
+}
+
+.fn-kpi-mini-val.alert { color: #DC2626; }
+.fn-kpi-mini-val.success { color: #059669; }
+.fn-kpi-mini-val.primary { color: #1665D8; }
+
+.fn-kpi-mini-sub {
+  font-size: 11.5px;
+  color: #64748B;
+  font-weight: 500;
+}
+
+/* Clean Primary Pill Button */
+.fn-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 11px;
+  border: none;
+  background: #1665D8;
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(22, 101, 216, 0.22);
+  transition: all 0.15s ease;
+}
+
+.fn-primary-btn:hover {
+  background: #1254B7;
+  transform: translateY(-1px);
+}
+
+.fn-outline-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 11px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #334155;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fn-outline-btn:hover {
+  border-color: #CBD5E1;
+  background: #F8FAFC;
+  color: #0F172A;
+}
+
+/* Clean Budget Category Quick Add (+) Button */
+.fn-cat-quick-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fn-cat-quick-btn:hover {
+  background: #EFF6FF;
+  border-color: #93C5FD;
+  color: #1665D8;
+}
+
+/* Clean Report Segmented Control (Zero Emoji Soup) */
+.fn-report-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 5px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  margin-bottom: 16px;
+}
+
+.fn-report-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fn-report-tab-btn:hover {
+  background: #F8FAFC;
+  color: #0F172A;
+}
+
+.fn-report-tab-btn.active {
+  background: #0F172A;
+  color: #FFFFFF;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.16);
+}
+
+/* ============================================================================
+   DESKTOP BREAKPOINT (>= 1024px) — TRUE MULTI-COLUMN FINTECH STUDIO
+   ============================================================================ */
+@media (min-width: 1024px) {
+  .fn-root {
+    gap: 22px;
+  }
+
+  /* Hide Mobile Dock on Desktop (Eliminates Duplicate Navigation!) */
+  .fn-mobile-dock {
+    display: none !important;
+  }
+
+  /* Show Contextual Desktop Header Bar */
+  .fn-desktop-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .fn-desktop-header-text h2 {
+    font-size: 20px;
+    font-weight: 800;
+    color: #0F172A;
+    letter-spacing: -0.45px;
+    margin: 0;
+  }
+
+  .fn-desktop-header-text p {
+    font-size: 13px;
+    color: #64748B;
+    margin: 3px 0 0;
+    font-weight: 500;
+  }
+
+  .fn-desktop-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  /* Dompet Desktop Top Bento: Wealth Hero + Quick Actions side by side */
+  .fn-dompet-top-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+    gap: 20px;
+    align-items: stretch;
+  }
+
+  .fn-wealth-card {
+    padding: 24px 26px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .fn-wealth-amount {
+    font-size: 36px;
+  }
+
+  .fn-quick-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    height: 100%;
+  }
+
+  .fn-quick-action {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 16px;
+    gap: 12px;
+    border-radius: 18px;
+    font-size: 13px;
+    text-align: left;
+  }
+
+  .fn-quick-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    flex-shrink: 0;
+  }
+
+  /* TRUE Multi-Column Wallet Cards Grid (Kills stretched 1000px bars!) */
+  .fn-wallet-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .fn-wallet-card {
+    padding: 18px 20px;
+  }
+
+  /* Cross-Module Finance Pulse -> 4-column summary strip */
+  .fn-pulse-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .fn-pulse-card {
+    padding: 16px;
+  }
+
+  /* History Controls: Single clean row on Desktop */
+  .fn-history-controls {
+    padding: 16px 18px;
+    gap: 14px;
+  }
+
+  .fn-search-row {
+    gap: 12px;
+  }
+
+  .fn-account-select {
+    max-width: 220px;
+    min-width: 170px;
+  }
+
+  /* Hide mobile touch-swipe gesture hint on Desktop */
+  .fn-mobile-swipe-hint {
+    display: none !important;
+  }
+
+  /* Bills & Targets KPI Mini Row */
+  .fn-kpi-mini-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
