@@ -588,6 +588,12 @@ export const FinanceView = () => {
               </button>
             </>
           )}
+          {financeSubtab === 'report' && (
+            <button type="button" className="fn-outline-btn" onClick={() => setIsStatementModalOpen(true)}>
+              <FileText size={14} />
+              <span>Export Rekening Koran</span>
+            </button>
+          )}
           {financeSubtab === 'bills' && (
             <button type="button" className="fn-primary-btn" onClick={() => setIsAddBillOpen(true)}>
               <Plus size={15} />

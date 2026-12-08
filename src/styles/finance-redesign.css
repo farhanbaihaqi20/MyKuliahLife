@@ -379,6 +379,8 @@
   border-radius: 99px;
   background: #F1F5F9;
   color: #475569;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .fn-filter-tabs {
@@ -2313,4 +2315,660 @@
   background: #0F172A !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
   box-shadow: 0 14px 34px -14px rgba(15, 23, 42, 0.42) !important;
+}
+
+
+/* ============================================================================
+   12. PRECISION EDITORIAL REPORT & ANALYTICS (MOBILE + DESKTOP)
+   ============================================================================ */
+.fn-report-root {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Compact Integrated Month Switcher Bar */
+.fn-report-period-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.fn-period-nav-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.fn-period-nav-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #0F172A;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.fn-period-nav-btn:hover:not(:disabled) {
+  background: #EFF6FF;
+  border-color: #93C5FD;
+  color: #1665D8;
+}
+
+.fn-period-nav-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.fn-period-center {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.fn-period-title-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.fn-period-month-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.25px;
+  white-space: nowrap;
+}
+
+.fn-period-active-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #EFF6FF;
+  color: #1665D8;
+  border: 1px solid #BFDBFE;
+  white-space: nowrap;
+}
+
+.fn-period-range-sub {
+  font-size: 11px;
+  color: #64748B;
+  font-weight: 600;
+  margin-top: 1px;
+}
+
+.fn-period-jump-today {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid #BFDBFE;
+  background: #EFF6FF;
+  color: #1665D8;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.fn-period-jump-today:hover {
+  background: #DBEAFE;
+}
+
+/* Row 1: Executive Financial Pulse (3 KPI Cards) */
+.fn-report-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fn-report-kpi {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  position: relative;
+  overflow: hidden;
+}
+
+.fn-report-kpi.is-hero {
+  grid-column: 1 / -1;
+  background: #0F172A;
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 30px -12px rgba(15, 23, 42, 0.38);
+  padding: 18px 20px;
+}
+
+.fn-report-kpi.is-hero::before {
+  content: '';
+  position: absolute;
+  top: -55px;
+  right: -45px;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(22, 101, 216, 0.34) 0%, rgba(22, 101, 216, 0) 70%);
+  pointer-events: none;
+}
+
+.fn-report-kpi-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fn-report-kpi-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.55px;
+  color: #64748B;
+}
+
+.fn-report-kpi.is-hero .fn-report-kpi-label {
+  color: #94A3B8;
+}
+
+.fn-report-delta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+
+.fn-report-delta-pill.good {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34D399;
+}
+
+.fn-report-delta-pill.warn {
+  background: rgba(244, 63, 94, 0.18);
+  color: #FDA4AF;
+}
+
+.fn-report-delta-pill.neutral {
+  background: rgba(148, 163, 184, 0.18);
+  color: #CBD5E1;
+}
+
+.fn-report-delta-pill.light-good {
+  background: #ECFDF5;
+  color: #047857;
+}
+
+.fn-report-delta-pill.light-warn {
+  background: #FEF2F2;
+  color: #B91C1C;
+}
+
+.fn-report-kpi-val {
+  position: relative;
+  z-index: 1;
+  font-size: 20px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.5px;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fn-report-kpi.is-hero .fn-report-kpi-val {
+  font-size: 28px;
+  color: #FFFFFF;
+}
+
+.fn-report-kpi-val.income { color: #059669; }
+.fn-report-kpi-val.expense { color: #DC2626; }
+
+.fn-report-kpi-sub {
+  position: relative;
+  z-index: 1;
+  font-size: 11.5px;
+  color: #64748B;
+  font-weight: 500;
+}
+
+.fn-report-kpi.is-hero .fn-report-kpi-sub {
+  color: #94A3B8;
+}
+
+/* Row 2: Interactive 6-Month Vertical Column Trend Chart */
+.fn-trend-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.fn-trend-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fn-trend-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.25px;
+  margin: 0;
+}
+
+.fn-trend-sub {
+  font-size: 11.5px;
+  color: #64748B;
+  font-weight: 500;
+  margin: 2px 0 0;
+}
+
+.fn-trend-meta-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fn-trend-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  font-size: 11.5px;
+  color: #475569;
+  font-weight: 600;
+}
+
+.fn-trend-meta-pill strong {
+  color: #0F172A;
+  font-weight: 800;
+}
+
+.fn-trend-meta-pill.peak {
+  background: #FFF1F2;
+  border-color: #FECDD3;
+  color: #9F1239;
+}
+
+.fn-trend-meta-pill.peak strong {
+  color: #E11D48;
+}
+
+/* Column Chart Stage */
+.fn-trend-stage {
+  position: relative;
+  padding-top: 26px;
+}
+
+.fn-trend-avg-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1.5px dashed #94A3B8;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.fn-trend-avg-tag {
+  position: absolute;
+  right: 0;
+  top: -18px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748B;
+  background: rgba(255, 255, 255, 0.9);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+
+.fn-trend-columns {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+  height: 152px;
+  position: relative;
+  z-index: 2;
+}
+
+.fn-trend-columns.days-7 {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  height: 156px;
+}
+
+.fn-trend-col-btn {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 4px 2px 6px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  min-width: 0;
+}
+
+.fn-trend-col-btn:hover {
+  background: #F8FAFC;
+  border-color: #E2E8F0;
+}
+
+.fn-trend-col-btn.selected {
+  background: #EFF6FF;
+  border-color: #BFDBFE;
+}
+
+.fn-trend-val-top {
+  font-size: 10px;
+  font-weight: 800;
+  color: #64748B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.fn-trend-col-btn.selected .fn-trend-val-top {
+  color: #1665D8;
+}
+
+.fn-trend-col-btn.highest .fn-trend-val-top {
+  color: #E11D48;
+}
+
+.fn-trend-bar-track {
+  width: 100%;
+  max-width: 36px;
+  height: 92px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.fn-trend-bar-fill {
+  width: 100%;
+  min-height: 5px;
+  border-radius: 8px 8px 4px 4px;
+  background: #CBD5E1;
+  transition: height 0.35s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease;
+}
+
+.fn-trend-col-btn:hover .fn-trend-bar-fill {
+  background: #94A3B8;
+}
+
+.fn-trend-col-btn.selected .fn-trend-bar-fill {
+  background: linear-gradient(180deg, #2563EB 0%, #1665D8 100%);
+  box-shadow: 0 4px 12px rgba(22, 101, 216, 0.28);
+}
+
+.fn-trend-col-btn.highest:not(.selected) .fn-trend-bar-fill {
+  background: linear-gradient(180deg, #FB7185 0%, #E11D48 100%);
+}
+
+.fn-trend-col-btn.highest.selected .fn-trend-bar-fill {
+  background: linear-gradient(180deg, #F43F5E 0%, #E11D48 100%);
+  box-shadow: 0 4px 12px rgba(225, 29, 72, 0.28);
+}
+
+.fn-trend-col-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.fn-trend-col-btn.selected .fn-trend-col-label {
+  color: #1665D8;
+  font-weight: 800;
+}
+
+/* Row 3: Breakdown Workspace & Ranked Rows */
+.fn-breakdown-panel {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fn-breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fn-breakdown-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 15px;
+  border-radius: 15px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: all 0.16s ease;
+}
+
+.fn-breakdown-row:hover {
+  border-color: #93C5FD;
+  background: #F8FAFC;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px -10px rgba(22, 101, 216, 0.22);
+}
+
+.fn-breakdown-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fn-breakdown-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+
+.fn-breakdown-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fn-breakdown-meta {
+  font-size: 11.5px;
+  color: #64748B;
+  font-weight: 500;
+  margin-top: 1px;
+}
+
+.fn-breakdown-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.fn-breakdown-amount {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0F172A;
+  text-align: right;
+}
+
+.fn-breakdown-pct {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748B;
+  text-align: right;
+}
+
+.fn-breakdown-bar-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 99px;
+  background: #F1F5F9;
+  overflow: hidden;
+}
+
+.fn-breakdown-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.35s ease;
+}
+
+/* Insight Banner for Pola Hari */
+.fn-day-insight-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: #FFF1F2;
+  border: 1px solid #FECDD3;
+}
+
+.fn-day-insight-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: #E11D48;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Smart Empty State Card inside Report */
+.fn-report-empty {
+  background: #FFFFFF;
+  border: 1px dashed #CBD5E1;
+  border-radius: 20px;
+  padding: 36px 22px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.fn-report-empty-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #EFF6FF;
+  color: #1665D8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+/* Desktop Refinements for Report (>= 1024px) */
+@media (min-width: 1024px) {
+  .fn-report-root {
+    gap: 20px;
+  }
+
+  .fn-report-kpi-grid {
+    grid-template-columns: 1.25fr 1fr 1fr;
+    gap: 16px;
+  }
+
+  .fn-report-kpi.is-hero {
+    grid-column: auto;
+    padding: 20px 22px;
+  }
+
+  .fn-report-kpi {
+    padding: 20px 22px;
+  }
+
+  .fn-report-kpi-val {
+    font-size: 24px;
+  }
+
+  .fn-report-kpi.is-hero .fn-report-kpi-val {
+    font-size: 30px;
+  }
+
+  .fn-trend-card {
+    padding: 22px 24px;
+  }
+
+  .fn-trend-columns {
+    gap: 16px;
+    height: 170px;
+  }
+
+  .fn-trend-bar-track {
+    max-width: 46px;
+    height: 108px;
+  }
+
+  .fn-report-split {
+    display: grid;
+    grid-template-columns: minmax(340px, 0.92fr) minmax(0, 1.25fr);
+    gap: 20px;
+    align-items: start;
+  }
 }
