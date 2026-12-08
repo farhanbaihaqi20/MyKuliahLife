@@ -1,6 +1,18 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Lock, Eye, EyeOff, CheckCircle2, AlertCircle, ArrowRight, KeyRound, ArrowLeft, ShieldCheck } from 'lucide-react';
+import {
+  Lock,
+  Eye,
+  EyeOff,
+  CheckCircle2,
+  AlertCircle,
+  ArrowRight,
+  KeyRound,
+  ArrowLeft,
+  ShieldCheck,
+  RefreshCw,
+  Check
+} from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { validateStrongPassword, formatAuthError } from '../utils/security';
 
@@ -9,22 +21,29 @@ export const ResetPasswordView = () => {
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
+  // Live Password Requirements
+  const hasMinLength = newPassword.length >= 8;
+  const hasLetterAndNumber = /[a-zA-Z]/.test(newPassword) && /[0-9]/.test(newPassword);
+  const isConfirmMatch = confirmPassword.length > 0 && newPassword === confirmPassword;
+  const isConfirmMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
+
   // Password Strength Calculation
   const getPasswordStrength = (pass) => {
     if (!pass) return { score: 0, label: '', color: '#CBD5E1' };
-    if (pass.length < 8) return { score: 1, label: 'Terlalu Pendek (< 8 karakter)', color: '#EF4444' };
-    
+    if (pass.length < 8) return { score: 1, label: 'Terlalu Pendek', color: '#EF4444' };
+
     let score = 1;
     if (pass.length >= 10) score++;
     if (/[0-9]/.test(pass) && /[a-zA-Z]/.test(pass)) score++;
     if (/[^a-zA-Z0-9]/.test(pass)) score++;
 
-    if (score <= 2) return { score: 2, label: 'Cukup', color: '#F59E0B' };
+    if (score <= 2) return { score: 2, label: 'Cukup Kuat', color: '#F59E0B' };
     return { score: 3, label: 'Kuat & Aman', color: '#10B981' };
   };
 
@@ -75,13 +94,73 @@ export const ResetPasswordView = () => {
   };
 
   return (
-    <div className="auth-modern-wrapper">
-      {/* Dynamic Ambient Background Elements */}
+    <div className="auth-modern-wrapper reset-password-wrapper">
+      {/* Dynamic Ambient Background Elements (Mobile) */}
       <div className="auth-ambient-glow auth-glow-1" />
       <div className="auth-ambient-glow auth-glow-2" />
       <div className="auth-ambient-glow auth-glow-3" />
 
-      <div className="auth-modern-container">
+      {/* Desktop-Only Left Showcase Panel (Hidden on Mobile < 1024px) */}
+      <aside className="auth-desktop-showcase reset-desktop-showcase" aria-hidden="true">
+        <div className="auth-showcase-inner">
+          <div className="auth-showcase-brand">
+            <img src="/logo.png" alt="MyKuliahLife" className="auth-showcase-logo" />
+            <div>
+              <div className="auth-showcase-title">MyKuliahLife</div>
+              <div className="auth-showcase-badge">Keamanan Akun &amp; Pemulihan Akses</div>
+            </div>
+          </div>
+
+          <div className="reset-showcase-status-pill">
+            <span className="reset-status-dot" />
+            <span>Tautan Pemulihan Terverifikasi</span>
+          </div>
+
+          <h2 className="auth-showcase-headline">
+            Amankan kembali akses akun MyKuliahLife-mu.
+          </h2>
+          <p className="auth-showcase-copy">
+            Buat kata sandi baru yang kuat untuk langsung melanjutkan pengelolaan keuangan, jadwal kuliah, presensi, dan catatanmu tanpa kehilangan data apa pun.
+          </p>
+
+          <div className="auth-showcase-pillars">
+            <div className="auth-pillar-card">
+              <div className="reset-pillar-icon">
+                <Lock size={19} strokeWidth={2.2} />
+              </div>
+              <div>
+                <strong>Enkripsi Cloud 256-Bit</strong>
+                <span>Kata sandi baru dienkripsi secara aman dan tidak pernah disimpan dalam bentuk teks biasa.</span>
+              </div>
+            </div>
+            <div className="auth-pillar-card">
+              <div className="reset-pillar-icon">
+                <ShieldCheck size={19} strokeWidth={2.2} />
+              </div>
+              <div>
+                <strong>Sesi Pemulihan Sekali Pakai</strong>
+                <span>Tautan reset otomatis tidak berlaku lagi segera setelah kata sandi baru disimpan.</span>
+              </div>
+            </div>
+            <div className="auth-pillar-card">
+              <div className="reset-pillar-icon">
+                <RefreshCw size={19} strokeWidth={2.2} />
+              </div>
+              <div>
+                <strong>Data Utuh &amp; Tersinkron</strong>
+                <span>Seluruh dompet, budget, IPK, dan utilitas SehatKu tetap aman di HP dan Desktop.</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="auth-showcase-footer">
+            <ShieldCheck size={15} />
+            <span>Sesi pemulihan terproteksi &amp; tersinkron aman ke Cloud</span>
+          </div>
+        </div>
+      </aside>
+
+      <div className="auth-modern-container reset-password-container">
         {/* Brand Header */}
         <header className="auth-modern-header">
           <div className="auth-modern-brand-badge">
@@ -90,40 +169,29 @@ export const ResetPasswordView = () => {
           </div>
           <h1 className="auth-modern-title">MyKuliahLife</h1>
           <p className="auth-modern-subtitle">
-            Keamanan Akun & Pemulihan Akses
+            Keamanan Akun &amp; Pemulihan Akses
           </p>
         </header>
 
         {/* Dedicated Reset Password Card */}
-        <div className="auth-modern-card" style={{ animation: 'authFadeUp 0.35s ease' }}>
-          <div style={{ textAlign: 'center', marginBottom: '22px' }}>
-            <div
-              style={{
-                width: '56px',
-                height: '56px',
-                borderRadius: '18px',
-                backgroundColor: '#EFF6FF',
-                color: '#2563EB',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: '12px',
-                boxShadow: '0 8px 20px -4px rgba(37, 99, 235, 0.2)'
-              }}
-            >
-              <KeyRound size={28} />
+        <div className="auth-modern-card reset-password-card">
+          <div className="reset-card-hero">
+            <div className="reset-card-icon-badge">
+              <KeyRound size={26} strokeWidth={2.2} />
             </div>
-            <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#0F172A', margin: '0 0 6px', letterSpacing: '-0.3px' }}>
-              Buat Kata Sandi Baru
-            </h2>
-            <p style={{ fontSize: '13px', color: '#64748B', margin: 0, lineHeight: 1.5 }}>
-              Tautan pemulihan valid. Masukkan kata sandi baru untuk akun Anda.
+            <div className="reset-valid-chip">
+              <CheckCircle2 size={13} strokeWidth={2.5} />
+              <span>Tautan Pemulihan Valid</span>
+            </div>
+            <h2 className="reset-card-title">Buat Kata Sandi Baru</h2>
+            <p className="reset-card-desc">
+              Masukkan kata sandi baru yang kuat untuk melindungi akun mahasiswa Anda.
             </p>
           </div>
 
           {/* Alert Messages */}
           {errorMsg && (
-            <div className="auth-modern-alert error" style={{ marginBottom: '14px' }}>
+            <div className="auth-modern-alert error" style={{ marginBottom: '16px' }}>
               <AlertCircle size={18} className="alert-icon" />
               <div className="alert-body">
                 <span className="alert-text">{formatAuthError(errorMsg)}</span>
@@ -132,7 +200,7 @@ export const ResetPasswordView = () => {
           )}
 
           {successMsg && (
-            <div className="auth-modern-alert success" style={{ marginBottom: '14px' }}>
+            <div className="auth-modern-alert success" style={{ marginBottom: '16px' }}>
               <CheckCircle2 size={18} className="alert-icon" />
               <div className="alert-body">
                 <span className="alert-text">{successMsg}</span>
@@ -140,68 +208,119 @@ export const ResetPasswordView = () => {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <form onSubmit={handleSubmit} className="auth-modern-form">
             <div className="auth-field-group">
-              <label className="auth-field-label">Kata Sandi Baru</label>
+              <label className="auth-field-label" htmlFor="reset-new-password">
+                Kata Sandi Baru
+              </label>
               <div className="auth-input-wrapper">
-                <Lock size={18} className="auth-input-icon" />
+                <Lock size={17} className="auth-input-icon" />
                 <input
-                  type={showPassword ? 'text' : 'password'}
-                  className="auth-modern-input"
+                  id="reset-new-password"
+                  type={showNewPassword ? 'text' : 'password'}
+                  className="auth-modern-input reset-password-input"
                   placeholder="Minimal 8 karakter (huruf & angka)"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   required
                   disabled={loading || !!successMsg}
+                  autoComplete="new-password"
                   autoFocus
                 />
                 <button
                   type="button"
                   className="auth-password-toggle"
-                  onClick={() => setShowPassword(!showPassword)}
+                  onClick={() => setShowNewPassword(!showNewPassword)}
                   tabIndex="-1"
+                  aria-label="Tampilkan atau sembunyikan kata sandi baru"
                 >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
 
-              {/* Password Strength Indicator */}
+              {/* Password Strength Meter */}
               {newPassword && (
-                <div style={{ marginTop: '7px' }}>
-                  <div style={{ display: 'flex', gap: '4px', height: '4px', borderRadius: '2px', overflow: 'hidden' }}>
-                    <div style={{ flex: 1, backgroundColor: strength.score >= 1 ? strength.color : '#E2E8F0', transition: 'all 0.3s' }} />
-                    <div style={{ flex: 1, backgroundColor: strength.score >= 2 ? strength.color : '#E2E8F0', transition: 'all 0.3s' }} />
-                    <div style={{ flex: 1, backgroundColor: strength.score >= 3 ? strength.color : '#E2E8F0', transition: 'all 0.3s' }} />
+                <div className="reset-strength-wrap">
+                  <div className="reset-strength-bars">
+                    <div
+                      className="reset-strength-segment"
+                      style={{ backgroundColor: strength.score >= 1 ? strength.color : '#E2E8F0' }}
+                    />
+                    <div
+                      className="reset-strength-segment"
+                      style={{ backgroundColor: strength.score >= 2 ? strength.color : '#E2E8F0' }}
+                    />
+                    <div
+                      className="reset-strength-segment"
+                      style={{ backgroundColor: strength.score >= 3 ? strength.color : '#E2E8F0' }}
+                    />
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px', fontSize: '11px' }}>
-                    <span style={{ color: strength.color, fontWeight: 600 }}>{strength.label}</span>
-                    <span style={{ color: '#94A3B8' }}>Min. 8 karakter (huruf & angka)</span>
+                  <div className="reset-strength-meta">
+                    <span style={{ color: strength.color, fontWeight: 700 }}>{strength.label}</span>
+                    <span className="reset-strength-hint">Min. 8 karakter</span>
                   </div>
                 </div>
               )}
+
+              {/* Live Requirements Checklist */}
+              <div className="reset-req-list" aria-live="polite">
+                <span className={`reset-req-pill ${hasMinLength ? 'met' : ''}`}>
+                  <Check size={12} strokeWidth={3} />
+                  <span>Min. 8 karakter</span>
+                </span>
+                <span className={`reset-req-pill ${hasLetterAndNumber ? 'met' : ''}`}>
+                  <Check size={12} strokeWidth={3} />
+                  <span>Huruf &amp; angka</span>
+                </span>
+                <span className={`reset-req-pill ${isConfirmMatch ? 'met' : ''}`}>
+                  <Check size={12} strokeWidth={3} />
+                  <span>Konfirmasi cocok</span>
+                </span>
+              </div>
             </div>
 
             <div className="auth-field-group">
-              <label className="auth-field-label">Konfirmasi Kata Sandi Baru</label>
+              <label className="auth-field-label" htmlFor="reset-confirm-password">
+                Konfirmasi Kata Sandi Baru
+              </label>
               <div className="auth-input-wrapper">
-                <Lock size={18} className="auth-input-icon" />
+                <Lock size={17} className="auth-input-icon" />
                 <input
-                  type={showPassword ? 'text' : 'password'}
-                  className="auth-modern-input"
+                  id="reset-confirm-password"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  className={`auth-modern-input reset-password-input ${
+                    isConfirmMismatch ? 'input-mismatch' : isConfirmMatch ? 'input-match' : ''
+                  }`}
                   placeholder="Ketik ulang kata sandi baru"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
                   disabled={loading || !!successMsg}
+                  autoComplete="new-password"
                 />
+                <button
+                  type="button"
+                  className="auth-password-toggle"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  tabIndex="-1"
+                  aria-label="Tampilkan atau sembunyikan konfirmasi kata sandi"
+                >
+                  {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
               </div>
+              {isConfirmMismatch && (
+                <span className="reset-match-note error">Konfirmasi kata sandi belum cocok.</span>
+              )}
+              {isConfirmMatch && (
+                <span className="reset-match-note success">Kata sandi cocok dan siap disimpan.</span>
+              )}
             </div>
 
             <button
               type="submit"
               className="auth-primary-submit-btn"
               disabled={loading || !!successMsg}
-              style={{ marginTop: '8px' }}
+              style={{ marginTop: '6px' }}
             >
               {loading ? (
                 <span className="auth-btn-spinner-wrap">
@@ -210,7 +329,7 @@ export const ResetPasswordView = () => {
                 </span>
               ) : (
                 <>
-                  <span>Simpan & Masuk ke Dashboard</span>
+                  <span>Simpan &amp; Masuk ke Dashboard</span>
                   <ArrowRight size={17} />
                 </>
               )}
@@ -218,38 +337,25 @@ export const ResetPasswordView = () => {
           </form>
 
           {/* Cancel & Back to Login Button */}
-          <div style={{ marginTop: '16px', textAlign: 'center', borderTop: '1px solid rgba(226, 232, 240, 0.7)', paddingTop: '14px' }}>
+          <div className="reset-card-footer-action">
             <button
               type="button"
               onClick={handleCancel}
               disabled={loading || !!successMsg}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#64748B',
-                fontSize: '12.5px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '6px 12px',
-                borderRadius: '8px',
-                transition: 'all 0.2s'
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.color = '#0F172A'}
-              onMouseLeave={(e) => e.currentTarget.style.color = '#64748B'}
+              className="reset-cancel-btn"
             >
               <ArrowLeft size={14} />
-              <span>Batal & Kembali ke Halaman Masuk</span>
+              <span>Batal &amp; Kembali ke Halaman Masuk</span>
             </button>
           </div>
         </div>
 
-        {/* Security badge footer */}
-        <div className="auth-modern-security-badge" style={{ marginTop: '16px' }}>
-          <ShieldCheck size={14} />
-          <span>Dilindungi oleh Enkripsi End-to-End 256-Bit</span>
+        {/* Security & Cloud Trust Footer */}
+        <div className="auth-modern-footer">
+          <div className="auth-trust-badge">
+            <ShieldCheck size={13} className="trust-icon" />
+            <span>Keamanan data terproteksi dengan enkripsi cloud 256-bit</span>
+          </div>
         </div>
       </div>
     </div>
