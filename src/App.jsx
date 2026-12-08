@@ -25,6 +25,7 @@ import './styles/academic-redesign.css';
 import './styles/extras-redesign.css';
 import './styles/profile-redesign.css';
 import './styles/debt-redesign.css';
+import './styles/grades-redesign.css';
 
 const MainScreen = () => {
   const { activeTab, setActiveTab, extrasSubtab, exitPromptVisible } = useApp();

@@ -1,0 +1,1021 @@
+/* ============================================================================
+   MYKULIAHLIFE — NILAI & IPK (ACADEMIC TRANSCRIPT & GPA) V2 REDESIGN
+   Precision Editorial Academic OS Design System
+   - Sculpted obsidian-ink GPA Hero + zero-overlap interactive IPS Trend Chart
+   - Grade distribution pills + clean single-line action buttons
+   - Responsive Semester Cards with 2-col desktop course grid & color-coded grades
+   ============================================================================ */
+
+.gr-root {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px 96px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----------------------------------------------------------------------------
+   1. TOP BENTO GRID (GPA HERO + INTERACTIVE IPS TREND CHART)
+   ---------------------------------------------------------------------------- */
+.gr-top-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Sculpted Obsidian-Ink IPK Hero Card */
+.gr-hero-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 20px;
+  color: #FFFFFF;
+  background:
+    radial-gradient(400px 210px at 96% -16%, rgba(56, 189, 248, 0.22), transparent 68%),
+    radial-gradient(360px 210px at -8% 112%, rgba(37, 99, 235, 0.34), transparent 68%),
+    linear-gradient(135deg, #0B1220 0%, #111D35 55%, #162B54 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 18px 36px -18px rgba(15, 23, 42, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.gr-hero-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gr-hero-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #94A3B8;
+  white-space: nowrap;
+}
+
+.gr-major-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11px;
+  font-weight: 600;
+  color: #E2E8F0;
+  max-width: 170px;
+  min-width: 0;
+}
+
+.gr-major-pill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gr-hero-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gr-gpa-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.gr-gpa-figure-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.gr-gpa-number {
+  font-size: 40px;
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.gr-gpa-scale {
+  font-size: 16px;
+  font-weight: 600;
+  color: #94A3B8;
+}
+
+.gr-delta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  color: #A7F3D0;
+}
+
+.gr-delta-pill.is-down {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(248, 113, 113, 0.34);
+  color: #FECACA;
+}
+
+.gr-delta-pill.is-flat {
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(203, 213, 225, 0.25);
+  color: #CBD5E1;
+}
+
+.gr-predicate-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(253, 224, 71, 0.3);
+  color: #FDE68A;
+}
+
+.gr-predicate-badge.is-blue {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(125, 211, 252, 0.32);
+  color: #BAE6FD;
+}
+
+.gr-predicate-badge.is-emerald {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.3);
+  color: #A7F3D0;
+}
+
+.gr-predicate-badge.is-slate {
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(203, 213, 225, 0.25);
+  color: #E2E8F0;
+}
+
+/* Bottom Dual Progress Metrics inside Hero */
+.gr-hero-footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.gr-hero-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.gr-hero-stat-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94A3B8;
+}
+
+.gr-hero-stat-val {
+  font-size: 15px;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.gr-hero-stat-sub {
+  font-size: 11px;
+  color: #93C5FD;
+  font-weight: 600;
+}
+
+.gr-hero-bar-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.gr-hero-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #38BDF8;
+  transition: width 0.4s ease;
+}
+
+.gr-hero-bar-fill.is-emerald {
+  background: #34D399;
+}
+
+/* ----------------------------------------------------------------------------
+   2. INTERACTIVE IPS TREND CHART CARD (ZERO OVERLAP GUARANTEED)
+   ---------------------------------------------------------------------------- */
+.gr-trend-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 22px;
+  padding: 18px 20px;
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.gr-trend-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.gr-trend-title-group {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.gr-trend-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #EFF6FF;
+  border: 1px solid #DBEAFE;
+  color: #1665D8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.gr-trend-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.02em;
+}
+
+.gr-trend-sub {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: #64748B;
+}
+
+.gr-peak-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Strict Non-Overlapping Plot Stage */
+.gr-chart-scroll {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.gr-chart-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 10px;
+  min-height: 156px;
+  padding: 6px 8px 4px;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.gr-chart-gridline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed #E2E8F0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.gr-chart-target-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1.5px dashed rgba(16, 185, 129, 0.55);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.gr-chart-target-tag {
+  position: absolute;
+  right: 0;
+  top: -16px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #059669;
+  background: rgba(255, 255, 255, 0.92);
+  padding: 0 4px;
+  border-radius: 4px;
+}
+
+.gr-bar-col {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  background: transparent;
+  border: none;
+  padding: 4px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 0.15s ease;
+}
+
+.gr-bar-col:hover {
+  background: #F8FAFC;
+}
+
+.gr-bar-col.is-active {
+  background: #EFF6FF;
+}
+
+.gr-bar-val {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  color: #1665D8;
+  height: 14px;
+  display: flex;
+  align-items: center;
+}
+
+.gr-bar-val.is-empty {
+  color: #94A3B8;
+  font-weight: 600;
+}
+
+.gr-bar-plot {
+  width: 30px;
+  height: 96px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.gr-bar-fill {
+  width: 100%;
+  border-radius: 8px 8px 3px 3px;
+  background: linear-gradient(180deg, #3B82F6 0%, #1665D8 100%);
+  transition: height 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.gr-bar-col.is-active .gr-bar-fill {
+  background: linear-gradient(180deg, #2563EB 0%, #0F4CB0 100%);
+  box-shadow: 0 6px 14px -4px rgba(22, 101, 216, 0.45);
+}
+
+.gr-bar-fill.is-empty {
+  background: #E2E8F0;
+}
+
+.gr-bar-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748B;
+  white-space: nowrap;
+}
+
+.gr-bar-col.is-active .gr-bar-label {
+  color: #1665D8;
+}
+
+/* Grade Distribution Strip */
+.gr-dist-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid #F1F5F9;
+}
+
+.gr-dist-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748B;
+}
+
+.gr-dist-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.gr-dist-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #F1F5F9;
+  color: #334155;
+}
+
+.gr-dist-pill.is-a {
+  background: #ECFDF5;
+  color: #047857;
+}
+
+.gr-dist-pill.is-b {
+  background: #EFF6FF;
+  color: #1D4ED8;
+}
+
+.gr-dist-pill.is-c {
+  background: #FFFBEB;
+  color: #B45309;
+}
+
+.gr-dist-pill.is-d {
+  background: #FEF2F2;
+  color: #DC2626;
+}
+
+/* ----------------------------------------------------------------------------
+   3. REKAP MATAKULIAH PER SEMESTER HEADER & TOOLBAR
+   ---------------------------------------------------------------------------- */
+.gr-section-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gr-section-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.gr-section-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #64748B;
+}
+
+.gr-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 11px;
+  border: none;
+  background: #1665D8;
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: 0 6px 14px -6px rgba(22, 101, 216, 0.5);
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.gr-add-btn:hover {
+  background: #0F4CB0;
+  transform: translateY(-1px);
+}
+
+/* Filter Toolbar */
+.gr-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gr-sem-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.gr-sem-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #475569;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.gr-sem-pill:hover {
+  border-color: #CBD5E1;
+  color: #0F172A;
+}
+
+.gr-sem-pill.active {
+  background: #0F172A;
+  border-color: #0F172A;
+  color: #FFFFFF;
+}
+
+.gr-filter-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gr-search-box {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.gr-search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94A3B8;
+  pointer-events: none;
+}
+
+.gr-search-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 30px 0 34px;
+  border-radius: 10px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.gr-search-input:focus {
+  border-color: #1665D8;
+  box-shadow: 0 0 0 3px rgba(22, 101, 216, 0.1);
+}
+
+.gr-search-clear {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: none;
+  background: #F1F5F9;
+  color: #64748B;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.gr-status-select {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #334155;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  flex-shrink: 0;
+}
+
+/* Toast Notification */
+.gr-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #065F46;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.gr-toast-close {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  padding: 3px;
+}
+
+/* ----------------------------------------------------------------------------
+   4. SEMESTER ACCORDION CARDS & COURSE ROWS
+   ---------------------------------------------------------------------------- */
+.gr-semester-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gr-sem-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.gr-sem-card.is-expanded {
+  border-color: #CBD5E1;
+  box-shadow: 0 8px 22px -12px rgba(15, 23, 42, 0.1);
+}
+
+.gr-sem-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 16px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: background-color 0.15s ease;
+}
+
+.gr-sem-header:hover {
+  background: #FAFBFD;
+}
+
+.gr-sem-head-left {
+  min-width: 0;
+}
+
+.gr-sem-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.gr-sem-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.015em;
+}
+
+.gr-active-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  color: #1D4ED8;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.gr-sem-meta {
+  font-size: 12px;
+  color: #64748B;
+  margin-top: 3px;
+}
+
+.gr-sem-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.gr-ips-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  background: #EFF6FF;
+  border: 1px solid #DBEAFE;
+  color: #1665D8;
+  white-space: nowrap;
+}
+
+.gr-ips-pill.is-high {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #047857;
+}
+
+.gr-ips-pill.is-empty {
+  background: #F1F5F9;
+  border-color: #E2E8F0;
+  color: #64748B;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.gr-sem-body {
+  padding: 0 16px 16px;
+  border-top: 1px solid #F1F5F9;
+}
+
+.gr-course-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 9px;
+  padding-top: 14px;
+}
+
+.gr-course-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 13px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.gr-course-row:hover {
+  border-color: #CBD5E1;
+  background: #FFFFFF;
+}
+
+.gr-course-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.gr-course-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gr-course-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gr-course-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: #64748B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gr-code-chip {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #E2E8F0;
+  color: #334155;
+  flex-shrink: 0;
+}
+
+.gr-course-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Color-Coded Interactive Grade Pill */
+.gr-grade-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1px solid #BFDBFE;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.gr-grade-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
+}
+
+.gr-grade-pill.is-a {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #047857;
+}
+
+.gr-grade-pill.is-b {
+  background: #EFF6FF;
+  border-color: #BFDBFE;
+  color: #1D4ED8;
+}
+
+.gr-grade-pill.is-c {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+  color: #B45309;
+}
+
+.gr-grade-pill.is-d {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #DC2626;
+}
+
+.gr-grade-point {
+  font-size: 10.5px;
+  font-weight: 600;
+  opacity: 0.78;
+}
+
+.gr-input-grade-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1px dashed #F59E0B;
+  background: #FFFBEB;
+  color: #B45309;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.gr-input-grade-btn:hover {
+  background: #FEF3C7;
+}
+
+.gr-sem-empty {
+  text-align: center;
+  padding: 20px 12px;
+  font-size: 12.5px;
+  color: #94A3B8;
+}
+
+.gr-sem-footer-add {
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px dashed #CBD5E1;
+  background: transparent;
+  color: #475569;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.gr-sem-footer-add:hover {
+  border-color: #93C5FD;
+  background: #EFF6FF;
+  color: #1665D8;
+}
+
+/* ----------------------------------------------------------------------------
+   5. DESKTOP BREAKPOINT (>= 1024px)
+   ---------------------------------------------------------------------------- */
+@media (min-width: 1024px) {
+  .gr-root {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 4px 0 40px;
+    gap: 20px;
+  }
+
+  .gr-top-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.18fr);
+    gap: 20px;
+    align-items: stretch;
+  }
+
+  .gr-hero-card {
+    padding: 24px 26px;
+    border-radius: 24px;
+  }
+
+  .gr-gpa-number {
+    font-size: 46px;
+  }
+
+  .gr-trend-card {
+    padding: 22px 24px;
+    border-radius: 24px;
+  }
+
+  .gr-toolbar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .gr-filter-controls {
+    width: 390px;
+    flex-shrink: 0;
+  }
+
+  .gr-sem-header {
+    padding: 16px 20px;
+  }
+
+  .gr-sem-body {
+    padding: 0 20px 20px;
+  }
+
+  .gr-course-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
