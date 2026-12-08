@@ -1,12 +1,13 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { FinanceReportView } from '../components/finance/FinanceReportView';
-import { formatRupiahNumber, parseRupiahNumber, maskMoney, formatCompactRupiah, getRelativeDateInfo } from '../utils/formatters';
+import { formatRupiahNumber, parseRupiahNumber, maskMoney, formatCompactRupiah, getRelativeDateInfo, getLocalDateString } from '../utils/formatters';
 import { getBudgetMascotState } from '../utils/budgetMascot';
 import SwipeableItem from '../components/common/SwipeableItem';
 import EditTransactionModal from '../components/finance/EditTransactionModal';
 import { AccountDetailModal } from '../components/finance/AccountDetailModal';
 import { WalletFormModal } from '../components/finance/WalletFormModal';
+import { HistoryFilterModal, HistoryPeriodModal, getPeriodDateBounds, formatPeriodShortLabel } from '../components/finance/HistoryFilterModals';
 import { CategoryDetailModal } from '../components/finance/CategoryDetailModal';
 import { BudgetSettingsModal } from '../components/finance/BudgetSettingsModal';
 import { FinancialStatementModal } from '../components/finance/FinancialStatementModal';
@@ -41,6 +42,8 @@ import {
   Sparkles,
   ShieldCheck,
   Sliders,
+  SlidersHorizontal,
+  ChevronDown,
   X,
   Printer,
   FileText,
@@ -136,30 +139,88 @@ export const FinanceView = () => {
   const [editAccIsPrimary, setEditAccIsPrimary] = useState(false);
   const [editAccColor, setEditAccColor] = useState('');
 
-  // History Search & Filters (Built for 180+ real transactions)
+  // History Search, Unified Filter & Period Range (Built for 180+ real transactions)
   const [historySearch, setHistorySearch] = useState('');
-  const [historyTypeFilter, setHistoryTypeFilter] = useState('all'); // 'all' | 'expense' | 'income' | 'transfer'
+  const [historyTypesFilter, setHistoryTypesFilter] = useState([]); // [] = Semua, or subset of ['expense', 'income', 'transfer']
   const [historyAccountFilter, setHistoryAccountFilter] = useState('all');
+  const [historyPeriodPreset, setHistoryPeriodPreset] = useState('all'); // 'all' | '7d' | '30d' | '90d' | '1y' | 'cycle' | 'custom'
+  const [historyCustomRange, setHistoryCustomRange] = useState({ start: '', end: '' });
+  const [isHistoryFilterOpen, setIsHistoryFilterOpen] = useState(false);
+  const [isHistoryPeriodOpen, setIsHistoryPeriodOpen] = useState(false);
   const [historyVisibleLimit, setHistoryVisibleLimit] = useState(40);
 
-  const filteredTransactions = useMemo(() => {
+  const matchTransactionFilters = useMemo(() => {
     const q = historySearch.trim().toLowerCase();
-    return (data.transactions || []).filter((tx) => {
-      if (historyTypeFilter !== 'all' && tx.type !== historyTypeFilter) return false;
+    return (tx, typesList, accountName, periodPreset, customRange) => {
+      // 1. Type filter (supports multi-select; debt_out maps to expense, debt_in to income)
+      if (typesList && typesList.length > 0) {
+        const normalizedType =
+          tx.type === 'debt_out' ? 'expense' : tx.type === 'debt_in' ? 'income' : tx.type;
+        if (!typesList.includes(normalizedType)) return false;
+      }
+
+      // 2. Account filter
       if (
-        historyAccountFilter !== 'all' &&
-        tx.accountName !== historyAccountFilter &&
-        tx.toAccountName !== historyAccountFilter
+        accountName &&
+        accountName !== 'all' &&
+        tx.accountName !== accountName &&
+        tx.toAccountName !== accountName
       ) {
         return false;
       }
+
+      // 3. Period filter
+      if (periodPreset && periodPreset !== 'all') {
+        const txDate = getLocalDateString(tx.date);
+        if (!txDate) return false;
+        const { start, end } = getPeriodDateBounds(periodPreset, customRange, financialCycle);
+        if (start && txDate < start) return false;
+        if (end && txDate > end) return false;
+      }
+
+      // 4. Search query
       if (q) {
         const hay = `${tx.category || ''} ${tx.merchant || ''} ${tx.note || ''} ${tx.accountName || ''} ${tx.toAccountName || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
+
       return true;
-    });
-  }, [data.transactions, historySearch, historyTypeFilter, historyAccountFilter]);
+    };
+  }, [historySearch, financialCycle]);
+
+  const filteredTransactions = useMemo(() => {
+    return (data.transactions || []).filter((tx) =>
+      matchTransactionFilters(
+        tx,
+        historyTypesFilter,
+        historyAccountFilter,
+        historyPeriodPreset,
+        historyCustomRange
+      )
+    );
+  }, [
+    data.transactions,
+    matchTransactionFilters,
+    historyTypesFilter,
+    historyAccountFilter,
+    historyPeriodPreset,
+    historyCustomRange
+  ]);
+
+  const activeFilterCount =
+    (historyTypesFilter.length > 0 ? 1 : 0) + (historyAccountFilter !== 'all' ? 1 : 0);
+  const isPeriodActive = historyPeriodPreset !== 'all';
+  const hasAnyHistoryFilter =
+    Boolean(historySearch.trim()) || activeFilterCount > 0 || isPeriodActive;
+
+  const resetAllHistoryFilters = () => {
+    setHistorySearch('');
+    setHistoryTypesFilter([]);
+    setHistoryAccountFilter('all');
+    setHistoryPeriodPreset('all');
+    setHistoryCustomRange({ start: '', end: '' });
+    setHistoryVisibleLimit(40);
+  };
 
   const historySummary = useMemo(() => {
     let totalIn = 0;
@@ -759,14 +820,16 @@ export const FinanceView = () => {
         </div>
       )}
 
-      {/* 2. RIWAYAT TRANSAKSI (Searchable & Filterable Ledger) */}
+      {/* 2. RIWAYAT TRANSAKSI (Searchable, Period & Unified Filter Ledger) */}
       {financeSubtab === 'history' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div className="section-header-row fn-mobile-only-header" style={{ alignItems: 'center', marginBottom: 0 }}>
             <div>
               <h3 className="section-title">Semua Transaksi</h3>
               <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600 }}>
-                Menampilkan {filteredTransactions.length} dari {data.transactions.length} transaksi
+                {hasAnyHistoryFilter
+                  ? `${filteredTransactions.length} dari ${data.transactions.length} transaksi`
+                  : `${data.transactions.length} catatan arus kas`}
               </span>
             </div>
 
@@ -794,9 +857,9 @@ export const FinanceView = () => {
             />
           ) : (
             <>
-              {/* Search, Filter & Live Summary Controls */}
+              {/* Search, Period & Unified Filter Toolbar + 2-Column Financial Summary */}
               <div className="fn-history-controls">
-                <div className="fn-search-row">
+                <div className="fn-history-toolbar">
                   <div className="fn-search-box">
                     <Search size={15} className="fn-search-icon" />
                     <input
@@ -821,79 +884,121 @@ export const FinanceView = () => {
                     )}
                   </div>
 
-                  <select
-                    className="fn-account-select"
-                    value={historyAccountFilter}
-                    onChange={(e) => {
-                      setHistoryAccountFilter(e.target.value);
-                      setHistoryVisibleLimit(40);
-                    }}
-                    aria-label="Filter berdasarkan dompet"
-                  >
-                    <option value="all">Semua Dompet</option>
-                    {(data.accounts || []).map((acc) => (
-                      <option key={acc.id} value={acc.name}>
-                        {acc.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="fn-filter-row">
-                  <div className="fn-type-pills">
-                    {[
-                      { id: 'all', label: 'Semua' },
-                      { id: 'expense', label: 'Pengeluaran' },
-                      { id: 'income', label: 'Pemasukan' },
-                      { id: 'transfer', label: 'Transfer' }
-                    ].map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        className={`fn-type-pill ${historyTypeFilter === t.id ? 'active' : ''}`}
-                        onClick={() => {
-                          setHistoryTypeFilter(t.id);
-                          setHistoryVisibleLimit(40);
-                        }}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {(historySearch || historyTypeFilter !== 'all' || historyAccountFilter !== 'all') && (
+                  <div className="fn-toolbar-actions">
                     <button
                       type="button"
-                      className="fn-outline-btn"
-                      style={{ height: '30px', padding: '0 10px', fontSize: '11.5px' }}
-                      onClick={() => {
-                        setHistorySearch('');
-                        setHistoryTypeFilter('all');
-                        setHistoryAccountFilter('all');
-                      }}
+                      className={`fn-toolbar-btn ${isPeriodActive ? 'active' : ''}`}
+                      onClick={() => setIsHistoryPeriodOpen(true)}
+                      title="Pilih periode riwayat transaksi"
                     >
-                      Reset Filter
+                      <Calendar size={14} />
+                      <span>{formatPeriodShortLabel(historyPeriodPreset, historyCustomRange, financialCycle)}</span>
+                      <ChevronDown size={13} style={{ opacity: 0.7 }} />
                     </button>
-                  )}
+
+                    <button
+                      type="button"
+                      className={`fn-toolbar-btn ${activeFilterCount > 0 ? 'active' : ''}`}
+                      onClick={() => setIsHistoryFilterOpen(true)}
+                      title="Filter tipe transaksi & dompet"
+                    >
+                      <SlidersHorizontal size={14} />
+                      <span>Filter</span>
+                      {activeFilterCount > 0 && (
+                        <span className="fn-toolbar-badge">{activeFilterCount}</span>
+                      )}
+                    </button>
+                  </div>
                 </div>
 
+                {/* Clean 2-Column Financial Summary Strip with Subtle Divider */}
                 <div className="fn-history-summary-strip">
                   <div className="fn-hsum-item">
-                    <span className="fn-hsum-label">Total Masuk</span>
+                    <span className="fn-hsum-label">Masuk</span>
                     <span className="fn-hsum-val income">
                       +{maskMoney(historySummary.totalIn, isBalanceVisible)}
                     </span>
                   </div>
+                  <div className="fn-hsum-divider" aria-hidden="true" />
                   <div className="fn-hsum-item">
-                    <span className="fn-hsum-label">Total Keluar</span>
+                    <span className="fn-hsum-label">Keluar</span>
                     <span className="fn-hsum-val expense">
                       -{maskMoney(historySummary.totalOut, isBalanceVisible)}
                     </span>
                   </div>
-                  <div className="fn-hsum-item">
-                    <span className="fn-hsum-label">Hasil Filter</span>
-                    <span className="fn-hsum-val">{filteredTransactions.length} item</span>
-                  </div>
+                </div>
+              </div>
+
+              {/* Minimal Ledger Meta Bar (Active chips when filtered + subtle count) */}
+              <div className="fn-ledger-meta-bar">
+                <div className="fn-active-chips">
+                  {isPeriodActive && (
+                    <button
+                      type="button"
+                      className="fn-active-chip"
+                      onClick={() => {
+                        setHistoryPeriodPreset('all');
+                        setHistoryCustomRange({ start: '', end: '' });
+                        setHistoryVisibleLimit(40);
+                      }}
+                      title="Hapus filter periode"
+                    >
+                      <Calendar size={11} />
+                      <span>{formatPeriodShortLabel(historyPeriodPreset, historyCustomRange, financialCycle)}</span>
+                      <X size={11} />
+                    </button>
+                  )}
+
+                  {historyTypesFilter.map((tId) => {
+                    const labelMap = { expense: 'Pengeluaran', income: 'Pemasukan', transfer: 'Transfer' };
+                    return (
+                      <button
+                        key={tId}
+                        type="button"
+                        className="fn-active-chip"
+                        onClick={() => {
+                          setHistoryTypesFilter((prev) => prev.filter((x) => x !== tId));
+                          setHistoryVisibleLimit(40);
+                        }}
+                        title={`Hapus filter ${labelMap[tId]}`}
+                      >
+                        <span>{labelMap[tId]}</span>
+                        <X size={11} />
+                      </button>
+                    );
+                  })}
+
+                  {historyAccountFilter !== 'all' && (
+                    <button
+                      type="button"
+                      className="fn-active-chip"
+                      onClick={() => {
+                        setHistoryAccountFilter('all');
+                        setHistoryVisibleLimit(40);
+                      }}
+                      title="Hapus filter dompet"
+                    >
+                      <span>{historyAccountFilter}</span>
+                      <X size={11} />
+                    </button>
+                  )}
+                </div>
+
+                <div className="fn-ledger-count-wrap">
+                  {hasAnyHistoryFilter && (
+                    <button
+                      type="button"
+                      className="fn-inline-reset-link"
+                      onClick={resetAllHistoryFilters}
+                    >
+                      Reset
+                    </button>
+                  )}
+                  <span className="fn-ledger-count">
+                    {hasAnyHistoryFilter
+                      ? `${filteredTransactions.length} dari ${data.transactions.length} transaksi`
+                      : `${data.transactions.length} transaksi`}
+                  </span>
                 </div>
               </div>
 
@@ -903,41 +1008,18 @@ export const FinanceView = () => {
                     Tidak ada transaksi yang cocok
                   </h4>
                   <p style={{ fontSize: '12.5px', color: '#64748B', marginBottom: '14px' }}>
-                    Coba ubah kata kunci pencarian atau pilih dompet / tipe transaksi lain.
+                    Coba ubah rentang periode, kata kunci pencarian, atau filter yang aktif.
                   </p>
                   <button
                     type="button"
                     className="fn-outline-btn"
-                    onClick={() => {
-                      setHistorySearch('');
-                      setHistoryTypeFilter('all');
-                      setHistoryAccountFilter('all');
-                    }}
+                    onClick={resetAllHistoryFilters}
                   >
                     Tampilkan Semua Transaksi
                   </button>
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                  {/* Mobile-Only Gesture Hint (Hidden on Desktop) */}
-                  <div
-                    className="fn-mobile-swipe-hint"
-                    style={{
-                      background: '#F8FAFC',
-                      border: '1px solid #E2E8F0',
-                      borderRadius: '12px',
-                      padding: '8px 12px',
-                      fontSize: '11px',
-                      color: '#475569',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px'
-                    }}
-                  >
-                    <span>
-                      <strong>Tips:</strong> Geser kanan untuk <strong>Hapus</strong>, geser kiri untuk <strong>Edit</strong>, atau ketuk transaksi.
-                    </span>
-                  </div>
 
               {sortedDateGroups.map(([date, txs]) => {
                 const dayExpense = txs
@@ -2030,6 +2112,55 @@ export const FinanceView = () => {
         data={data}
         totalBalance={totalBalance}
         activeCycle={financialCycle}
+      />
+
+      {/* History Unified Filter & Period Range Modals */}
+      <HistoryFilterModal
+        isOpen={isHistoryFilterOpen}
+        onClose={() => setIsHistoryFilterOpen(false)}
+        selectedTypes={historyTypesFilter}
+        selectedAccount={historyAccountFilter}
+        accounts={data.accounts || []}
+        onApply={(types, account) => {
+          setHistoryTypesFilter(types);
+          setHistoryAccountFilter(account);
+          setHistoryVisibleLimit(40);
+        }}
+        getMatchCount={(draftTypes, draftAcc) =>
+          (data.transactions || []).filter((tx) =>
+            matchTransactionFilters(
+              tx,
+              draftTypes,
+              draftAcc,
+              historyPeriodPreset,
+              historyCustomRange
+            )
+          ).length
+        }
+      />
+
+      <HistoryPeriodModal
+        isOpen={isHistoryPeriodOpen}
+        onClose={() => setIsHistoryPeriodOpen(false)}
+        periodPreset={historyPeriodPreset}
+        customRange={historyCustomRange}
+        financialCycle={financialCycle}
+        onApply={(preset, range) => {
+          setHistoryPeriodPreset(preset);
+          setHistoryCustomRange(range);
+          setHistoryVisibleLimit(40);
+        }}
+        getMatchCount={(draftPreset, draftRange) =>
+          (data.transactions || []).filter((tx) =>
+            matchTransactionFilters(
+              tx,
+              historyTypesFilter,
+              historyAccountFilter,
+              draftPreset,
+              draftRange
+            )
+          ).length
+        }
       />
     </div>
   );

@@ -664,17 +664,89 @@
 .fn-history-controls {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
   border-radius: 18px;
   padding: 14px;
 }
 
-.fn-search-row {
+.fn-history-toolbar {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
+}
+
+@media (min-width: 1024px) {
+  .fn-history-toolbar {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+}
+
+.fn-toolbar-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 1024px) {
+  .fn-toolbar-actions {
+    display: flex;
+    align-items: center;
+  }
+}
+
+.fn-toolbar-btn {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #334155;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.fn-toolbar-btn:hover {
+  background: #FFFFFF;
+  border-color: #CBD5E1;
+  color: #0F172A;
+}
+
+.fn-toolbar-btn.active {
+  background: #0F172A;
+  border-color: #0F172A;
+  color: #FFFFFF;
+}
+
+.fn-toolbar-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: #1665D8;
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fn-toolbar-btn.active .fn-toolbar-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
 }
 
 .fn-search-box {
@@ -730,91 +802,283 @@
   cursor: pointer;
 }
 
-.fn-account-select {
-  height: 40px;
-  line-height: 38px;
-  padding: 0 10px;
-  border-radius: 11px;
-  border: 1px solid #E2E8F0;
-  background: #F8FAFC;
-  color: #334155;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  outline: none;
-  cursor: pointer;
-  max-width: 140px;
-}
-
-.fn-account-select:focus {
-  border-color: #1665D8;
-  background: #FFFFFF;
-}
-
-.fn-filter-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.fn-type-pills {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.fn-type-pill {
-  padding: 6px 11px;
-  border-radius: 9px;
-  border: 1px solid #E2E8F0;
-  background: #FFFFFF;
-  color: #475569;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.fn-type-pill.active {
-  background: #0F172A;
-  border-color: #0F172A;
-  color: #FFFFFF;
-}
-
+/* Clean 2-Column Financial Summary Strip (Masuk | Keluar) */
 .fn-history-summary-strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid #F1F5F9;
+  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #F8FAFC;
+  border: 1px solid #F1F5F9;
+}
+
+.fn-hsum-divider {
+  width: 1px;
+  height: 28px;
+  background: #E2E8F0;
 }
 
 .fn-hsum-item {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 .fn-hsum-label {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
-  color: #94A3B8;
+  color: #64748B;
   text-transform: uppercase;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.4px;
 }
 
 .fn-hsum-val {
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 800;
   color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .fn-hsum-val.income { color: #059669; }
 .fn-hsum-val.expense { color: #DC2626; }
+
+/* Quiet Ledger Status Bar (Active Filter Chips + Unobtrusive Transaction Count) */
+.fn-ledger-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px;
+  margin-top: -2px;
+  flex-wrap: wrap;
+}
+
+.fn-active-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.fn-active-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 99px;
+  border: 1px solid #BFDBFE;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.fn-active-chip:hover {
+  background: #DBEAFE;
+  border-color: #93C5FD;
+}
+
+.fn-ledger-meta-muted {
+  font-size: 12px;
+  font-weight: 600;
+  color: #94A3B8;
+}
+
+.fn-ledger-count-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.fn-ledger-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748B;
+}
+
+.fn-inline-reset-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1665D8;
+  cursor: pointer;
+}
+
+.fn-inline-reset-link:hover {
+  text-decoration: underline;
+}
+
+/* History Filter & Period Modals */
+.fn-modal-icon-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: #EFF6FF;
+  color: #1665D8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.fn-filter-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fn-filter-check-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: all 0.14s ease;
+}
+
+.fn-filter-check-row:hover {
+  border-color: #CBD5E1;
+  background: #F8FAFC;
+}
+
+.fn-filter-check-row.active {
+  border-color: #1665D8;
+  background: #F8FAFC;
+}
+
+.fn-filter-check-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.fn-filter-check-left strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.fn-filter-check-left span {
+  display: block;
+  font-size: 11.5px;
+  color: #64748B;
+  margin-top: 1px;
+}
+
+.fn-filter-type-dot.all {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #0F172A 0%, #334155 100%);
+  flex-shrink: 0;
+}
+
+.fn-checkbox-box {
+  width: 20px;
+  height: 20px;
+  border-radius: 7px;
+  border: 1.5px solid #CBD5E1;
+  background: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  flex-shrink: 0;
+  transition: all 0.14s ease;
+}
+
+.fn-checkbox-box.checked {
+  background: #1665D8;
+  border-color: #1665D8;
+}
+
+.fn-period-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fn-period-card {
+  padding: 11px 13px;
+  border-radius: 13px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fn-period-card:hover {
+  background: #FFFFFF;
+  border-color: #CBD5E1;
+}
+
+.fn-period-card.active {
+  background: #0F172A;
+  border-color: #0F172A;
+  color: #FFFFFF;
+}
+
+.fn-period-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.fn-period-card-top strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: inherit;
+}
+
+.fn-period-card span {
+  font-size: 11px;
+  color: #64748B;
+  font-weight: 500;
+}
+
+.fn-period-card.active span {
+  color: #94A3B8;
+}
+
+.fn-custom-date-box {
+  padding: 13px;
+  border-radius: 14px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.fn-custom-date-box.active {
+  border-color: #93C5FD;
+  background: #FFFFFF;
+}
 
 .fn-load-more-btn {
   width: 100%;
@@ -1101,13 +1365,8 @@
     gap: 14px;
   }
 
-  .fn-search-row {
-    gap: 12px;
-  }
-
-  .fn-account-select {
-    max-width: 220px;
-    min-width: 170px;
+  .fn-hsum-val {
+    font-size: 16px;
   }
 
   /* Hide mobile touch-swipe gesture hint on Desktop */
