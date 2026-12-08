@@ -105,6 +105,18 @@
 /* ----------------------------------------------------------------------------
    3. SCULPTED OBSIDIAN-INK WEALTH HERO (Anti-Slop Signature Card)
    ---------------------------------------------------------------------------- */
+.fn-dompet-top-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.finance-budget-top-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .fn-wealth-card {
   position: relative;
   background: #0F172A;
@@ -2921,6 +2933,12 @@
   align-items: center;
   justify-content: center;
   margin-bottom: 4px;
+}
+
+.fn-report-split {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 /* Desktop Refinements for Report (>= 1024px) */
