@@ -468,13 +468,13 @@ body {
 }
 
 .summary-pill-icon.neutral-glass {
-  background: rgba(255, 255, 255, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(135deg, #38BDF8 0%, #0284C7 100%);
+  box-shadow: 0 3px 10px rgba(2, 132, 199, 0.38);
 }
 
 .summary-pill-icon.accent-glass {
-  background: rgba(147, 197, 253, 0.24);
-  border: 1px solid rgba(191, 219, 254, 0.32);
+  background: linear-gradient(135deg, #FBBF24 0%, #D97706 100%);
+  box-shadow: 0 3px 10px rgba(217, 119, 6, 0.38);
 }
 
 .summary-pill-action-val {

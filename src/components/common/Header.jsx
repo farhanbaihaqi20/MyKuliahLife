@@ -25,6 +25,8 @@ export const Header = () => {
   const {
     data,
     totalBalance,
+    totalBudget,
+    remainingBudget,
     cycleIncome,
     cycleExpenses,
     todayIncome,
@@ -85,12 +87,24 @@ export const Header = () => {
     });
   }, []);
 
-  // Formatted numbers for Total Saldo & Slide 1 (Siklus Keuangan)
-  const formattedCycleBalance = isBalanceVisible
+  // Formatted numbers for Total Saldo (Akumulatif semua dompet)
+  const formattedTotalBalance = isBalanceVisible
     ? (totalBalance < 0
         ? `-Rp ${Math.abs(totalBalance).toLocaleString('id-ID')}`
         : `Rp ${totalBalance.toLocaleString('id-ID')}`)
     : 'Rp ••••••••';
+
+  // Formatted numbers for Slide 1 (Sisa Budget Siklus = Alokasi Budget - Pengeluaran Siklus)
+  const rawCycleRemaining = (Number(totalBudget) || 0) - (Number(cycleExpenses) || 0);
+  const formattedCycleRemaining = isBalanceVisible
+    ? (rawCycleRemaining < 0
+        ? `-Rp ${Math.abs(rawCycleRemaining).toLocaleString('id-ID')}`
+        : `Rp ${remainingBudget.toLocaleString('id-ID')}`)
+    : 'Rp ••••••••';
+
+  const formattedTotalBudget = isBalanceVisible
+    ? `Rp ${(Number(totalBudget) || 0).toLocaleString('id-ID')}`
+    : 'Rp ••••••';
 
   const formattedCycleIncome = isBalanceVisible
     ? `Rp ${cycleIncome.toLocaleString('id-ID')}`
@@ -226,7 +240,7 @@ export const Header = () => {
             style={{ cursor: 'pointer' }}
             title="Klik untuk lihat rincian lengkap seluruh dompet"
           >
-            <div className="main-balance-text">{formattedCycleBalance}</div>
+            <div className="main-balance-text">{formattedTotalBalance}</div>
             <ChevronRight size={20} style={{ color: 'rgba(255,255,255,0.72)', marginLeft: '6px', flexShrink: 0 }} />
           </div>
 
@@ -397,14 +411,14 @@ export const Header = () => {
                     </div>
                   </div>
 
-                  {/* Big Balance */}
+                  {/* Big Remaining Cycle Budget */}
                   <div
                     className="main-balance-display"
-                    onClick={() => setIsAccumulativeModalOpen(true)}
+                    onClick={() => navigateTo('finance', 'budget')}
                     style={{ cursor: 'pointer' }}
-                    title="Klik untuk lihat rincian akun"
+                    title="Klik untuk lihat rincian budget siklus"
                   >
-                    <div className="main-balance-text">{formattedCycleBalance}</div>
+                    <div className="main-balance-text">{formattedCycleRemaining}</div>
                     <ChevronRight size={22} style={{ color: 'rgba(255,255,255,0.7)', marginLeft: '6px', flexShrink: 0 }} />
                   </div>
 
@@ -414,7 +428,7 @@ export const Header = () => {
                     style={{ cursor: 'pointer' }}
                     title="Klik untuk ubah tanggal siklus"
                   >
-                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Siklus: {financialCycle.label}</span>
+                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Plafon: {formattedTotalBudget}</span>
                     <span>•</span>
                     <span style={{ whiteSpace: 'nowrap' }}>{financialCycle.daysRemaining} Hari Sisa</span>
                   </div>
