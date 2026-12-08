@@ -3,14 +3,14 @@ import { X, Check, BookOpen } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 const COLOR_OPTIONS = [
-  '#1665D8', // Blue
-  '#0D9488', // Teal
-  '#7C3AED', // Purple
-  '#DB2777', // Pink
-  '#EA580C', // Orange
-  '#16A34A', // Green
-  '#4F46E5', // Indigo
-  '#CA8A04'  // Yellow
+  '#1665D8',
+  '#0D9488',
+  '#7C3AED',
+  '#DB2777',
+  '#EA580C',
+  '#16A34A',
+  '#4F46E5',
+  '#CA8A04'
 ];
 
 const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
@@ -32,7 +32,7 @@ export default function EditCourseModal({ course, isOpen, onClose }) {
   });
 
   useEffect(() => {
-    if (course) {
+    if (course && isOpen) {
       setFormData({
         name: course.name || '',
         code: course.code || '',
@@ -46,7 +46,16 @@ export default function EditCourseModal({ course, isOpen, onClose }) {
         semester: course.semester || 1
       });
     }
-  }, [course]);
+  }, [course, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen || !course) return null;
 
@@ -71,166 +80,165 @@ export default function EditCourseModal({ course, isOpen, onClose }) {
   };
 
   return (
-    <div className="hub-modal-overlay" onClick={onClose}>
-      <div className="hub-modal-content" onClick={(e) => e.stopPropagation()} style={{ padding: '22px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', paddingBottom: '12px', borderBottom: '1px solid #F1F5F9' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{ width: '36px', height: '36px', borderRadius: '12px', background: '#EFF6FF', color: '#1665D8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <div
+      className="fn-dialog-overlay"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="editcourse-modal-title"
+    >
+      <div className="fn-dialog-shell" onClick={(e) => e.stopPropagation()}>
+        <div className="fn-modal-header">
+          <div className="fn-modal-header-left">
+            <div className="fn-paybill-header-icon">
               <BookOpen size={18} />
             </div>
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>Edit Mata Kuliah</h3>
-              <p style={{ fontSize: '11px', color: '#64748B' }}>Perbarui rincian jadwal & mata kuliah</p>
+              <h3 id="editcourse-modal-title" className="fn-modal-title">
+                Edit Mata Kuliah
+              </h3>
+              <p className="fn-modal-subtitle">
+                Perbarui rincian jadwal, ruang, dan dosen pengampu
+              </p>
             </div>
           </div>
           <button
             type="button"
+            className="fn-modal-close"
             onClick={onClose}
-            style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#F1F5F9', border: 'none', color: '#64748B', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+            aria-label="Tutup"
+            title="Tutup (Esc)"
           >
             <X size={16} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px', overflowY: 'auto' }}>
-          <div className="input-group" style={{ marginBottom: 0 }}>
-            <label className="input-label">Nama Mata Kuliah *</label>
+        <form id="edit-course-form" onSubmit={handleSubmit} className="fn-modal-body fn-qa-form">
+          <div className="fn-field">
+            <label className="fn-field-label">Nama Mata Kuliah</label>
             <input
               type="text"
               required
-              className="input-field"
+              className="fn-input"
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder="Contoh: Pemrograman Web Lanjut"
+              placeholder="cth: Pemrograman Web Lanjut"
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-            <div className="input-group" style={{ marginBottom: 0 }}>
-              <label className="input-label">Kode Matkul</label>
+          <div className="fn-form-row-2">
+            <div className="fn-field">
+              <label className="fn-field-label">Kode Matkul</label>
               <input
                 type="text"
-                className="input-field"
+                className="fn-input"
                 value={formData.code}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value })}
                 placeholder="IF3101"
               />
             </div>
-            <div className="input-group" style={{ marginBottom: 0 }}>
-              <label className="input-label">Bobot SKS</label>
+            <div className="fn-field">
+              <label className="fn-field-label">Bobot SKS</label>
               <select
-                className="input-field"
+                className="fn-input"
                 value={formData.sks}
                 onChange={(e) => setFormData({ ...formData, sks: Number(e.target.value) })}
               >
-                {[1, 2, 3, 4, 6].map(s => (
-                  <option key={s} value={s}>{s} SKS</option>
+                {[1, 2, 3, 4, 5, 6].map((s) => (
+                  <option key={s} value={s}>
+                    {s} SKS
+                  </option>
                 ))}
               </select>
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-            <div className="input-group" style={{ marginBottom: 0 }}>
-              <label className="input-label">Dosen Pengampu</label>
+          <div className="fn-form-row-2">
+            <div className="fn-field">
+              <label className="fn-field-label">Dosen Pengampu</label>
               <input
                 type="text"
-                className="input-field"
+                className="fn-input"
                 value={formData.lecturer}
                 onChange={(e) => setFormData({ ...formData, lecturer: e.target.value })}
                 placeholder="Nama Dosen"
               />
             </div>
-            <div className="input-group" style={{ marginBottom: 0 }}>
-              <label className="input-label">Ruang Kuliah</label>
+            <div className="fn-field">
+              <label className="fn-field-label">Ruang Kuliah</label>
               <input
                 type="text"
-                className="input-field"
+                className="fn-input"
                 value={formData.room}
                 onChange={(e) => setFormData({ ...formData, room: e.target.value })}
-                placeholder="R. 302"
+                placeholder="Ruang Teori 401"
               />
             </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
-            <div className="input-group" style={{ marginBottom: 0 }}>
-              <label className="input-label">Hari</label>
+            <div className="fn-field">
+              <label className="fn-field-label">Hari</label>
               <select
-                className="input-field"
+                className="fn-input"
                 value={formData.dayOfWeek}
                 onChange={(e) => setFormData({ ...formData, dayOfWeek: e.target.value })}
               >
-                {DAYS.map(d => (
-                  <option key={d} value={d}>{d}</option>
+                {DAYS.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
                 ))}
               </select>
             </div>
-            <div className="input-group" style={{ marginBottom: 0 }}>
-              <label className="input-label">Mulai</label>
+            <div className="fn-field">
+              <label className="fn-field-label">Mulai</label>
               <input
                 type="time"
-                className="input-field"
+                className="fn-input"
                 value={formData.startTime}
                 onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
               />
             </div>
-            <div className="input-group" style={{ marginBottom: 0 }}>
-              <label className="input-label">Selesai</label>
+            <div className="fn-field">
+              <label className="fn-field-label">Selesai</label>
               <input
                 type="time"
-                className="input-field"
+                className="fn-input"
                 value={formData.endTime}
                 onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
               />
             </div>
           </div>
 
-          <div className="input-group" style={{ marginBottom: 0 }}>
-            <label className="input-label">Warna Label</label>
-            <div style={{ display: 'flex', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
-              {COLOR_OPTIONS.map(c => (
+          <div className="fn-field">
+            <label className="fn-field-label">Warna Label</label>
+            <div className="fn-swatches-row">
+              {COLOR_OPTIONS.map((c) => (
                 <button
                   key={c}
                   type="button"
+                  className={`fn-swatch-btn ${formData.color === c ? 'active' : ''}`}
+                  style={{ background: c }}
                   onClick={() => setFormData({ ...formData, color: c })}
-                  style={{
-                    width: '30px',
-                    height: '30px',
-                    borderRadius: '50%',
-                    background: c,
-                    border: formData.color === c ? '3px solid #0F172A' : 'none',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: 'white'
-                  }}
+                  aria-label={`Pilih warna ${c}`}
                 >
                   {formData.color === c && <Check size={14} />}
                 </button>
               ))}
             </div>
           </div>
-
-          <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
-            <button
-              type="button"
-              onClick={onClose}
-              className="btn-secondary"
-              style={{ flex: 1 }}
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              className="btn-primary"
-              style={{ flex: 2 }}
-            >
-              <Check size={16} /> Simpan Perubahan
-            </button>
-          </div>
         </form>
+
+        <div className="fn-modal-footer">
+          <button type="button" className="fn-outline-btn" onClick={onClose}>
+            Batal
+          </button>
+          <button type="submit" form="edit-course-form" className="fn-primary-btn">
+            <Check size={15} />
+            <span>Simpan Perubahan</span>
+          </button>
+        </div>
       </div>
     </div>
   );

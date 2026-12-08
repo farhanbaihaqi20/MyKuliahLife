@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import {
   Calendar,
@@ -11,14 +11,17 @@ import {
   Trash2,
   GraduationCap,
   ChevronDown,
-  ChevronRight,
   X,
   Check,
   CheckCircle2,
   Clock,
-  Award,
+  MapPin,
+  User,
   Edit2,
-  MoreVertical
+  MoreVertical,
+  Search,
+  Sparkles,
+  BookMarked
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import SwipeableItem from '../components/common/SwipeableItem';
@@ -26,6 +29,15 @@ import CourseDetailModal from '../components/academic/CourseDetailModal';
 import EditCourseModal from '../components/academic/EditCourseModal';
 import { MascotEmptyState } from '../components/common/MascotEmptyState';
 import { sanitizeUrl, isSafeExternalUrl } from '../utils/security';
+import {
+  ATTENDANCE_STATUS_META,
+  computeAttendanceStats,
+  getDeadlineMeta,
+  normalizeNote,
+  getFutureDeadlineLocal
+} from '../utils/academicHelpers';
+
+const BRUSH_OPTIONS = ['present', 'permission', 'sick', 'absent', 'unrecorded'];
 
 export const AcademicView = () => {
   const {
@@ -36,12 +48,14 @@ export const AcademicView = () => {
     setViewSemester,
     changeActiveSemester,
     unlockNewSemester,
-    navigateTo,
+    addAssignment,
+    editAssignment,
     toggleAssignmentStatus,
     deleteAssignment,
     updateAttendance,
     addCourse,
     deleteCourse,
+    editCourseNote,
     deleteCourseNote,
     setIsQuickAddOpen,
     setQuickAddType,
@@ -51,20 +65,18 @@ export const AcademicView = () => {
 
   const indonesianDays = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   const todayDayName = indonesianDays[new Date().getDay()];
+  const days = ['Semua', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
-  // Auto-select today's day by default (Senin-Minggu)
+  // Jadwal state
   const [selectedDay, setSelectedDay] = useState(todayDayName);
 
-  // Semester Picker Modal state
+  // Semester Picker & Course modals
   const [isSemesterPickerOpen, setIsSemesterPickerOpen] = useState(false);
-
-  // Course Detail, Edit & Action states
   const [selectedCourseForDetail, setSelectedCourseForDetail] = useState(null);
   const [selectedCourseForEdit, setSelectedCourseForEdit] = useState(null);
   const [selectedCourseForAction, setSelectedCourseForAction] = useState(null);
-
-  // Dedicated Add Course Modal state
   const [isAddCourseModalOpen, setIsAddCourseModalOpen] = useState(false);
+
   const [courseForm, setCourseForm] = useState({
     name: '',
     code: '',
@@ -78,63 +90,194 @@ export const AcademicView = () => {
     semester: viewSemester
   });
 
-  const days = ['Semua', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+  // Tugas state (Inline Quick-Add + Filters + Edit Modal)
+  const [taskStatusFilter, setTaskStatusFilter] = useState('active'); // 'active' | 'completed' | 'all'
+  const [taskCourseFilter, setTaskCourseFilter] = useState('all');
+  const [quickTaskTitle, setQuickTaskTitle] = useState('');
+  const [quickTaskCourseId, setQuickTaskCourseId] = useState('');
+  const [quickTaskDays, setQuickTaskDays] = useState(3); // 1 | 3 | 7
+  const [editingTask, setEditingTask] = useState(null);
+  const [editTaskForm, setEditTaskForm] = useState({
+    title: '',
+    courseId: '',
+    deadline: '',
+    priority: 'medium',
+    description: ''
+  });
 
-  // All semesters available in the system: up to activeSemester, unlockedSemesters, or existing course/grade semesters
+  // Presensi state (1-Tap Status Brush)
+  const [activeBrush, setActiveBrush] = useState('present');
+
+  // Catatan state (Search + Course Filter + Reader/Editor Modal)
+  const [noteSearch, setNoteSearch] = useState('');
+  const [noteCourseFilter, setNoteCourseFilter] = useState('all');
+  const [editingNote, setEditingNote] = useState(null);
+  const [editNoteForm, setEditNoteForm] = useState({
+    weekNumber: 1,
+    topic: '',
+    content: '',
+    materialUrl: ''
+  });
+
+  // Semesters calculation
   const currentActiveSem = activeSemester || data.profile?.semester || 1;
-  const existingCourseSemesters = (data.courses || []).map(c => c.semester || 1);
-  const existingGradeSemesters = (data.semesters || []).map(s => s.semesterNumber || 1);
+  const existingCourseSemesters = (data.courses || []).map((c) => c.semester || 1);
+  const existingGradeSemesters = (data.semesters || []).map((s) => s.semesterNumber || 1);
   const unlocked = unlockedSemesters || data.unlockedSemesters || [currentActiveSem];
-  const highestSemester = Math.max(currentActiveSem, ...existingCourseSemesters, ...existingGradeSemesters, ...unlocked, 1);
+  const highestSemester = Math.max(
+    currentActiveSem,
+    ...existingCourseSemesters,
+    ...existingGradeSemesters,
+    ...unlocked,
+    1
+  );
   const availableSemesters = Array.from({ length: highestSemester }, (_, i) => i + 1);
 
-  // Filter courses for the selected viewSemester
-  const semesterCourses = (data.courses || []).filter(c => (c.semester || 1) === viewSemester);
-  const totalSemesterSks = semesterCourses.reduce((sum, c) => sum + (Number(c.sks) || 0), 0);
+  // Scoped data for viewSemester
+  const semesterCourses = useMemo(
+    () => (data.courses || []).filter((c) => (c.semester || 1) === viewSemester),
+    [data.courses, viewSemester]
+  );
+
+  const courseById = useMemo(() => {
+    const map = {};
+    semesterCourses.forEach((c) => {
+      map[c.id] = c;
+    });
+    return map;
+  }, [semesterCourses]);
+
+  const totalSemesterSks = useMemo(
+    () => semesterCourses.reduce((sum, c) => sum + (Number(c.sks) || 0), 0),
+    [semesterCourses]
+  );
   const isCurrentActive = viewSemester === activeSemester;
   const isArchived = viewSemester < activeSemester;
 
-  // Filter by day
-  const filteredCourses = selectedDay === 'Semua'
-    ? semesterCourses
-    : semesterCourses.filter(c => c.dayOfWeek?.trim().toLowerCase() === selectedDay.toLowerCase());
+  // Keep inline quick-add course default valid
+  useEffect(() => {
+    if (semesterCourses.length > 0) {
+      if (!semesterCourses.some((c) => c.id === quickTaskCourseId)) {
+        setQuickTaskCourseId(semesterCourses[0].id);
+      }
+    } else {
+      setQuickTaskCourseId('');
+    }
+  }, [semesterCourses, quickTaskCourseId]);
 
-  // Filter assignments for viewSemester
-  const semesterAssignments = data.assignments.filter(a => (a.semester || 5) === viewSemester);
+  // Escape key closes inline AcademicView modals cleanly
+  useEffect(() => {
+    const hasModal =
+      isAddCourseModalOpen ||
+      isSemesterPickerOpen ||
+      Boolean(editingTask) ||
+      Boolean(editingNote) ||
+      Boolean(selectedCourseForAction);
+    if (!hasModal) return undefined;
 
-  // Filter notes for viewSemester
-  const semesterNotes = data.courseNotes.filter(n => (n.semester || 5) === viewSemester);
-
-  // Attendance stats calculator
-  const getAttendanceStats = (course) => {
-    const validAttendance = (course.attendance || []).filter(a => a.status && a.status !== 'unrecorded');
-    const totalMeetingsRecorded = validAttendance.length;
-    const presentCount = validAttendance.filter(a => a.status === 'present').length;
-    const sickCount = validAttendance.filter(a => a.status === 'sick').length;
-    const permCount = validAttendance.filter(a => a.status === 'permission').length;
-    const absentCount = validAttendance.filter(a => a.status === 'absent').length;
-
-    const currentRate = totalMeetingsRecorded > 0
-      ? Math.round(((presentCount + permCount) / totalMeetingsRecorded) * 100)
-      : 100;
-
-    const isNearDanger = absentCount >= 3 || currentRate < 80;
-    const isDisqualified = absentCount >= 4 || currentRate < 75;
-
-    return {
-      presentCount,
-      sickCount,
-      permCount,
-      absentCount,
-      totalMeetingsRecorded,
-      currentRate,
-      isNearDanger,
-      isDisqualified
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setIsAddCourseModalOpen(false);
+        setIsSemesterPickerOpen(false);
+        setEditingTask(null);
+        setEditingNote(null);
+        setSelectedCourseForAction(null);
+      }
     };
-  };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isAddCourseModalOpen, isSemesterPickerOpen, editingTask, editingNote, selectedCourseForAction]);
 
+  // Filtered Courses for Jadwal
+  const filteredCourses = useMemo(() => {
+    if (selectedDay === 'Semua') return semesterCourses;
+    return semesterCourses.filter(
+      (c) => c.dayOfWeek?.trim().toLowerCase() === selectedDay.toLowerCase()
+    );
+  }, [semesterCourses, selectedDay]);
+
+  // Today's Courses for Presensi 1-Tap Check-In
+  const todayCourses = useMemo(
+    () =>
+      semesterCourses.filter(
+        (c) => c.dayOfWeek?.trim().toLowerCase() === todayDayName.toLowerCase()
+      ),
+    [semesterCourses, todayDayName]
+  );
+
+  // Semester Assignments + Urgency Sorting + Pulse Stats
+  const semesterAssignments = useMemo(
+    () => (data.assignments || []).filter((a) => (a.semester || 1) === viewSemester),
+    [data.assignments, viewSemester]
+  );
+
+  const taskStats = useMemo(() => {
+    const total = semesterAssignments.length;
+    const completed = semesterAssignments.filter((a) => a.status === 'completed').length;
+    const active = total - completed;
+    const urgent = semesterAssignments.filter(
+      (a) => a.status !== 'completed' && getDeadlineMeta(a.deadline, false).isUrgent
+    ).length;
+    const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+    return { total, completed, active, urgent, pct };
+  }, [semesterAssignments]);
+
+  const filteredAssignments = useMemo(() => {
+    return [...semesterAssignments]
+      .filter((a) => {
+        const done = a.status === 'completed';
+        if (taskStatusFilter === 'active' && done) return false;
+        if (taskStatusFilter === 'completed' && !done) return false;
+        if (taskCourseFilter !== 'all' && a.courseId !== taskCourseFilter) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const aDone = a.status === 'completed';
+        const bDone = b.status === 'completed';
+        if (aDone !== bDone) return aDone ? 1 : -1;
+        return new Date(a.deadline || '2099-12-31') - new Date(b.deadline || '2099-12-31');
+      });
+  }, [semesterAssignments, taskStatusFilter, taskCourseFilter]);
+
+  // Attendance Overview Stats
+  const attendanceOverview = useMemo(() => {
+    let safeCount = 0;
+    let warnCount = 0;
+    let dangerCount = 0;
+    semesterCourses.forEach((c) => {
+      const st = computeAttendanceStats(c);
+      if (st.isDisqualified) dangerCount += 1;
+      else if (st.isNearDanger) warnCount += 1;
+      else safeCount += 1;
+    });
+    return { safeCount, warnCount, dangerCount };
+  }, [semesterCourses]);
+
+  // Semester Notes (Normalized for full sync with Hub Matkul)
+  const semesterNotes = useMemo(
+    () =>
+      (data.courseNotes || [])
+        .filter((n) => (n.semester || 1) === viewSemester)
+        .map(normalizeNote),
+    [data.courseNotes, viewSemester]
+  );
+
+  const filteredNotes = useMemo(() => {
+    const q = noteSearch.trim().toLowerCase();
+    return semesterNotes.filter((n) => {
+      if (noteCourseFilter !== 'all' && n.courseId !== noteCourseFilter) return false;
+      if (!q) return true;
+      return (
+        (n.topic || '').toLowerCase().includes(q) ||
+        (n.content || '').toLowerCase().includes(q) ||
+        (n.courseName || '').toLowerCase().includes(q)
+      );
+    });
+  }, [semesterNotes, noteCourseFilter, noteSearch]);
+
+  // Handlers
   const handleOpenAddCourse = () => {
-    setCourseForm(prev => ({
+    setCourseForm((prev) => ({
       ...prev,
       semester: viewSemester,
       dayOfWeek: selectedDay !== 'Semua' ? selectedDay : 'Senin'
@@ -159,7 +302,7 @@ export const AcademicView = () => {
       semester: Number(courseForm.semester) || viewSemester
     });
 
-    confetti({ particleCount: 40, spread: 60, origin: { y: 0.8 } });
+    confetti({ particleCount: 35, spread: 55, origin: { y: 0.8 } });
     setIsAddCourseModalOpen(false);
     setCourseForm({
       name: '',
@@ -175,10 +318,86 @@ export const AcademicView = () => {
     });
   };
 
-  const handleDeleteCourse = (courseId, courseName) => {
-    if (window.confirm(`Hapus matakuliah "${courseName}" beserta semua jadwal, tugas, dan presensinya?`)) {
-      deleteCourse(courseId);
-    }
+  const handleQuickAddTask = (e) => {
+    e.preventDefault();
+    if (!quickTaskTitle.trim() || semesterCourses.length === 0) return;
+
+    const targetCourse =
+      semesterCourses.find((c) => c.id === quickTaskCourseId) || semesterCourses[0];
+
+    addAssignment({
+      courseId: targetCourse.id,
+      courseName: targetCourse.name,
+      semester: viewSemester,
+      title: quickTaskTitle.trim(),
+      description: '',
+      deadline: getFutureDeadlineLocal(quickTaskDays),
+      priority: quickTaskDays <= 1 ? 'high' : 'medium'
+    });
+
+    setQuickTaskTitle('');
+    if (taskStatusFilter === 'completed') setTaskStatusFilter('active');
+    confetti({ particleCount: 24, spread: 45, origin: { y: 0.78 } });
+  };
+
+  const openEditTask = (asg) => {
+    setEditingTask(asg);
+    setEditTaskForm({
+      title: asg.title || '',
+      courseId: asg.courseId || semesterCourses[0]?.id || '',
+      deadline: (asg.deadline || getFutureDeadlineLocal(3)).slice(0, 16),
+      priority: asg.priority || 'medium',
+      description: asg.description || ''
+    });
+  };
+
+  const handleSaveEditTask = (e) => {
+    e.preventDefault();
+    if (!editingTask || !editTaskForm.title.trim()) return;
+    const matchedCourse = semesterCourses.find((c) => c.id === editTaskForm.courseId);
+
+    editAssignment(editingTask.id, {
+      title: editTaskForm.title.trim(),
+      courseId: editTaskForm.courseId || editingTask.courseId,
+      courseName: matchedCourse?.name || editingTask.courseName,
+      deadline: editTaskForm.deadline,
+      priority: editTaskForm.priority,
+      description: editTaskForm.description.trim()
+    });
+    setEditingTask(null);
+  };
+
+  const openEditNote = (note) => {
+    const norm = normalizeNote(note);
+    setEditingNote(norm);
+    setEditNoteForm({
+      weekNumber: norm.weekNumber,
+      topic: norm.topic,
+      content: norm.content,
+      materialUrl: norm.materialUrl
+    });
+  };
+
+  const handleSaveEditNote = (e) => {
+    e.preventDefault();
+    if (!editingNote || !editNoteForm.topic.trim()) return;
+    editCourseNote(editingNote.id, {
+      weekNumber: Number(editNoteForm.weekNumber) || 1,
+      topic: editNoteForm.topic.trim(),
+      content: editNoteForm.content.trim(),
+      materialUrl: editNoteForm.materialUrl.trim() || null
+    });
+    setEditingNote(null);
+  };
+
+  const handleAttendanceCellTap = (courseId, meetingNum, currentStatus) => {
+    const nextStatus =
+      activeBrush === 'unrecorded'
+        ? 'unrecorded'
+        : currentStatus === activeBrush
+        ? 'unrecorded'
+        : activeBrush;
+    updateAttendance(courseId, meetingNum, nextStatus);
   };
 
   const handleDeleteNote = (noteId, topic) => {
@@ -187,196 +406,200 @@ export const AcademicView = () => {
     }
   };
 
+  const desktopMeta = {
+    schedule: {
+      title: 'Jadwal Kuliah',
+      desc: `Semester ${viewSemester} · ${semesterCourses.length} mata kuliah · ${totalSemesterSks} SKS`
+    },
+    assignments: {
+      title: 'Tugas Kuliah',
+      desc:
+        taskStats.active > 0
+          ? `${taskStats.active} tugas aktif · ${taskStats.urgent} mendesak`
+          : `Semua tugas Semester ${viewSemester} selesai`
+    },
+    attendance: {
+      title: 'Presensi 16×',
+      desc: `${attendanceOverview.safeCount} matkul aman UAS · Ketuk 1× dengan mode status aktif`
+    },
+    notes: {
+      title: 'Catatan Materi',
+      desc: `${semesterNotes.length} catatan kuliah tersimpan di Semester ${viewSemester}`
+    }
+  }[academicTab] || { title: 'Akademik', desc: `Semester ${viewSemester}` };
+
   return (
-    <div className="main-content" style={{ paddingTop: '16px' }}>
-      {/* Modern Semester Switcher Card */}
+    <div className="main-content ac-root" style={{ paddingTop: '14px' }}>
+      {/* Mobile Semester Switcher Card (< 1024px) */}
       <div
-        className="academic-semester-card"
+        className="ac-mobile-semester-card"
         onClick={() => setIsSemesterPickerOpen(true)}
-        style={{
-          background: '#FFFFFF',
-          border: '1px solid #E2E8F0',
-          borderRadius: '16px',
-          padding: '12px 14px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '12px',
-          boxShadow: '0 2px 8px -2px rgba(15, 23, 42, 0.05)',
-          cursor: 'pointer',
-          transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-          userSelect: 'none'
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setIsSemesterPickerOpen(true);
+          }
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-          <div
-            style={{
-              width: '42px',
-              height: '42px',
-              borderRadius: '13px',
-              background: isCurrentActive
-                ? 'linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%)'
-                : 'linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%)',
-              border: isCurrentActive ? '1px solid #BFDBFE' : '1px solid #E2E8F0',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              color: isCurrentActive ? '#1665D8' : '#64748B'
-            }}
-          >
-            <GraduationCap size={22} />
+        <div className="ac-sem-left">
+          <div className={`ac-sem-ico ${isCurrentActive ? '' : 'muted'}`}>
+            <GraduationCap size={20} />
           </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A', letterSpacing: '-0.2px' }}>
-                Semester {viewSemester}
-              </span>
+          <div style={{ minWidth: 0 }}>
+            <div className="ac-sem-title-row">
+              <span className="ac-sem-title">Semester {viewSemester}</span>
               {isCurrentActive ? (
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    fontSize: '11px',
-                    fontWeight: 800,
-                    padding: '2px 8px',
-                    borderRadius: '999px',
-                    background: '#ECFDF5',
-                    color: '#059669',
-                    border: '1px solid #A7F3D0'
-                  }}
-                >
-                  <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: '#10B981', boxShadow: '0 0 5px #10B981' }} />
+                <span className="ac-sem-badge active">
+                  <span className="ac-sem-dot" />
                   Aktif
                 </span>
               ) : isArchived ? (
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    padding: '2px 8px',
-                    borderRadius: '999px',
-                    background: '#F1F5F9',
-                    color: '#64748B',
-                    border: '1px solid #E2E8F0'
-                  }}
-                >
-                  Arsip
-                </span>
+                <span className="ac-sem-badge archived">Arsip</span>
               ) : (
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    padding: '2px 8px',
-                    borderRadius: '999px',
-                    background: '#FEF3C7',
-                    color: '#B45309',
-                    border: '1px solid #FDE68A'
-                  }}
-                >
-                  Mendatang
-                </span>
+                <span className="ac-sem-badge upcoming">Mendatang</span>
               )}
             </div>
-
-            <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 500, marginTop: '2px' }}>
-              {semesterCourses.length} Mata Kuliah • {totalSemesterSks} SKS
+            <div className="ac-sem-sub">
+              {semesterCourses.length} Mata Kuliah · {totalSemesterSks} SKS
             </div>
           </div>
         </div>
 
-        {/* Right Action Button Pill */}
-        <div
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px',
-            padding: '7px 12px',
-            borderRadius: '12px',
-            background: '#EFF6FF',
-            color: '#1665D8',
-            fontSize: '12px',
-            fontWeight: 800,
-            border: '1px solid #DBEAFE',
-            flexShrink: 0
-          }}
-        >
+        <span className="ac-sem-switch-pill">
           <span>Ganti</span>
           <ChevronDown size={14} />
+        </span>
+      </div>
+
+      {/* Mobile 4-Tab Bar (< 1024px; hidden on Desktop where Sidebar navigates) */}
+      <div className="ac-mobile-tabs" role="tablist" aria-label="Menu Akademik">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={academicTab === 'schedule'}
+          className={`ac-mobile-tab-btn ${academicTab === 'schedule' ? 'active' : ''}`}
+          onClick={() => setAcademicTab('schedule')}
+        >
+          <Calendar size={13} />
+          <span>Jadwal</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={academicTab === 'assignments'}
+          className={`ac-mobile-tab-btn ${academicTab === 'assignments' ? 'active' : ''}`}
+          onClick={() => setAcademicTab('assignments')}
+        >
+          <CheckSquare size={13} />
+          <span>Tugas</span>
+          {taskStats.active > 0 && <span className="ac-tab-cnt">{taskStats.active}</span>}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={academicTab === 'attendance'}
+          className={`ac-mobile-tab-btn ${academicTab === 'attendance' ? 'active' : ''}`}
+          onClick={() => setAcademicTab('attendance')}
+        >
+          <BookOpen size={13} />
+          <span>Presensi</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={academicTab === 'notes'}
+          className={`ac-mobile-tab-btn ${academicTab === 'notes' ? 'active' : ''}`}
+          onClick={() => setAcademicTab('notes')}
+        >
+          <FileText size={13} />
+          <span>Catatan</span>
+        </button>
+      </div>
+
+      {/* Desktop Contextual Header (>= 1024px — Zero Duplicate 4-Tab Bar) */}
+      <div className="fn-desktop-header ac-desktop-head">
+        <div className="fn-desktop-header-text">
+          <h2>{desktopMeta.title}</h2>
+          <p>{desktopMeta.desc}</p>
+        </div>
+        <div className="fn-desktop-header-actions">
+          <button
+            type="button"
+            className="ac-sem-desktop-btn"
+            onClick={() => setIsSemesterPickerOpen(true)}
+            title="Ganti semester perkuliahan"
+          >
+            <GraduationCap size={15} />
+            <span>
+              Semester {viewSemester} {isCurrentActive ? '· Aktif' : isArchived ? '· Arsip' : ''}
+            </span>
+            <ChevronDown size={14} />
+          </button>
+
+          {academicTab === 'schedule' && (
+            <button type="button" className="fn-primary-btn" onClick={handleOpenAddCourse}>
+              <Plus size={15} />
+              <span>Tambah Matkul</span>
+            </button>
+          )}
+          {academicTab === 'assignments' && (
+            <button
+              type="button"
+              className="fn-primary-btn"
+              onClick={() => {
+                setQuickAddType('assignment');
+                setIsQuickAddOpen(true);
+              }}
+            >
+              <Plus size={15} />
+              <span>Tambah Tugas</span>
+            </button>
+          )}
+          {academicTab === 'notes' && (
+            <button
+              type="button"
+              className="fn-primary-btn"
+              onClick={() => {
+                setQuickAddType('note');
+                setIsQuickAddOpen(true);
+              }}
+            >
+              <Plus size={15} />
+              <span>Tulis Catatan</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Sub Tabs: Jadwal, Tugas, Presensi, Catatan */}
-      <div className="subtab-pills" style={{ marginTop: '14px', marginBottom: '14px', display: 'flex', width: '100%', gap: '4px' }}>
-        <button
-          className={`subtab-btn ${academicTab === 'schedule' ? 'active' : ''}`}
-          onClick={() => setAcademicTab('schedule')}
-          style={{ flex: 1, padding: '8px 6px', justifyContent: 'center' }}
-        >
-          <Calendar size={14} style={{ display: 'inline', marginRight: '4px' }} />
-          Jadwal
-        </button>
-        <button
-          className={`subtab-btn ${academicTab === 'assignments' ? 'active' : ''}`}
-          onClick={() => setAcademicTab('assignments')}
-          style={{ flex: 1, padding: '8px 6px', justifyContent: 'center' }}
-        >
-          <CheckSquare size={14} style={{ display: 'inline', marginRight: '4px' }} />
-          Tugas
-          {semesterAssignments.filter(a => a.status !== 'completed').length > 0 && (
-            <span className="subtab-btn-badge" style={{ marginLeft: '4px' }}>
-              {semesterAssignments.filter(a => a.status !== 'completed').length}
-            </span>
-          )}
-        </button>
-        <button
-          className={`subtab-btn ${academicTab === 'attendance' ? 'active' : ''}`}
-          onClick={() => setAcademicTab('attendance')}
-          style={{ flex: 1, padding: '8px 6px', justifyContent: 'center' }}
-        >
-          <BookOpen size={14} style={{ display: 'inline', marginRight: '4px' }} />
-          Presensi
-        </button>
-        <button
-          className={`subtab-btn ${academicTab === 'notes' ? 'active' : ''}`}
-          onClick={() => setAcademicTab('notes')}
-          style={{ flex: 1, padding: '8px 6px', justifyContent: 'center' }}
-        >
-          <FileText size={14} style={{ display: 'inline', marginRight: '4px' }} />
-          Catatan
-        </button>
-      </div>
-
-      {/* 1. JADWAL KULIAH */}
+      {/* =====================================================================
+          1. JADWAL KULIAH (Polished Cards, Lucide Icons, Consistent Attendance)
+          ===================================================================== */}
       {academicTab === 'schedule' && (
-        <div>
-          {/* Header row with Add Course button (Proportional & Minimalist) */}
-          <div className="academic-schedule-header">
+        <div className="ac-section-stack">
+          {/* Mobile Section Header */}
+          <div className="academic-schedule-header ac-mobile-only-cta">
             <div className="academic-schedule-title-wrap">
-              <h3 className="academic-schedule-title">
-                Jadwal Kuliah
-              </h3>
+              <h3 className="academic-schedule-title">Jadwal Kuliah</h3>
               <div className="academic-schedule-subtitle">
-                Semester {viewSemester} • {semesterCourses.length} mata kuliah
+                Semester {viewSemester} · {semesterCourses.length} mata kuliah
               </div>
             </div>
             <button
               type="button"
-              className="academic-add-course-btn"
+              className="fn-primary-btn"
+              style={{ height: '34px', padding: '0 12px', fontSize: '12px' }}
               onClick={handleOpenAddCourse}
-              title="Tambah Matakuliah Baru"
             >
-              <Plus size={14} strokeWidth={2.5} />
+              <Plus size={14} />
               <span>Tambah Matkul</span>
             </button>
           </div>
 
-          {/* Day pills */}
+          {/* Day Filter Pills */}
           <div className="academic-day-pills-bar">
-            {days.map(d => {
+            {days.map((d) => {
               const isSelected = selectedDay === d;
               const isToday = d === todayDayName;
               return (
@@ -387,17 +610,12 @@ export const AcademicView = () => {
                   onClick={() => setSelectedDay(d)}
                 >
                   <span>{d}</span>
-                  {isToday && (
-                    <span className="academic-day-today-tag">
-                      Hari Ini
-                    </span>
-                  )}
+                  {isToday && <span className="academic-day-today-tag">Hari Ini</span>}
                 </button>
               );
             })}
           </div>
 
-          {/* Empty state if semester has no courses */}
           {semesterCourses.length === 0 ? (
             <MascotEmptyState
               mascot="courses"
@@ -409,39 +627,42 @@ export const AcademicView = () => {
               onAction={handleOpenAddCourse}
             />
           ) : filteredCourses.length === 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {selectedDay === 'Minggu' ? (
-                <MascotEmptyState
-                  mascot="relax"
-                  mascotSize={105}
-                  title="Hari Minggu — Libur Kuliah!"
-                  description="Tidak ada jadwal kuliah di hari Minggu. Waktunya istirahat, recharge energimu, atau persiapan untuk perkuliahan besok."
-                  actionText="Lihat Jadwal Besok (Senin) →"
-                  onAction={() => setSelectedDay('Senin')}
-                  secondaryText="Lihat Semua Hari"
-                  onSecondary={() => setSelectedDay('Semua')}
-                />
-              ) : (
-                <MascotEmptyState
-                  mascot="relax"
-                  mascotSize={105}
-                  title={`Tidak Ada Kuliah Hari ${selectedDay}`}
-                  description={`Tidak ada mata kuliah yang terdaftar di hari ${selectedDay} untuk Semester ${viewSemester}. Waktunya santai sejenak!`}
-                  actionText="Lihat Semua Hari"
-                  onAction={() => setSelectedDay('Semua')}
-                  secondaryText={`+ Tambah Kuliah ${selectedDay}`}
-                  secondaryIcon={<Plus size={13} />}
-                  onSecondary={handleOpenAddCourse}
-                />
-              )}
-            </div>
+            <MascotEmptyState
+              mascot="relax"
+              mascotSize={105}
+              title={
+                selectedDay === 'Minggu'
+                  ? 'Hari Minggu — Libur Kuliah!'
+                  : `Tidak Ada Kuliah Hari ${selectedDay}`
+              }
+              description={
+                selectedDay === 'Minggu'
+                  ? 'Tidak ada jadwal kuliah di hari Minggu. Waktunya istirahat atau persiapan untuk perkuliahan besok.'
+                  : `Tidak ada mata kuliah terdaftar di hari ${selectedDay} untuk Semester ${viewSemester}.`
+              }
+              actionText={selectedDay === 'Minggu' ? 'Lihat Jadwal Senin →' : 'Lihat Semua Hari'}
+              onAction={() => setSelectedDay(selectedDay === 'Minggu' ? 'Senin' : 'Semua')}
+              secondaryText={
+                selectedDay === 'Minggu' ? 'Lihat Semua Hari' : `+ Tambah Kuliah ${selectedDay}`
+              }
+              onSecondary={() =>
+                selectedDay === 'Minggu' ? setSelectedDay('Semua') : handleOpenAddCourse()
+              }
+            />
           ) : (
             <div className="academic-courses-grid" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {filteredCourses.map(course => {
-                const stats = getAttendanceStats(course);
-                const semRecord = data.semesters?.find(s => s.semesterNumber === course.semester);
-                const gradeRecord = semRecord?.courses?.find(c => c.courseId === course.id || c.name === course.name);
+              {filteredCourses.map((course) => {
+                const stats = computeAttendanceStats(course);
+                const semRecord = data.semesters?.find(
+                  (s) => s.semesterNumber === (course.semester || 1)
+                );
+                const gradeRecord = semRecord?.courses?.find(
+                  (c) => c.courseId === course.id || c.name === course.name
+                );
                 const currentGrade = course.grade?.letter || gradeRecord?.letter;
+                const activeCourseTasks = semesterAssignments.filter(
+                  (a) => a.courseId === course.id && a.status !== 'completed'
+                ).length;
 
                 return (
                   <SwipeableItem
@@ -465,23 +686,19 @@ export const AcademicView = () => {
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                             <span className="course-badge">{course.code || 'MK'}</span>
                             {currentGrade && (
-                              <span
-                                style={{
-                                  fontSize: '11px',
-                                  fontWeight: 800,
-                                  padding: '2px 8px',
-                                  borderRadius: '6px',
-                                  background: '#EFF6FF',
-                                  color: '#1665D8',
-                                  border: '1px solid #BFDBFE'
-                                }}
-                              >
-                                Nilai: {currentGrade}
+                              <span className="ac-note-week-pill">Nilai {currentGrade}</span>
+                            )}
+                            {activeCourseTasks > 0 && (
+                              <span className="ac-course-task-chip">
+                                {activeCourseTasks} tugas aktif
                               </span>
                             )}
                           </div>
-                          <h4 className="course-title" style={{ marginTop: '6px' }}>{course.name}</h4>
+                          <h4 className="course-title" style={{ marginTop: '6px' }}>
+                            {course.name}
+                          </h4>
                         </div>
+
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                           <span style={{ fontWeight: 800, fontSize: '13px', color: '#1665D8' }}>
                             {course.sks} SKS
@@ -494,19 +711,28 @@ export const AcademicView = () => {
                               setSelectedCourseForAction(course);
                             }}
                             title="Menu Aksi"
+                            aria-label={`Menu aksi ${course.name}`}
                           >
                             <MoreVertical size={15} />
                           </button>
                         </div>
                       </div>
 
-                      <div className="course-meta" style={{ marginTop: '8px' }}>
-                        <span>📅 {course.dayOfWeek}, {course.startTime} - {course.endTime}</span>
-                        <span>📍 {course.room || 'Ruang Kuliah'}</span>
-                        <span>👨‍🏫 {course.lecturer || 'Dosen Pengampu'}</span>
+                      <div className="ac-course-meta-row">
+                        <span className="ac-course-meta-item">
+                          <Clock size={13} />
+                          {course.dayOfWeek}, {course.startTime}–{course.endTime}
+                        </span>
+                        <span className="ac-course-meta-item">
+                          <MapPin size={13} />
+                          {course.room || 'Ruang Kuliah'}
+                        </span>
+                        <span className="ac-course-meta-item">
+                          <User size={13} />
+                          {course.lecturer || 'Dosen Pengampu'}
+                        </span>
                       </div>
 
-                      {/* Mini footer status */}
                       <div
                         style={{
                           display: 'flex',
@@ -515,14 +741,24 @@ export const AcademicView = () => {
                           marginTop: '10px',
                           paddingTop: '8px',
                           borderTop: '1px solid #F1F5F9',
-                          fontSize: '11px'
+                          fontSize: '11.5px'
                         }}
                       >
-                        <span style={{ color: stats.isDisqualified ? '#EF4444' : (stats.isNearDanger ? '#F59E0B' : '#10B981'), fontWeight: 700 }}>
-                          Kehadiran: {stats.currentRate}% ({stats.totalMeetingsRecorded}/16)
+                        <span
+                          style={{
+                            color: stats.isDisqualified
+                              ? '#DC2626'
+                              : stats.isNearDanger
+                              ? '#D97706'
+                              : '#059669',
+                            fontWeight: 700
+                          }}
+                        >
+                          Kehadiran {stats.currentRate}% ({stats.totalMeetingsRecorded}/16) · Sisa{' '}
+                          {stats.remainingAlpaAllowance}× alpa
                         </span>
                         <span style={{ color: '#1665D8', fontWeight: 700 }}>
-                          Buka Hub Kuliah →
+                          Buka Hub →
                         </span>
                       </div>
                     </div>
@@ -534,105 +770,245 @@ export const AcademicView = () => {
         </div>
       )}
 
-      {/* 2. TUGAS KULIAH */}
+      {/* =====================================================================
+          2. TUGAS KULIAH (Pulse Strip + 3-Sec Inline Quick-Add + Filter + Edit)
+          ===================================================================== */}
       {academicTab === 'assignments' && (
-        <div>
-          <div className="section-header-row">
-            <span style={{ fontSize: '13px', color: '#64748B', fontWeight: 600 }}>
-              {semesterAssignments.filter(a => a.status === 'completed').length} dari {semesterAssignments.length} tugas selesai
-            </span>
-            <button
-              onClick={() => {
-                setQuickAddType('assignment');
-                setIsQuickAddOpen(true);
-              }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                background: '#1665D8',
-                color: 'white',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '6px 12px',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
-            >
-              <Plus size={14} /> Tambah Tugas
-            </button>
+        <div className="ac-section-stack">
+          {/* Task Pulse Strip */}
+          <div className="ac-pulse-strip">
+            <div className="ac-pulse-box">
+              <span className="ac-pulse-lbl">Tugas Aktif</span>
+              <span className="ac-pulse-val primary">{taskStats.active}</span>
+              <span className="ac-pulse-sub">Menunggu dikerjakan</span>
+            </div>
+            <div className={`ac-pulse-box ${taskStats.urgent > 0 ? 'urgent' : ''}`}>
+              <span className="ac-pulse-lbl">Mendesak</span>
+              <span className={`ac-pulse-val ${taskStats.urgent > 0 ? 'danger' : 'success'}`}>
+                {taskStats.urgent}
+              </span>
+              <span className="ac-pulse-sub">≤ 3 hari / terlewat</span>
+            </div>
+            <div className="ac-pulse-box">
+              <span className="ac-pulse-lbl">Progres</span>
+              <span className="ac-pulse-val success">{taskStats.pct}%</span>
+              <span className="ac-pulse-sub">
+                {taskStats.completed}/{taskStats.total} selesai
+              </span>
+            </div>
           </div>
 
+          {/* 3-Second Inline Quick-Add Task Bar */}
+          {semesterCourses.length > 0 && (
+            <form onSubmit={handleQuickAddTask} className="ac-quick-task-card">
+              <div className="ac-quick-task-top">
+                <input
+                  type="text"
+                  className="ac-quick-task-input"
+                  placeholder="Tambah tugas cepat... (cth: Resume Bab 4, Laporan Lab)"
+                  value={quickTaskTitle}
+                  onChange={(e) => setQuickTaskTitle(e.target.value)}
+                />
+                <button
+                  type="submit"
+                  className="fn-primary-btn"
+                  disabled={!quickTaskTitle.trim()}
+                  style={{ height: '40px', padding: '0 14px' }}
+                >
+                  <Plus size={15} />
+                  <span>Tambah</span>
+                </button>
+              </div>
+
+              <div className="ac-quick-task-bottom">
+                <div className="ac-quick-task-controls">
+                  <select
+                    className="ac-quick-select"
+                    value={quickTaskCourseId}
+                    onChange={(e) => setQuickTaskCourseId(e.target.value)}
+                    aria-label="Pilih mata kuliah untuk tugas cepat"
+                  >
+                    {semesterCourses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.code ? `${c.code} · ` : ''}
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  {[
+                    { days: 1, label: 'Besok' },
+                    { days: 3, label: '3 Hari' },
+                    { days: 7, label: '7 Hari' }
+                  ].map((opt) => (
+                    <button
+                      key={opt.days}
+                      type="button"
+                      className={`ac-chip-btn ${quickTaskDays === opt.days ? 'active' : ''}`}
+                      onClick={() => setQuickTaskDays(opt.days)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </form>
+          )}
+
+          {/* Status & Course Filter Toolbar */}
+          {semesterAssignments.length > 0 && (
+            <div className="ac-filter-bar">
+              <div className="fn-filter-tabs">
+                <button
+                  type="button"
+                  className={`fn-filter-tab ${taskStatusFilter === 'active' ? 'active' : ''}`}
+                  onClick={() => setTaskStatusFilter('active')}
+                >
+                  <span>Aktif</span>
+                  <span className="cnt">{taskStats.active}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`fn-filter-tab ${taskStatusFilter === 'completed' ? 'active' : ''}`}
+                  onClick={() => setTaskStatusFilter('completed')}
+                >
+                  <span>Selesai</span>
+                  <span className="cnt">{taskStats.completed}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`fn-filter-tab ${taskStatusFilter === 'all' ? 'active' : ''}`}
+                  onClick={() => setTaskStatusFilter('all')}
+                >
+                  <span>Semua</span>
+                  <span className="cnt">{taskStats.total}</span>
+                </button>
+              </div>
+
+              <select
+                className="ac-quick-select"
+                value={taskCourseFilter}
+                onChange={(e) => setTaskCourseFilter(e.target.value)}
+                aria-label="Filter tugas per mata kuliah"
+              >
+                <option value="all">Semua Matkul</option>
+                {semesterCourses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Task List */}
           {semesterAssignments.length === 0 ? (
             <MascotEmptyState
               mascot="task"
               mascotSize={105}
-              title={`Tidak Ada Tugas Semester ${viewSemester}`}
-              description="Semua tugas sudah beres atau belum ada tugas baru. Waktunya santai sejenak!"
-              actionText="Tambah Tugas Baru"
+              title={`Belum Ada Tugas di Semester ${viewSemester}`}
+              description="Ketik judul tugas pada kolom di atas atau tambahkan detail tugas lengkap untuk mulai memantau tenggat."
+              actionText="Tambah Tugas Lengkap"
               actionIcon={<Plus size={14} />}
               onAction={() => {
                 setQuickAddType('assignment');
                 setIsQuickAddOpen(true);
               }}
             />
+          ) : filteredAssignments.length === 0 ? (
+            <div className="fn-bills-empty compact">
+              <div className="fn-bills-empty-icon">
+                <CheckCircle2 size={22} />
+              </div>
+              <h4>
+                {taskStatusFilter === 'active'
+                  ? 'Semua Tugas Sudah Beres!'
+                  : 'Tidak Ada Tugas di Filter Ini'}
+              </h4>
+              <p>Ubah filter status atau mata kuliah untuk melihat daftar tugas lainnya.</p>
+              <button
+                type="button"
+                className="fn-outline-btn"
+                onClick={() => {
+                  setTaskStatusFilter('all');
+                  setTaskCourseFilter('all');
+                }}
+              >
+                Tampilkan Semua Tugas
+              </button>
+            </div>
           ) : (
-            <div className="academic-assignments-grid" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {semesterAssignments.map(asg => {
+            <div className="ac-tasks-grid">
+              {filteredAssignments.map((asg) => {
                 const isCompleted = asg.status === 'completed';
-                const deadlineDate = new Date(asg.deadline);
-                const formattedDeadline = deadlineDate.toLocaleDateString('id-ID', {
-                  day: 'numeric',
-                  month: 'short',
-                  hour: '2-digit',
-                  minute: '2-digit'
-                });
+                const dl = getDeadlineMeta(asg.deadline, isCompleted);
+                const courseColor = courseById[asg.courseId]?.color || '#1665D8';
 
                 return (
-                  <div key={asg.id} className="assignment-card">
-                    <div
-                      className={`checkbox-custom ${isCompleted ? 'completed' : ''}`}
+                  <div
+                    key={asg.id}
+                    className={`ac-task-card ${isCompleted ? 'is-done' : `tone-${dl.tone}`}`}
+                  >
+                    <button
+                      type="button"
+                      className={`ac-task-check ${isCompleted ? 'checked' : ''}`}
                       onClick={() => toggleAssignmentStatus(asg.id)}
+                      aria-label={isCompleted ? 'Tandai belum selesai' : 'Tandai selesai'}
                     >
-                      {isCompleted && '✓'}
-                    </div>
+                      {isCompleted && <Check size={13} strokeWidth={3} />}
+                    </button>
 
-                    <div style={{ flex: 1 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                        <h4 className={`assignment-title ${isCompleted ? 'completed' : ''}`}>
-                          {asg.title}
-                        </h4>
+                    <div className="ac-task-body">
+                      <div className="ac-task-top">
+                        <h4 className="ac-task-title">{asg.title}</h4>
                         <span className={`priority-tag ${asg.priority}`}>
-                          {asg.priority === 'high' ? 'Tinggi' : (asg.priority === 'medium' ? 'Sedang' : 'Santai')}
+                          {asg.priority === 'high'
+                            ? 'Tinggi'
+                            : asg.priority === 'medium'
+                            ? 'Sedang'
+                            : 'Santai'}
                         </span>
                       </div>
 
-                      <div style={{ fontSize: '12px', color: '#64748B', marginTop: '4px' }}>
-                        {asg.courseName}
+                      <div className="ac-task-course">
+                        <span className="ac-course-dot" style={{ backgroundColor: courseColor }} />
+                        <span>{asg.courseName}</span>
                       </div>
 
-                      {asg.description && (
-                        <p style={{ fontSize: '12px', color: '#475569', marginTop: '6px', background: '#F8FAFC', padding: '8px', borderRadius: '8px' }}>
-                          {asg.description}
-                        </p>
-                      )}
+                      {asg.description && <p className="ac-task-desc">{asg.description}</p>}
 
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 600, color: '#DC2626' }}>
-                          ⏳ Deadline: {formattedDeadline}
+                      <div className="ac-task-foot">
+                        <span className={`ac-deadline-pill ${dl.tone}`}>
+                          <Clock size={11} />
+                          <span>
+                            {isCompleted ? `Selesai · ${dl.formatted}` : `${dl.label} · ${dl.formatted}`}
+                          </span>
                         </span>
-                        <button
-                          onClick={() => {
-                            if (window.confirm(`Hapus tugas "${asg.title}"?`)) {
-                              deleteAssignment(asg.id);
-                            }
-                          }}
-                          style={{ background: 'none', border: 'none', color: '#94A3B8', cursor: 'pointer', padding: '4px' }}
-                          title="Hapus Tugas"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+
+                        <div className="ac-card-actions">
+                          <button
+                            type="button"
+                            className="fn-icon-edit-btn"
+                            onClick={() => openEditTask(asg)}
+                            title="Edit tugas"
+                            aria-label={`Edit ${asg.title}`}
+                          >
+                            <Edit2 size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="fn-icon-del-btn"
+                            onClick={() => {
+                              if (window.confirm(`Hapus tugas "${asg.title}"?`)) {
+                                deleteAssignment(asg.id);
+                              }
+                            }}
+                            title="Hapus tugas"
+                            aria-label={`Hapus ${asg.title}`}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -643,135 +1019,268 @@ export const AcademicView = () => {
         </div>
       )}
 
-      {/* 3. PRESENSI KULIAH */}
+      {/* =====================================================================
+          3. PRESENSI 16× (Today 1-Tap Check-In + Status Brush + Sisa Jatah Alpa)
+          ===================================================================== */}
       {academicTab === 'attendance' && (
-        <div>
-          {/* Info Banner */}
-          <div style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '16px', padding: '14px', marginBottom: '16px' }}>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#1D4ED8', fontWeight: 700, fontSize: '13px' }}>
-              <AlertTriangle size={16} /> Aturan Kehadiran Minimal 75%
-            </div>
-            <p style={{ fontSize: '12px', color: '#1E40AF', marginTop: '4px' }}>
-              Maksimal tidak hadir (alpa/tanpa keterangan) adalah <strong>3 kali</strong> dalam satu semester agar tetap bisa mengikuti Ujian Akhir Semester (UAS).
-            </p>
-          </div>
-
-          <div className="academic-attendance-grid" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {semesterCourses.length === 0 ? (
-              <div className="card-standard" style={{ textAlign: 'center', padding: '30px 20px', color: '#64748B' }}>
-                Belum ada matakuliah di Semester {viewSemester} untuk dilacak presensinya.
+        <div className="ac-section-stack">
+          {/* Today's Quick Check-In Card (1-Second Habit at Class!) */}
+          {todayCourses.length > 0 && (
+            <div className="ac-today-card">
+              <div className="ac-today-head">
+                <h4>Absen Cepat Kuliah Hari Ini</h4>
+                <span>{todayDayName}</span>
               </div>
-            ) : (
-              semesterCourses.map(course => {
-                const stats = getAttendanceStats(course);
-
-                return (
-                  <div key={course.id} className="card-standard">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                      <div>
-                        <h4 style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A' }}>
-                          {course.name}
-                        </h4>
-                        <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
-                          {course.code} • {course.sks} SKS
-                        </div>
+              <div className="ac-today-list">
+                {todayCourses.map((c) => {
+                  const st = computeAttendanceStats(c);
+                  return (
+                    <div key={c.id} className="ac-today-item">
+                      <div className="ac-today-info">
+                        <strong>{c.name}</strong>
+                        <span>
+                          {c.startTime}–{c.endTime} · {c.room || 'Ruang Kuliah'} · Sisa{' '}
+                          {st.remainingAlpaAllowance}× alpa
+                        </span>
                       </div>
 
-                      <div style={{ textAlign: 'right' }}>
-                        <span
+                      {st.todayRecord ? (
+                        <span className="ac-checkin-done">
+                          <CheckCircle2 size={13} />
+                          <span>
+                            P-{st.todayRecord.meeting}{' '}
+                            {ATTENDANCE_STATUS_META[st.todayRecord.status]?.label || 'Tercatat'}
+                          </span>
+                        </span>
+                      ) : st.nextMeetingNumber ? (
+                        <button
+                          type="button"
+                          className="ac-checkin-btn"
+                          onClick={() => {
+                            updateAttendance(c.id, st.nextMeetingNumber, 'present');
+                            confetti({ particleCount: 22, spread: 45, origin: { y: 0.7 } });
+                          }}
+                        >
+                          <Check size={14} strokeWidth={2.8} />
+                          <span>Hadir P-{st.nextMeetingNumber}</span>
+                        </button>
+                      ) : (
+                        <span className="ac-checkin-done">16/16 Lengkap</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Global 1-Tap Status Brush Toolbar */}
+          {semesterCourses.length > 0 && (
+            <div className="ac-brush-wrap">
+              <div className="ac-brush-head">
+                <span>Mode Ketuk Presensi (1-Tap)</span>
+                <span>
+                  {attendanceOverview.safeCount} aman UAS
+                  {attendanceOverview.warnCount + attendanceOverview.dangerCount > 0
+                    ? ` · ${attendanceOverview.warnCount + attendanceOverview.dangerCount} perlu perhatian`
+                    : ' · Syarat min. 75% (maks. 3× alpa)'}
+                </span>
+              </div>
+              <div className="ac-brush-row">
+                {BRUSH_OPTIONS.map((key) => {
+                  const meta = ATTENDANCE_STATUS_META[key];
+                  const isActive = activeBrush === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`ac-brush-btn ${isActive ? 'active' : ''}`}
+                      style={{
+                        '--brush-color': meta.color,
+                        '--brush-bg': meta.bg
+                      }}
+                      onClick={() => setActiveBrush(key)}
+                    >
+                      <span className="ac-brush-dot" style={{ backgroundColor: meta.color }} />
+                      <span>{meta.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Course Attendance Matrix Cards */}
+          {semesterCourses.length === 0 ? (
+            <MascotEmptyState
+              mascot="courses"
+              mascotSize={105}
+              title={`Belum Ada Mata Kuliah Semester ${viewSemester}`}
+              description="Tambahkan mata kuliah terlebih dahulu di Jadwal Kuliah untuk mulai melacak presensi 16 pertemuan."
+              actionText="Tambah Mata Kuliah"
+              actionIcon={<Plus size={14} />}
+              onAction={handleOpenAddCourse}
+            />
+          ) : (
+            <div className="ac-att-cards-grid">
+              {semesterCourses.map((course) => {
+                const stats = computeAttendanceStats(course);
+
+                return (
+                  <div key={course.id} className="ac-att-course-card">
+                    <div className="ac-att-course-head">
+                      <div style={{ minWidth: 0 }}>
+                        <h4 className="ac-att-course-title">{course.name}</h4>
+                        <div className="ac-att-course-sub">
+                          {course.code || 'MK'} · {course.sks} SKS · {stats.totalMeetingsRecorded}/16
+                          pertemuan
+                        </div>
+                      </div>
+                      <div className="ac-att-course-right">
+                        <div
+                          className="ac-att-course-pct"
                           style={{
-                            fontSize: '18px',
-                            fontWeight: 800,
-                            color: stats.isDisqualified ? '#EF4444' : (stats.isNearDanger ? '#F59E0B' : '#10B981')
+                            color: stats.isDisqualified
+                              ? '#DC2626'
+                              : stats.isNearDanger
+                              ? '#D97706'
+                              : '#059669'
                           }}
                         >
                           {stats.currentRate}%
+                        </div>
+                        <span
+                          className={`ac-alpa-quota-pill ${
+                            stats.isDisqualified ? 'danger' : stats.isNearDanger ? 'warn' : 'safe'
+                          }`}
+                          style={{ marginTop: '4px' }}
+                        >
+                          {stats.isDisqualified
+                            ? 'Terancam UAS'
+                            : `Sisa ${stats.remainingAlpaAllowance}× alpa`}
                         </span>
-                        <div style={{ fontSize: '10px', color: '#64748B' }}>Kehadiran</div>
                       </div>
                     </div>
 
-                    {stats.absentCount >= 2 && (
-                      <div style={{ background: '#FEF2F2', padding: '6px 10px', borderRadius: '8px', marginTop: '8px', fontSize: '11px', color: '#B91C1C', fontWeight: 700 }}>
-                        ⚠️ Perhatian: Sudah alpa {stats.absentCount}x! Jangan bolos lagi.
-                      </div>
-                    )}
+                    {/* 16 Meetings Grid */}
+                    <div className="ac-meetings-grid cols-8">
+                      {Array.from({ length: 16 }, (_, i) => i + 1).map((num) => {
+                        const rec = stats.recorded.find((a) => Number(a.meeting) === num);
+                        const st = rec?.status || 'unrecorded';
+                        const stMeta =
+                          ATTENDANCE_STATUS_META[st] || ATTENDANCE_STATUS_META.unrecorded;
 
-                    {/* 16 Meetings Dots Grid */}
-                    <div style={{ marginTop: '14px' }}>
-                      <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', marginBottom: '8px' }}>
-                        Pertemuan 1 s/d 16:
-                      </div>
-                      <div className="attendance-pills-row">
-                        {Array.from({ length: 16 }, (_, i) => i + 1).map(num => {
-                          const rec = course.attendance?.find(a => a.meeting === num);
-                          const status = rec?.status || 'unrecorded';
-
-                          return (
-                            <div
-                              key={num}
-                              className={`attendance-pill ${status}`}
-                              title={`Pertemuan ${num}: ${status}`}
-                              onClick={() => {
-                                const nextStatus =
-                                  status === 'unrecorded' ? 'present' :
-                                  status === 'present' ? 'permission' :
-                                  status === 'permission' ? 'sick' :
-                                  status === 'sick' ? 'absent' : 'unrecorded';
-                                updateAttendance(course.id, num, nextStatus);
-                              }}
-                            >
-                              {num}
-                            </div>
-                          );
-                        })}
-                      </div>
+                        return (
+                          <button
+                            key={num}
+                            type="button"
+                            className={`ac-meeting-cell ${st}`}
+                            onClick={() => handleAttendanceCellTap(course.id, num, st)}
+                            title={`P-${num}: ${st === 'unrecorded' ? 'Belum' : stMeta.label}`}
+                          >
+                            <strong>P-{num}</strong>
+                            <span>{st === 'unrecorded' ? 'Belum' : stMeta.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
 
-                    <div style={{ display: 'flex', gap: '12px', fontSize: '11px', color: '#64748B', marginTop: '10px', borderTop: '1px solid #F1F5F9', paddingTop: '8px' }}>
-                      <span>✅ Hadir: {stats.presentCount}</span>
-                      <span>📑 Izin: {stats.permCount}</span>
-                      <span>💊 Sakit: {stats.sickCount}</span>
-                      <span style={{ color: stats.absentCount > 0 ? '#EF4444' : 'inherit', fontWeight: stats.absentCount > 0 ? 800 : 400 }}>
-                        ❌ Alpa: {stats.absentCount}
-                      </span>
+                    {/* Clean Color-Dot Legend Footer (Zero raw emojis) */}
+                    <div className="ac-att-course-foot">
+                      <div className="ac-att-legend-inline">
+                        <span>
+                          <i className="ac-brush-dot" style={{ background: '#059669' }} />
+                          Hadir {stats.presentCount}
+                        </span>
+                        <span>
+                          <i className="ac-brush-dot" style={{ background: '#1665D8' }} />
+                          Izin {stats.permCount}
+                        </span>
+                        <span>
+                          <i className="ac-brush-dot" style={{ background: '#D97706' }} />
+                          Sakit {stats.sickCount}
+                        </span>
+                        <span style={{ color: stats.absentCount > 0 ? '#DC2626' : undefined }}>
+                          <i className="ac-brush-dot" style={{ background: '#DC2626' }} />
+                          Alpa {stats.absentCount}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="ac-drive-link"
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                        onClick={() => setSelectedCourseForDetail(course)}
+                      >
+                        Detail Matkul →
+                      </button>
                     </div>
                   </div>
                 );
-              })
-            )}
-          </div>
+              })}
+            </div>
+          )}
         </div>
       )}
 
-      {/* 4. CATATAN KULIAH */}
+      {/* =====================================================================
+          4. CATATAN MATERI (Search + Course Filter + Readable Grid + Edit Modal)
+          ===================================================================== */}
       {academicTab === 'notes' && (
-        <div>
-          <div className="section-header-row">
-            <span style={{ fontSize: '13px', color: '#64748B', fontWeight: 600 }}>
-              {semesterNotes.length} Catatan tersimpan di Semester {viewSemester}
-            </span>
-            <button
-              onClick={() => {
-                setQuickAddType('note');
-                setIsQuickAddOpen(true);
-              }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                background: '#1665D8',
-                color: 'white',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '6px 12px',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
-            >
-              <Plus size={14} /> Tulis Catatan
-            </button>
+        <div className="ac-section-stack">
+          {/* Search & Course Filter Toolbar */}
+          <div className="ac-notes-toolbar">
+            <div className="ac-notes-search-row">
+              <div className="ac-search-wrap">
+                <Search size={14} className="ac-search-ico" />
+                <input
+                  type="text"
+                  className="ac-search-input"
+                  placeholder="Cari topik, isi materi, atau nama matkul..."
+                  value={noteSearch}
+                  onChange={(e) => setNoteSearch(e.target.value)}
+                />
+              </div>
+              <button
+                type="button"
+                className="fn-primary-btn ac-mobile-only-cta"
+                style={{ height: '38px', padding: '0 12px', fontSize: '12px' }}
+                onClick={() => {
+                  setQuickAddType('note');
+                  setIsQuickAddOpen(true);
+                }}
+              >
+                <Plus size={14} />
+                <span>Tulis</span>
+              </button>
+            </div>
+
+            {semesterCourses.length > 0 && (
+              <div className="ac-course-pills-row">
+                <button
+                  type="button"
+                  className={`ac-chip-btn ${noteCourseFilter === 'all' ? 'active' : ''}`}
+                  onClick={() => setNoteCourseFilter('all')}
+                >
+                  Semua ({semesterNotes.length})
+                </button>
+                {semesterCourses.map((c) => {
+                  const cnt = semesterNotes.filter((n) => n.courseId === c.id).length;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={`ac-chip-btn ${noteCourseFilter === c.id ? 'active' : ''}`}
+                      onClick={() =>
+                        setNoteCourseFilter((prev) => (prev === c.id ? 'all' : c.id))
+                      }
+                    >
+                      {c.code || c.name} ({cnt})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {semesterNotes.length === 0 ? (
@@ -779,7 +1288,7 @@ export const AcademicView = () => {
               mascot="study"
               mascotSize={105}
               title="Belum Ada Catatan Kuliah"
-              description={`Belum ada catatan materi di Semester ${viewSemester}. Yuk catat ringkasan materi penting agar belajar lebih mudah!`}
+              description={`Simpan rangkuman materi dan tautan Google Drive Semester ${viewSemester} agar mudah dicari saat persiapan UTS/UAS.`}
               actionText="Tulis Catatan Pertama"
               actionIcon={<Plus size={14} />}
               onAction={() => {
@@ -787,241 +1296,531 @@ export const AcademicView = () => {
                 setIsQuickAddOpen(true);
               }}
             />
+          ) : filteredNotes.length === 0 ? (
+            <div className="fn-bills-empty compact">
+              <div className="fn-bills-empty-icon">
+                <BookMarked size={22} />
+              </div>
+              <h4>Catatan Tidak Ditemukan</h4>
+              <p>Coba kata kunci lain atau tampilkan catatan dari semua mata kuliah.</p>
+              <button
+                type="button"
+                className="fn-outline-btn"
+                onClick={() => {
+                  setNoteSearch('');
+                  setNoteCourseFilter('all');
+                }}
+              >
+                Reset Pencarian
+              </button>
+            </div>
           ) : (
-            <div className="academic-notes-grid" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              {semesterNotes.map(note => (
-                <div key={note.id} className="card-standard">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div>
-                      <span className="course-badge">Minggu {note.weekNumber}</span>
-                      <h4 style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A', marginTop: '6px' }}>
-                        {note.topic}
-                      </h4>
-                      <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
-                        {note.courseName}
+            <div className="ac-notes-grid">
+              {filteredNotes.map((note) => {
+                const cColor = courseById[note.courseId]?.color || '#1665D8';
+                return (
+                  <div key={note.id} className="ac-note-card">
+                    <div className="ac-note-head">
+                      <div className="ac-note-badges">
+                        <span className="ac-note-week-pill">Minggu {note.weekNumber}</span>
+                        <span className="ac-note-course-tag">
+                          <span className="ac-course-dot" style={{ backgroundColor: cColor }} />
+                          <span>{note.courseName}</span>
+                        </span>
+                      </div>
+
+                      <div className="ac-card-actions">
+                        <button
+                          type="button"
+                          className="fn-icon-edit-btn"
+                          onClick={() => openEditNote(note)}
+                          title="Baca penuh / Edit catatan"
+                          aria-label={`Edit catatan ${note.topic}`}
+                        >
+                          <Edit2 size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="fn-icon-del-btn"
+                          onClick={() => handleDeleteNote(note.id, note.topic)}
+                          title="Hapus catatan"
+                          aria-label={`Hapus catatan ${note.topic}`}
+                        >
+                          <Trash2 size={14} />
+                        </button>
                       </div>
                     </div>
-                    <button
-                      onClick={() => handleDeleteNote(note.id, note.topic)}
-                      style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '4px' }}
-                      title="Hapus Catatan"
+
+                    <h4
+                      className="ac-note-title"
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => openEditNote(note)}
                     >
-                      <Trash2 size={16} />
-                    </button>
+                      {note.topic}
+                    </h4>
+
+                    {note.content ? (
+                      <p
+                        className="ac-note-preview"
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => openEditNote(note)}
+                      >
+                        {note.content}
+                      </p>
+                    ) : (
+                      <p className="ac-note-preview" style={{ color: '#94A3B8', fontStyle: 'italic' }}>
+                        Belum ada ringkasan teks. Klik untuk menambahkan catatan.
+                      </p>
+                    )}
+
+                    <div className="ac-note-foot">
+                      {isSafeExternalUrl(note.materialUrl) ? (
+                        <a
+                          href={sanitizeUrl(note.materialUrl)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ac-drive-link"
+                        >
+                          <ExternalLink size={12} />
+                          <span>Buka Drive Materi</span>
+                        </a>
+                      ) : (
+                        <span style={{ fontSize: '11px', color: '#94A3B8', fontWeight: 600 }}>
+                          Tanpa tautan file
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        className="ac-chip-btn"
+                        style={{ height: '27px', fontSize: '11px' }}
+                        onClick={() => openEditNote(note)}
+                      >
+                        Baca / Edit
+                      </button>
+                    </div>
                   </div>
-
-                  <p style={{ fontSize: '13px', color: '#334155', marginTop: '10px', lineHeight: 1.5, background: '#F8FAFC', padding: '12px', borderRadius: '12px' }}>
-                    {note.content}
-                  </p>
-
-                  {isSafeExternalUrl(note.materialUrl) && (
-                    <a
-                      href={sanitizeUrl(note.materialUrl)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        fontSize: '12px',
-                        color: '#1665D8',
-                        fontWeight: 700,
-                        textDecoration: 'none',
-                        marginTop: '10px'
-                      }}
-                    >
-                      <ExternalLink size={13} /> Buka Folder / Drive Materi
-                    </a>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
       )}
 
-      {/* Modal Tambah Matakuliah Baru */}
-      {isAddCourseModalOpen && (
-        <div className="modal-overlay" onClick={() => setIsAddCourseModalOpen(false)}>
-          <div className="modal-bottom-sheet" style={{ maxHeight: '90vh' }} onClick={e => e.stopPropagation()}>
-            <div className="sheet-handle-bar" />
+      {/* =====================================================================
+          PRECISION MODALS (Add Course, Edit Task, Read/Edit Note, Hub, Semester)
+          ===================================================================== */}
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <BookOpen size={20} style={{ color: '#1665D8' }} />
-                <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#0F172A' }}>
-                  Tambah Mata Kuliah Baru
-                </h3>
+      {/* 1. Precision Add Course Modal */}
+      {isAddCourseModalOpen && (
+        <div
+          className="fn-dialog-overlay"
+          onClick={() => setIsAddCourseModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="addcourse-title"
+        >
+          <div className="fn-dialog-shell" onClick={(e) => e.stopPropagation()}>
+            <div className="fn-modal-header">
+              <div className="fn-modal-header-left">
+                <div className="fn-paybill-header-icon">
+                  <BookOpen size={18} />
+                </div>
+                <div>
+                  <h3 id="addcourse-title" className="fn-modal-title">
+                    Tambah Mata Kuliah Baru
+                  </h3>
+                  <p className="fn-modal-subtitle">
+                    Lengkapi jadwal kuliah untuk Semester {courseForm.semester}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
+                className="fn-modal-close"
                 onClick={() => setIsAddCourseModalOpen(false)}
-                style={{
-                  background: '#F1F5F9',
-                  border: 'none',
-                  borderRadius: '50%',
-                  width: '32px',
-                  height: '32px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  color: '#64748B'
-                }}
+                aria-label="Tutup"
               >
                 <X size={16} />
               </button>
             </div>
 
-            <form onSubmit={handleSaveCourse}>
-              <div className="input-group">
-                <label className="input-label">Nama Mata Kuliah *</label>
+            <form id="add-course-form" onSubmit={handleSaveCourse} className="fn-modal-body fn-qa-form">
+              <div className="fn-field">
+                <label className="fn-field-label">Nama Mata Kuliah</label>
                 <input
                   type="text"
                   placeholder="cth: Struktur Data & Algoritma"
-                  className="input-field"
+                  className="fn-input"
                   value={courseForm.name}
-                  onChange={e => setCourseForm({ ...courseForm, name: e.target.value })}
+                  onChange={(e) => setCourseForm({ ...courseForm, name: e.target.value })}
                   required
-                  autoFocus
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div className="input-group">
-                  <label className="input-label">Kode MK</label>
+              <div className="fn-form-row-2">
+                <div className="fn-field">
+                  <label className="fn-field-label">Kode MK</label>
                   <input
                     type="text"
                     placeholder="cth: IF201"
-                    className="input-field"
+                    className="fn-input"
                     value={courseForm.code}
-                    onChange={e => setCourseForm({ ...courseForm, code: e.target.value })}
+                    onChange={(e) => setCourseForm({ ...courseForm, code: e.target.value })}
                   />
                 </div>
-                <div className="input-group">
-                  <label className="input-label">Jumlah SKS</label>
+                <div className="fn-field">
+                  <label className="fn-field-label">Jumlah SKS</label>
                   <select
-                    className="input-field"
+                    className="fn-input"
                     value={courseForm.sks}
-                    onChange={e => setCourseForm({ ...courseForm, sks: Number(e.target.value) })}
+                    onChange={(e) => setCourseForm({ ...courseForm, sks: Number(e.target.value) })}
                   >
-                    {[1, 2, 3, 4, 5, 6].map(num => (
-                      <option key={num} value={num}>{num} SKS</option>
+                    {[1, 2, 3, 4, 5, 6].map((num) => (
+                      <option key={num} value={num}>
+                        {num} SKS
+                      </option>
                     ))}
                   </select>
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div className="input-group">
-                  <label className="input-label">Dosen Pengampu</label>
+              <div className="fn-form-row-2">
+                <div className="fn-field">
+                  <label className="fn-field-label">Dosen Pengampu</label>
                   <input
                     type="text"
                     placeholder="cth: Dr. Ir. Budi Santoso"
-                    className="input-field"
+                    className="fn-input"
                     value={courseForm.lecturer}
-                    onChange={e => setCourseForm({ ...courseForm, lecturer: e.target.value })}
+                    onChange={(e) => setCourseForm({ ...courseForm, lecturer: e.target.value })}
                   />
                 </div>
-                <div className="input-group">
-                  <label className="input-label">Ruang Kelas / Lab</label>
+                <div className="fn-field">
+                  <label className="fn-field-label">Ruang Kelas / Lab</label>
                   <input
                     type="text"
                     placeholder="cth: Lab Komputer 2"
-                    className="input-field"
+                    className="fn-input"
                     value={courseForm.room}
-                    onChange={e => setCourseForm({ ...courseForm, room: e.target.value })}
+                    onChange={(e) => setCourseForm({ ...courseForm, room: e.target.value })}
                   />
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div className="input-group">
-                  <label className="input-label">Hari Kuliah</label>
+              <div className="fn-form-row-2">
+                <div className="fn-field">
+                  <label className="fn-field-label">Hari Kuliah</label>
                   <select
-                    className="input-field"
+                    className="fn-input"
                     value={courseForm.dayOfWeek}
-                    onChange={e => setCourseForm({ ...courseForm, dayOfWeek: e.target.value })}
+                    onChange={(e) => setCourseForm({ ...courseForm, dayOfWeek: e.target.value })}
                   >
-                    {['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'].map(day => (
-                      <option key={day} value={day}>{day}</option>
+                    {['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'].map((day) => (
+                      <option key={day} value={day}>
+                        {day}
+                      </option>
                     ))}
                   </select>
                 </div>
-
-                <div className="input-group">
-                  <label className="input-label">Semester</label>
+                <div className="fn-field">
+                  <label className="fn-field-label">Semester</label>
                   <select
-                    className="input-field"
+                    className="fn-input"
                     value={courseForm.semester}
-                    onChange={e => setCourseForm({ ...courseForm, semester: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setCourseForm({ ...courseForm, semester: Number(e.target.value) })
+                    }
                   >
-                    {availableSemesters.map(s => (
-                      <option key={s} value={s}>Semester {s}</option>
+                    {availableSemesters.map((s) => (
+                      <option key={s} value={s}>
+                        Semester {s}
+                      </option>
                     ))}
                   </select>
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div className="input-group">
-                  <label className="input-label">Jam Mulai</label>
+              <div className="fn-form-row-2">
+                <div className="fn-field">
+                  <label className="fn-field-label">Jam Mulai</label>
                   <input
                     type="time"
-                    className="input-field"
+                    className="fn-input"
                     value={courseForm.startTime}
-                    onChange={e => setCourseForm({ ...courseForm, startTime: e.target.value })}
+                    onChange={(e) => setCourseForm({ ...courseForm, startTime: e.target.value })}
                     required
                   />
                 </div>
-                <div className="input-group">
-                  <label className="input-label">Jam Selesai</label>
+                <div className="fn-field">
+                  <label className="fn-field-label">Jam Selesai</label>
                   <input
                     type="time"
-                    className="input-field"
+                    className="fn-input"
                     value={courseForm.endTime}
-                    onChange={e => setCourseForm({ ...courseForm, endTime: e.target.value })}
+                    onChange={(e) => setCourseForm({ ...courseForm, endTime: e.target.value })}
                     required
                   />
                 </div>
               </div>
 
-              <div className="input-group">
-                <label className="input-label">Warna Label</label>
-                <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
-                  {['#1665D8', '#059669', '#D97706', '#7C3AED', '#DC2626', '#DB2777'].map(clr => (
+              <div className="fn-field">
+                <label className="fn-field-label">Warna Label</label>
+                <div className="fn-swatches-row">
+                  {['#1665D8', '#059669', '#D97706', '#7C3AED', '#DC2626', '#DB2777'].map((clr) => (
                     <button
                       key={clr}
                       type="button"
+                      className={`fn-swatch-btn ${courseForm.color === clr ? 'active' : ''}`}
+                      style={{ background: clr }}
                       onClick={() => setCourseForm({ ...courseForm, color: clr })}
-                      style={{
-                        width: '32px',
-                        height: '32px',
-                        borderRadius: '50%',
-                        background: clr,
-                        border: courseForm.color === clr ? '3px solid #0F172A' : 'none',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'white'
-                      }}
                     >
-                      {courseForm.color === clr && <Check size={16} />}
+                      {courseForm.color === clr && <Check size={14} />}
                     </button>
                   ))}
                 </div>
               </div>
-
-              <button type="submit" className="btn-primary" style={{ marginTop: '16px' }}>
-                <Check size={16} /> Simpan Mata Kuliah
-              </button>
             </form>
+
+            <div className="fn-modal-footer">
+              <button
+                type="button"
+                className="fn-outline-btn"
+                onClick={() => setIsAddCourseModalOpen(false)}
+              >
+                Batal
+              </button>
+              <button type="submit" form="add-course-form" className="fn-primary-btn">
+                <Check size={15} />
+                <span>Simpan Mata Kuliah</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Integrated Course Detail Hub Modal */}
+      {/* 2. Precision Edit Task Modal */}
+      {editingTask && (
+        <div
+          className="fn-dialog-overlay"
+          onClick={() => setEditingTask(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edittask-title"
+        >
+          <div className="fn-dialog-shell" onClick={(e) => e.stopPropagation()}>
+            <div className="fn-modal-header">
+              <div className="fn-modal-header-left">
+                <div className="fn-paybill-header-icon">
+                  <CheckSquare size={18} />
+                </div>
+                <div>
+                  <h3 id="edittask-title" className="fn-modal-title">
+                    Edit Tugas Kuliah
+                  </h3>
+                  <p className="fn-modal-subtitle">Perbarui tenggat, prioritas, atau detail instruksi</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="fn-modal-close"
+                onClick={() => setEditingTask(null)}
+                aria-label="Tutup"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form id="edit-task-form" onSubmit={handleSaveEditTask} className="fn-modal-body fn-qa-form">
+              <div className="fn-field">
+                <label className="fn-field-label">Judul Tugas</label>
+                <input
+                  type="text"
+                  required
+                  className="fn-input"
+                  value={editTaskForm.title}
+                  onChange={(e) => setEditTaskForm({ ...editTaskForm, title: e.target.value })}
+                />
+              </div>
+
+              <div className="fn-field">
+                <label className="fn-field-label">Mata Kuliah</label>
+                <select
+                  className="fn-input"
+                  value={editTaskForm.courseId}
+                  onChange={(e) => setEditTaskForm({ ...editTaskForm, courseId: e.target.value })}
+                >
+                  {semesterCourses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="fn-form-row-2">
+                <div className="fn-field">
+                  <label className="fn-field-label">Tenggat (Deadline)</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    className="fn-input"
+                    value={editTaskForm.deadline}
+                    onChange={(e) => setEditTaskForm({ ...editTaskForm, deadline: e.target.value })}
+                  />
+                </div>
+                <div className="fn-field">
+                  <label className="fn-field-label">Prioritas</label>
+                  <select
+                    className="fn-input"
+                    value={editTaskForm.priority}
+                    onChange={(e) => setEditTaskForm({ ...editTaskForm, priority: e.target.value })}
+                  >
+                    <option value="high">Tinggi (Mendesak)</option>
+                    <option value="medium">Sedang</option>
+                    <option value="low">Santai</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="fn-field">
+                <label className="fn-field-label">
+                  <span>Instruksi / Catatan</span>
+                  <span className="fn-field-optional">Opsional</span>
+                </label>
+                <textarea
+                  className="fn-input fn-qa-textarea"
+                  value={editTaskForm.description}
+                  onChange={(e) =>
+                    setEditTaskForm({ ...editTaskForm, description: e.target.value })
+                  }
+                  placeholder="cth: Format PDF, kumpulkan di e-learning"
+                />
+              </div>
+            </form>
+
+            <div className="fn-modal-footer">
+              <button
+                type="button"
+                className="fn-outline-btn"
+                onClick={() => setEditingTask(null)}
+              >
+                Batal
+              </button>
+              <button type="submit" form="edit-task-form" className="fn-primary-btn">
+                <Check size={15} />
+                <span>Simpan Perubahan</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. Precision Note Reader & Editor Modal */}
+      {editingNote && (
+        <div
+          className="fn-dialog-overlay"
+          onClick={() => setEditingNote(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="editnote-title"
+        >
+          <div className="fn-dialog-shell ac-hub-shell" onClick={(e) => e.stopPropagation()}>
+            <div className="fn-modal-header">
+              <div className="fn-modal-header-left">
+                <div className="fn-paybill-header-icon">
+                  <FileText size={18} />
+                </div>
+                <div>
+                  <h3 id="editnote-title" className="fn-modal-title">
+                    Baca &amp; Edit Catatan
+                  </h3>
+                  <p className="fn-modal-subtitle">{editingNote.courseName}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="fn-modal-close"
+                onClick={() => setEditingNote(null)}
+                aria-label="Tutup"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form id="edit-note-form" onSubmit={handleSaveEditNote} className="fn-modal-body fn-qa-form">
+              <div className="fn-qa-note-row">
+                <div className="fn-field">
+                  <label className="fn-field-label">Minggu</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="16"
+                    className="fn-input"
+                    value={editNoteForm.weekNumber}
+                    onChange={(e) =>
+                      setEditNoteForm({ ...editNoteForm, weekNumber: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="fn-field">
+                  <label className="fn-field-label">Topik Materi</label>
+                  <input
+                    type="text"
+                    required
+                    className="fn-input"
+                    value={editNoteForm.topic}
+                    onChange={(e) => setEditNoteForm({ ...editNoteForm, topic: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="fn-field">
+                <label className="fn-field-label">Isi Ringkasan Materi</label>
+                <textarea
+                  className="fn-input fn-qa-textarea"
+                  style={{ height: '160px' }}
+                  value={editNoteForm.content}
+                  onChange={(e) => setEditNoteForm({ ...editNoteForm, content: e.target.value })}
+                  placeholder="Tulis rangkuman lengkap materi perkuliahan..."
+                />
+              </div>
+
+              <div className="fn-field">
+                <label className="fn-field-label">
+                  <span>Tautan Drive / Slide Materi</span>
+                  <span className="fn-field-optional">Opsional</span>
+                </label>
+                <input
+                  type="url"
+                  className="fn-input"
+                  value={editNoteForm.materialUrl}
+                  onChange={(e) =>
+                    setEditNoteForm({ ...editNoteForm, materialUrl: e.target.value })
+                  }
+                  placeholder="https://drive.google.com/..."
+                />
+              </div>
+            </form>
+
+            <div className="fn-modal-footer">
+              <button
+                type="button"
+                className="fn-outline-btn"
+                onClick={() => setEditingNote(null)}
+              >
+                Tutup
+              </button>
+              <button type="submit" form="edit-note-form" className="fn-primary-btn">
+                <Check size={15} />
+                <span>Simpan Catatan</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 4. Integrated Course Detail Hub Modal */}
       <CourseDetailModal
         course={selectedCourseForDetail}
         isOpen={Boolean(selectedCourseForDetail)}
@@ -1031,40 +1830,45 @@ export const AcademicView = () => {
         }}
       />
 
-      {/* Course Edit Modal */}
+      {/* 5. Course Edit Modal */}
       <EditCourseModal
         course={selectedCourseForEdit}
         isOpen={Boolean(selectedCourseForEdit)}
         onClose={() => setSelectedCourseForEdit(null)}
       />
 
-      {/* Course Action Sheet Modal */}
+      {/* 6. Course Action Sheet */}
       {selectedCourseForAction && (
-        <div className="action-sheet-overlay" onClick={() => setSelectedCourseForAction(null)}>
-          <div className="action-sheet-box" onClick={(e) => e.stopPropagation()}>
-            <div className="action-sheet-header">
+        <div
+          className="fn-dialog-overlay"
+          onClick={() => setSelectedCourseForAction(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="fn-dialog-shell" onClick={(e) => e.stopPropagation()}>
+            <div className="fn-modal-header">
               <div>
-                <div style={{ fontSize: '14px', fontWeight: 800, color: '#0F172A' }}>
-                  {selectedCourseForAction.name}
-                </div>
-                <div style={{ fontSize: '11px', color: '#64748B' }}>
-                  Semester {selectedCourseForAction.semester} • {selectedCourseForAction.sks} SKS
-                </div>
+                <h3 className="fn-modal-title">{selectedCourseForAction.name}</h3>
+                <p className="fn-modal-subtitle">
+                  Semester {selectedCourseForAction.semester || viewSemester} ·{' '}
+                  {selectedCourseForAction.sks} SKS
+                </p>
               </div>
               <button
                 type="button"
+                className="fn-modal-close"
                 onClick={() => setSelectedCourseForAction(null)}
-                style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#F1F5F9', border: 'none', color: '#64748B', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                aria-label="Tutup"
               >
-                <X size={15} />
+                <X size={16} />
               </button>
             </div>
 
-            <div>
+            <div className="fn-modal-body" style={{ gap: '8px' }}>
               <button
                 type="button"
                 className="action-sheet-item"
-                style={{ background: '#EFF6FF', color: '#1665D8' }}
+                style={{ background: '#EFF6FF', color: '#1665D8', marginBottom: 0 }}
                 onClick={() => {
                   const c = selectedCourseForAction;
                   setSelectedCourseForAction(null);
@@ -1072,12 +1876,13 @@ export const AcademicView = () => {
                 }}
               >
                 <BookOpen size={16} />
-                <span>Buka Hub Kuliah (Presensi & Nilai)</span>
+                <span>Buka Hub Kuliah (Presensi, Tugas &amp; Nilai)</span>
               </button>
 
               <button
                 type="button"
                 className="action-sheet-item edit"
+                style={{ marginBottom: 0 }}
                 onClick={() => {
                   const c = selectedCourseForAction;
                   setSelectedCourseForAction(null);
@@ -1091,10 +1896,15 @@ export const AcademicView = () => {
               <button
                 type="button"
                 className="action-sheet-item delete"
+                style={{ marginBottom: 0 }}
                 onClick={() => {
                   const c = selectedCourseForAction;
                   setSelectedCourseForAction(null);
-                  if (window.confirm(`Hapus matakuliah "${c.name}" beserta jadwal, tugas, dan presensinya?`)) {
+                  if (
+                    window.confirm(
+                      `Hapus matakuliah "${c.name}" beserta jadwal, tugas, dan presensinya?`
+                    )
+                  ) {
                     deleteCourse(c.id);
                   }
                 }}
@@ -1102,89 +1912,57 @@ export const AcademicView = () => {
                 <Trash2 size={16} />
                 <span>Hapus Mata Kuliah</span>
               </button>
-
-              <button
-                type="button"
-                className="action-sheet-item cancel"
-                onClick={() => setSelectedCourseForAction(null)}
-              >
-                Batal
-              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Modern Semester Picker Action Sheet Modal */}
+      {/* 7. Precision Semester Picker Modal */}
       {isSemesterPickerOpen && (
         <div
-          className="action-sheet-overlay"
+          className="fn-dialog-overlay"
           onClick={() => setIsSemesterPickerOpen(false)}
-          style={{ zIndex: 1000 }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="sempicker-title"
         >
-          <div
-            className="action-sheet-box"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}
-          >
-            {/* Header */}
-            <div className="action-sheet-header" style={{ marginBottom: '14px', paddingBottom: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div
-                  style={{
-                    width: '36px',
-                    height: '36px',
-                    borderRadius: '11px',
-                    background: '#EFF6FF',
-                    color: '#1665D8',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
-                  <GraduationCap size={20} />
+          <div className="fn-dialog-shell" onClick={(e) => e.stopPropagation()}>
+            <div className="fn-modal-header">
+              <div className="fn-modal-header-left">
+                <div className="fn-paybill-header-icon">
+                  <GraduationCap size={18} />
                 </div>
                 <div>
-                  <div style={{ fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>
+                  <h3 id="sempicker-title" className="fn-modal-title">
                     Pilih Semester
-                  </div>
-                  <div style={{ fontSize: '11.5px', color: '#64748B' }}>
-                    Kelola jadwal & riwayat perkuliahan
-                  </div>
+                  </h3>
+                  <p className="fn-modal-subtitle">
+                    Data jadwal, presensi &amp; nilai tersimpan terpisah per semester
+                  </p>
                 </div>
               </div>
               <button
                 type="button"
+                className="fn-modal-close"
                 onClick={() => setIsSemesterPickerOpen(false)}
-                style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '50%',
-                  background: '#F1F5F9',
-                  border: 'none',
-                  color: '#64748B',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer'
-                }}
+                aria-label="Tutup"
               >
                 <X size={16} />
               </button>
             </div>
 
-            {/* Scrollable Semesters List */}
-            <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', paddingBottom: '10px' }}>
-              {availableSemesters.map(s => {
+            <div className="fn-modal-body" style={{ gap: '8px' }}>
+              {availableSemesters.map((s) => {
                 const isSelected = s === viewSemester;
                 const isSemActive = s === activeSemester;
                 const isArchivedSem = s < activeSemester;
-                const sCourses = (data.courses || []).filter(c => (c.semester || 1) === s);
+                const sCourses = (data.courses || []).filter((c) => (c.semester || 1) === s);
                 const sSks = sCourses.reduce((sum, c) => sum + (Number(c.sks) || 0), 0);
 
                 return (
-                  <div
+                  <button
                     key={s}
+                    type="button"
                     onClick={() => {
                       setViewSemester(s);
                       changeActiveSemester(s);
@@ -1199,7 +1977,9 @@ export const AcademicView = () => {
                       border: isSelected ? '2px solid #1665D8' : '1px solid #E2E8F0',
                       background: isSelected ? '#EFF6FF' : '#FFFFFF',
                       cursor: 'pointer',
-                      transition: 'all 0.15s ease'
+                      textAlign: 'left',
+                      fontFamily: 'inherit',
+                      width: '100%'
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -1223,134 +2003,61 @@ export const AcademicView = () => {
 
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{ fontSize: '14px', fontWeight: 800, color: isSelected ? '#1665D8' : '#0F172A' }}>
+                          <span
+                            style={{
+                              fontSize: '14px',
+                              fontWeight: 800,
+                              color: isSelected ? '#1665D8' : '#0F172A'
+                            }}
+                          >
                             Semester {s}
                           </span>
                           {isSemActive ? (
-                            <span
-                              style={{
-                                fontSize: '10px',
-                                fontWeight: 800,
-                                padding: '1px 6px',
-                                borderRadius: '999px',
-                                background: '#DCFCE7',
-                                color: '#15803D',
-                                border: '1px solid #BBF7D0'
-                              }}
-                            >
-                              ★ Aktif
-                            </span>
+                            <span className="ac-sem-badge active">Aktif</span>
                           ) : isArchivedSem ? (
-                            <span
-                              style={{
-                                fontSize: '10px',
-                                fontWeight: 700,
-                                padding: '1px 6px',
-                                borderRadius: '999px',
-                                background: '#F1F5F9',
-                                color: '#64748B',
-                                border: '1px solid #E2E8F0'
-                              }}
-                            >
-                              Arsip
-                            </span>
+                            <span className="ac-sem-badge archived">Arsip</span>
                           ) : (
-                            <span
-                              style={{
-                                fontSize: '10px',
-                                fontWeight: 700,
-                                padding: '1px 6px',
-                                borderRadius: '999px',
-                                background: '#FEF3C7',
-                                color: '#B45309',
-                                border: '1px solid #FDE68A'
-                              }}
-                            >
-                              Baru
-                            </span>
+                            <span className="ac-sem-badge upcoming">Baru</span>
                           )}
                         </div>
-                        <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
-                          {sCourses.length} Mata Kuliah • {sSks} SKS
+                        <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '2px' }}>
+                          {sCourses.length} Mata Kuliah · {sSks} SKS
                         </div>
                       </div>
                     </div>
 
-                    <div>
-                      {isSelected ? (
-                        <CheckCircle2 size={20} style={{ color: '#1665D8' }} />
-                      ) : (
-                        <div style={{ width: '18px', height: '18px', borderRadius: '50%', border: '2px solid #CBD5E1' }} />
-                      )}
-                    </div>
-                  </div>
+                    {isSelected ? (
+                      <CheckCircle2 size={19} style={{ color: '#1665D8' }} />
+                    ) : (
+                      <div
+                        style={{
+                          width: '18px',
+                          height: '18px',
+                          borderRadius: '50%',
+                          border: '2px solid #CBD5E1'
+                        }}
+                      />
+                    )}
+                  </button>
                 );
               })}
             </div>
 
-            {/* Quick Set as Active button if current view is not active */}
-            {viewSemester !== activeSemester && (
-              <div style={{ marginTop: '8px', padding: '10px 12px', background: '#F8FAFC', borderRadius: '12px', border: '1px dashed #CBD5E1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                <div style={{ fontSize: '11.5px', color: '#475569' }}>
-                  Jadikan <strong>Semester {viewSemester}</strong> sebagai semester aktif saat ini?
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    changeActiveSemester(viewSemester);
-                    confetti({ particleCount: 30, spread: 60, origin: { y: 0.7 } });
-                    setIsSemesterPickerOpen(false);
-                  }}
-                  style={{
-                    padding: '5px 10px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: '#1665D8',
-                    color: 'white',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap'
-                  }}
-                >
-                  Set Aktif
-                </button>
-              </div>
-            )}
-
-            {/* Footer Action: Unlock new semester */}
-            <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid #F1F5F9', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div className="fn-modal-footer">
               <button
                 type="button"
+                className="fn-outline-btn"
+                style={{ width: '100%', justifyContent: 'center' }}
                 onClick={() => {
                   const nextSem = highestSemester + 1;
                   unlockNewSemester(nextSem);
-                  confetti({ particleCount: 40, spread: 70, origin: { y: 0.7 } });
+                  confetti({ particleCount: 35, spread: 60, origin: { y: 0.7 } });
                   setIsSemesterPickerOpen(false);
                 }}
-                style={{
-                  width: '100%',
-                  padding: '10px',
-                  borderRadius: '12px',
-                  border: '1px dashed #93C5FD',
-                  background: '#F0F7FF',
-                  color: '#1665D8',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  cursor: 'pointer'
-                }}
               >
-                <Plus size={15} />
+                <Sparkles size={14} />
                 <span>Buka Semester {highestSemester + 1} Baru</span>
               </button>
-
-              <div style={{ fontSize: '10.5px', color: '#94A3B8', textAlign: 'center' }}>
-                💡 Data jadwal & nilai tersimpan terpisah dan aman antar-semester
-              </div>
             </div>
           </div>
         </div>

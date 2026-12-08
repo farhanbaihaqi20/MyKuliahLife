@@ -1,0 +1,1333 @@
+/* ============================================================================
+   MYKULIAHLIFE — ACADEMIC MODULE PRECISION REDESIGN (.ac-*)
+   Clean Light + Royal Blue (#1665D8) Personal OS · Zero Slop · Mobile + Desktop
+   ============================================================================ */
+
+.ac-root {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mobile Header & Tabs (< 1024px) */
+.ac-mobile-semester-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.04);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.ac-mobile-semester-card:hover {
+  border-color: #BFDBFE;
+  box-shadow: 0 6px 16px -8px rgba(22, 101, 216, 0.14);
+}
+
+.ac-sem-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.ac-sem-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #EFF6FF;
+  border: 1px solid #DBEAFE;
+  color: #1665D8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ac-sem-ico.muted {
+  background: #F8FAFC;
+  border-color: #E2E8F0;
+  color: #64748B;
+}
+
+.ac-sem-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ac-sem-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.2px;
+}
+
+.ac-sem-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 99px;
+}
+
+.ac-sem-badge.active {
+  background: #ECFDF5;
+  color: #047857;
+  border: 1px solid #A7F3D0;
+}
+
+.ac-sem-badge.archived {
+  background: #F1F5F9;
+  color: #64748B;
+  border: 1px solid #E2E8F0;
+}
+
+.ac-sem-badge.upcoming {
+  background: #FFFBEB;
+  color: #B45309;
+  border: 1px solid #FDE68A;
+}
+
+.ac-sem-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #10B981;
+}
+
+.ac-sem-sub {
+  font-size: 11.5px;
+  color: #64748B;
+  font-weight: 500;
+  margin-top: 1px;
+}
+
+.ac-sem-switch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 10px;
+  background: #EFF6FF;
+  border: 1px solid #DBEAFE;
+  color: #1665D8;
+  font-size: 12px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+/* Mobile 4-Tab Bar */
+.ac-mobile-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+}
+
+.ac-mobile-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 4px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: #64748B;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.ac-mobile-tab-btn.active {
+  background: #FFFFFF;
+  color: #1665D8;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.ac-tab-cnt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: #EF4444;
+  color: #FFFFFF;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+/* Desktop Contextual Header (Hidden on Mobile) */
+.ac-desktop-head {
+  display: none;
+}
+
+.ac-sem-desktop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 11px;
+  border: 1px solid #DBEAFE;
+  background: #EFF6FF;
+  color: #1665D8;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ac-sem-desktop-btn:hover {
+  background: #DBEAFE;
+  border-color: #93C5FD;
+}
+
+/* ----------------------------------------------------------------------------
+   1. JADWAL KULIAH TOUCH-UP (PRESERVES CLEAN CARD STRUCTURE, ZERO EMOJI SLOP)
+   ---------------------------------------------------------------------------- */
+.ac-course-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 9px;
+  font-size: 12px;
+  color: #475569;
+  font-weight: 500;
+}
+
+.ac-course-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ac-course-meta-item svg {
+  color: #94A3B8;
+  flex-shrink: 0;
+}
+
+.ac-course-task-chip {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #FFFBEB;
+  color: #B45309;
+  border: 1px solid #FDE68A;
+}
+
+/* ----------------------------------------------------------------------------
+   2. HUB MATKUL (COURSE DETAIL MODAL — PRECISION DIALOG, ZERO TAB CLIPPING)
+   ---------------------------------------------------------------------------- */
+.ac-hub-shell {
+  max-width: 600px;
+}
+
+.ac-hub-hero {
+  padding: 18px 20px 16px;
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.ac-hub-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ac-hub-pill-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(6px);
+  font-size: 11px;
+  font-weight: 800;
+  color: #FFFFFF;
+  flex-wrap: wrap;
+}
+
+.ac-hub-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ac-hub-hero-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.ac-hub-hero-btn.icon-only {
+  width: 32px;
+  padding: 0;
+}
+
+.ac-hub-hero-btn:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.ac-hub-hero-btn.danger:hover {
+  background: rgba(239, 68, 68, 0.85);
+  border-color: rgba(239, 68, 68, 0.9);
+}
+
+.ac-hub-title {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.35px;
+  line-height: 1.25;
+  margin: 0;
+  color: #FFFFFF;
+}
+
+.ac-hub-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.88);
+  font-weight: 500;
+}
+
+.ac-hub-meta-strip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* 4-Column Equal Hub Tabs (100% Fit, Zero Horizontal Scrollbar!) */
+.ac-hub-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px 16px;
+  background: #F8FAFC;
+  border-bottom: 1px solid #E2E8F0;
+  flex-shrink: 0;
+}
+
+.ac-hub-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 6px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #64748B;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.ac-hub-tab-btn:hover {
+  color: #0F172A;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.ac-hub-tab-btn.active {
+  background: #FFFFFF;
+  border-color: #DBEAFE;
+  color: #1665D8;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+.ac-hub-tab-cnt {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: #F1F5F9;
+  color: #475569;
+}
+
+.ac-hub-tab-btn.active .ac-hub-tab-cnt {
+  background: #EFF6FF;
+  color: #1665D8;
+}
+
+/* Status Brush Toolbar (1-Tap Attendance Marking — Replaces 5-Tap Cycle!) */
+.ac-brush-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+}
+
+.ac-brush-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748B;
+}
+
+.ac-brush-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.ac-brush-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 4px;
+  border-radius: 9px;
+  border: 1.5px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #475569;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.ac-brush-btn:hover {
+  border-color: #CBD5E1;
+  color: #0F172A;
+}
+
+.ac-brush-btn.active {
+  border-color: var(--brush-color, #1665D8);
+  background: var(--brush-bg, #EFF6FF);
+  color: var(--brush-color, #1665D8);
+  font-weight: 800;
+}
+
+.ac-brush-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Clean 16-Meeting Matrix */
+.ac-meetings-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+@media (min-width: 520px) {
+  .ac-meetings-grid.cols-8 {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
+.ac-meeting-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: 46px;
+  border-radius: 11px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #64748B;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.ac-meeting-cell:hover {
+  border-color: #93C5FD;
+  transform: translateY(-1px);
+}
+
+.ac-meeting-cell strong {
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.ac-meeting-cell span {
+  font-size: 9.5px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.ac-meeting-cell.present {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #047857;
+}
+
+.ac-meeting-cell.permission {
+  background: #EFF6FF;
+  border-color: #BFDBFE;
+  color: #1665D8;
+}
+
+.ac-meeting-cell.sick {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+  color: #B45309;
+}
+
+.ac-meeting-cell.absent {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #DC2626;
+}
+
+/* Hub Attendance Summary Card */
+.ac-att-hero-card {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ac-att-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ac-att-rate-big {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.7px;
+  line-height: 1;
+}
+
+.ac-alpa-quota-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.ac-alpa-quota-pill.safe {
+  background: #ECFDF5;
+  color: #047857;
+  border: 1px solid #A7F3D0;
+}
+
+.ac-alpa-quota-pill.warn {
+  background: #FFFBEB;
+  color: #B45309;
+  border: 1px solid #FDE68A;
+}
+
+.ac-alpa-quota-pill.danger {
+  background: #FEF2F2;
+  color: #B91C1C;
+  border: 1px solid #FECACA;
+}
+
+.ac-att-stats-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.ac-att-stat-box {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 11px;
+  padding: 8px 6px;
+  text-align: center;
+}
+
+.ac-att-stat-box strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.ac-att-stat-box span {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #64748B;
+}
+
+/* ----------------------------------------------------------------------------
+   3. TUGAS KULIAH (TASK PULSE + INLINE QUICK-ADD + URGENCY CARDS)
+   ---------------------------------------------------------------------------- */
+.ac-section-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ac-pulse-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ac-pulse-box {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ac-pulse-box.urgent {
+  background: #FFFBFB;
+  border-color: #FECACA;
+}
+
+.ac-pulse-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #64748B;
+}
+
+.ac-pulse-val {
+  font-size: 21px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.4px;
+  line-height: 1.15;
+}
+
+.ac-pulse-val.danger { color: #DC2626; }
+.ac-pulse-val.success { color: #059669; }
+.ac-pulse-val.primary { color: #1665D8; }
+
+.ac-pulse-sub {
+  font-size: 11px;
+  color: #64748B;
+  font-weight: 500;
+}
+
+/* Inline Quick-Add Task Bar (3-Second Habit Builder) */
+.ac-quick-task-card {
+  background: #FFFFFF;
+  border: 1px solid #DBEAFE;
+  border-radius: 18px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 4px 14px -8px rgba(22, 101, 216, 0.14);
+}
+
+.ac-quick-task-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ac-quick-task-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 11px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0F172A;
+  outline: none;
+  transition: all 0.15s ease;
+}
+
+.ac-quick-task-input:focus {
+  background: #FFFFFF;
+  border-color: #1665D8;
+  box-shadow: 0 0 0 3px rgba(22, 101, 216, 0.1);
+}
+
+.ac-quick-task-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ac-quick-task-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.ac-quick-select {
+  height: 31px;
+  padding: 0 26px 0 10px;
+  border-radius: 9px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #334155;
+  max-width: 190px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ac-chip-btn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #475569;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+.ac-chip-btn:hover {
+  border-color: #93C5FD;
+  color: #1665D8;
+}
+
+.ac-chip-btn.active {
+  background: #0F172A;
+  border-color: #0F172A;
+  color: #FFFFFF;
+}
+
+/* Filter Toolbar */
+.ac-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Redesigned Task Cards */
+.ac-tasks-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.ac-task-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ac-task-card:hover {
+  border-color: #CBD5E1;
+  box-shadow: 0 6px 18px -12px rgba(15, 23, 42, 0.14);
+}
+
+.ac-task-card.tone-overdue {
+  border-left: 3.5px solid #EF4444;
+}
+
+.ac-task-card.tone-today {
+  border-left: 3.5px solid #F59E0B;
+}
+
+.ac-task-card.is-done {
+  background: #F8FAFC;
+  opacity: 0.78;
+}
+
+.ac-task-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 2px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  margin-top: 2px;
+  transition: all 0.15s ease;
+}
+
+.ac-task-check:hover {
+  border-color: #1665D8;
+}
+
+.ac-task-check.checked {
+  background: #10B981;
+  border-color: #10B981;
+}
+
+.ac-task-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ac-task-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ac-task-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0;
+  line-height: 1.35;
+}
+
+.ac-task-card.is-done .ac-task-title {
+  text-decoration: line-through;
+  color: #64748B;
+}
+
+.ac-task-course {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748B;
+}
+
+.ac-course-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ac-task-desc {
+  font-size: 12px;
+  color: #475569;
+  background: #F8FAFC;
+  padding: 7px 10px;
+  border-radius: 9px;
+  line-height: 1.45;
+  margin: 2px 0 0;
+}
+
+.ac-task-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid #F1F5F9;
+}
+
+.ac-deadline-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+}
+
+.ac-deadline-pill.overdue { background: #FEF2F2; color: #B91C1C; }
+.ac-deadline-pill.today { background: #FFFBEB; color: #B45309; }
+.ac-deadline-pill.soon { background: #EFF6FF; color: #1665D8; }
+.ac-deadline-pill.scheduled { background: #F1F5F9; color: #475569; }
+.ac-deadline-pill.done { background: #ECFDF5; color: #047857; }
+
+.ac-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* ----------------------------------------------------------------------------
+   4. PRESENSI 16x (TODAY QUICK CHECK-IN + STATUS BRUSH + CLEAN MATRIX CARDS)
+   ---------------------------------------------------------------------------- */
+.ac-today-card {
+  background: linear-gradient(145deg, #FFFFFF 0%, #F8FAFF 65%, #EFF6FF 100%);
+  border: 1px solid #DBEAFE;
+  border-radius: 18px;
+  padding: 15px 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.ac-today-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ac-today-head h4 {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0;
+}
+
+.ac-today-head span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #1665D8;
+  background: #FFFFFF;
+  border: 1px solid #DBEAFE;
+  padding: 2px 9px;
+  border-radius: 99px;
+}
+
+.ac-today-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ac-today-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+}
+
+.ac-today-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.ac-today-info strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ac-today-info span {
+  display: block;
+  font-size: 11px;
+  color: #64748B;
+  margin-top: 1px;
+}
+
+.ac-checkin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 33px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: none;
+  background: #10B981;
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.ac-checkin-btn:hover {
+  background: #059669;
+}
+
+.ac-checkin-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 31px;
+  padding: 0 10px;
+  border-radius: 99px;
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #047857;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ac-att-cards-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.ac-att-course-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ac-att-course-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ac-att-course-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0;
+}
+
+.ac-att-course-sub {
+  font-size: 11.5px;
+  color: #64748B;
+  margin-top: 2px;
+}
+
+.ac-att-course-right {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.ac-att-course-pct {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.ac-att-course-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid #F1F5F9;
+  font-size: 11.5px;
+  color: #64748B;
+}
+
+.ac-att-legend-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ac-att-legend-inline span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+/* ----------------------------------------------------------------------------
+   5. CATATAN MATERI (SEARCH + COURSE FILTER + 2-COL READABLE CARDS)
+   ---------------------------------------------------------------------------- */
+.ac-notes-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+
+.ac-notes-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ac-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.ac-search-ico {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94A3B8;
+  pointer-events: none;
+}
+
+.ac-search-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px 0 34px;
+  border-radius: 10px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0F172A;
+  outline: none;
+}
+
+.ac-search-input:focus {
+  background: #FFFFFF;
+  border-color: #1665D8;
+  box-shadow: 0 0 0 3px rgba(22, 101, 216, 0.1);
+}
+
+.ac-course-pills-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.ac-course-pills-row::-webkit-scrollbar {
+  display: none;
+}
+
+.ac-notes-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.ac-note-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.ac-note-card:hover {
+  border-color: #BFDBFE;
+  box-shadow: 0 8px 22px -12px rgba(22, 101, 216, 0.16);
+  transform: translateY(-1px);
+}
+
+.ac-note-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ac-note-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ac-note-week-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: #EFF6FF;
+  color: #1665D8;
+  border: 1px solid #DBEAFE;
+}
+
+.ac-note-course-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.ac-note-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0;
+  letter-spacing: -0.2px;
+}
+
+.ac-note-preview {
+  font-size: 12.5px;
+  color: #334155;
+  line-height: 1.55;
+  background: #F8FAFC;
+  border: 1px solid #F1F5F9;
+  padding: 11px 13px;
+  border-radius: 12px;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-line;
+}
+
+.ac-note-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid #F1F5F9;
+}
+
+.ac-drive-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1665D8;
+  text-decoration: none;
+}
+
+.ac-drive-link:hover {
+  text-decoration: underline;
+}
+
+/* Desktop Breakpoint Refinements (>= 1024px) */
+@media (min-width: 1024px) {
+  .desktop-workspace .ac-root {
+    gap: 18px;
+  }
+
+  /* Eliminate duplicate 4-tab bar & redundant semester banner on Desktop */
+  .desktop-workspace .ac-mobile-semester-card,
+  .desktop-workspace .ac-mobile-tabs,
+  .desktop-workspace .ac-mobile-only-cta {
+    display: none !important;
+  }
+
+  .desktop-workspace .ac-desktop-head {
+    display: flex;
+  }
+
+  .desktop-workspace .ac-tasks-grid,
+  .desktop-workspace .ac-att-cards-grid,
+  .desktop-workspace .ac-notes-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .desktop-workspace .ac-today-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .ac-hub-tabs {
+    padding: 8px 12px;
+  }
+
+  .ac-hub-tab-btn {
+    font-size: 11px;
+    gap: 3px;
+  }
+
+  .ac-brush-btn {
+    font-size: 10.5px;
+  }
+}

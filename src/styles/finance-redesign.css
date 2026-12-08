@@ -5402,7 +5402,7 @@ select.fn-input {
   border-radius: 14px;
 }
 
-/* Right Stack: Obsidian-Ink Fuel Pulse + Latest Refill */
+/* Right Stack: Harmonized Light Editorial Fuel Pulse + Latest Refill */
 .fn-fuel-kpi-stack {
   display: flex;
   flex-direction: column;
@@ -5413,10 +5413,10 @@ select.fn-input {
   position: relative;
   border-radius: 22px;
   padding: 20px 22px;
-  background: #0F172A;
-  color: #FFFFFF;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 14px 34px -14px rgba(15, 23, 42, 0.42);
+  background: linear-gradient(155deg, #FFFFFF 0%, #F8FAFF 60%, #EFF6FF 100%);
+  color: #0F172A;
+  border: 1px solid #DBEAFE;
+  box-shadow: 0 8px 24px -14px rgba(22, 101, 216, 0.16);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -5430,10 +5430,10 @@ select.fn-input {
   position: absolute;
   top: -55px;
   right: -45px;
-  width: 200px;
-  height: 200px;
+  width: 190px;
+  height: 190px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.28) 0%, rgba(16, 185, 129, 0) 70%);
+  background: radial-gradient(circle, rgba(22, 101, 216, 0.12) 0%, rgba(22, 101, 216, 0) 70%);
   pointer-events: none;
 }
 
@@ -5452,18 +5452,18 @@ select.fn-input {
   align-items: center;
   gap: 7px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.55px;
-  color: #94A3B8;
+  color: #475569;
 }
 
 .fn-fuel-pulse-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #10B981;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+  background: #1665D8;
+  box-shadow: 0 0 0 3px rgba(22, 101, 216, 0.16);
 }
 
 .fn-fuel-pulse-pill {
@@ -5471,8 +5471,9 @@ select.fn-input {
   font-weight: 700;
   padding: 3px 9px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #E2E8F0;
+  background: #FFFFFF;
+  border: 1px solid #DBEAFE;
+  color: #1E40AF;
   white-space: nowrap;
 }
 
@@ -5481,9 +5482,9 @@ select.fn-input {
   z-index: 1;
   font-size: 30px;
   font-weight: 800;
-  letter-spacing: -0.7px;
+  letter-spacing: -0.75px;
   line-height: 1.1;
-  color: #FFFFFF;
+  color: #0F172A;
 }
 
 .fn-fuel-pulse-metrics {
@@ -5494,7 +5495,7 @@ select.fn-input {
   align-items: center;
   gap: 12px;
   padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid #DBEAFE;
 }
 
 .fn-fuel-pulse-col {
@@ -5510,7 +5511,7 @@ select.fn-input {
 
 .fn-fuel-pulse-lbl {
   font-size: 11px;
-  color: #94A3B8;
+  color: #64748B;
   font-weight: 600;
 }
 
@@ -5528,7 +5529,7 @@ select.fn-input {
 .fn-fuel-pulse-val-row strong {
   font-size: 15px;
   font-weight: 800;
-  color: #FFFFFF;
+  color: #0F172A;
 }
 
 .fn-fuel-pulse-badge {
@@ -5536,14 +5537,15 @@ select.fn-input {
   font-weight: 800;
   padding: 2px 7px;
   border-radius: 99px;
-  background: rgba(16, 185, 129, 0.18);
-  color: #34D399;
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #047857;
 }
 
 .fn-fuel-pulse-div {
   width: 1px;
   height: 30px;
-  background: rgba(255, 255, 255, 0.1);
+  background: #DBEAFE;
 }
 
 /* Latest Refill Card */
@@ -5649,15 +5651,15 @@ select.fn-input {
   margin: 2px 0 0;
 }
 
-/* Row 2: Full-Width Live Harga Pertamina Strip */
+/* Row 2: Modern Unified SPBU Digital Price Board (Zero Left-Border Slop) */
 .fn-fuel-prices-card {
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
-  border-radius: 20px;
-  padding: 16px 18px;
+  border-radius: 22px;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  box-shadow: 0 4px 16px -10px rgba(15, 23, 42, 0.08);
 }
 
 .fn-fuel-prices-head {
@@ -5666,13 +5668,21 @@ select.fn-input {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+  padding: 15px 20px;
+  border-bottom: 1px solid #F1F5F9;
 }
 
 .fn-fuel-prices-title-wrap {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   min-width: 0;
+}
+
+.fn-fuel-prices-title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .fn-fuel-prices-title-wrap h3 {
@@ -5683,10 +5693,23 @@ select.fn-input {
   letter-spacing: -0.25px;
 }
 
+.fn-fuel-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #047857;
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  padding: 1px 7px;
+  border-radius: 99px;
+}
+
 .fn-fuel-prices-title-wrap p {
   font-size: 11.5px;
   color: #64748B;
-  margin: 1px 0 0;
+  margin: 2px 0 0;
 }
 
 .fn-fuel-prices-actions {
@@ -5701,8 +5724,8 @@ select.fn-input {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 30px;
-  padding: 0 10px;
+  height: 31px;
+  padding: 0 11px;
   border-radius: 9px;
   border: 1px solid #E2E8F0;
   background: #F8FAFC;
@@ -5727,90 +5750,159 @@ select.fn-input {
   cursor: wait;
 }
 
-.fn-fuel-prices-grid {
+/* Unified Hairline-Divided Price Board */
+.fn-fuel-price-board {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  background: #F1F5F9;
+  gap: 1px;
 }
 
-.fn-fuel-price-tile {
+.fn-fuel-price-cell {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 13px 14px;
-  border-radius: 14px;
-  border: 1px solid #E2E8F0;
-  border-left: 3.5px solid var(--fuel-accent, #1665D8);
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  border: none;
   background: #FFFFFF;
   text-align: left;
   font-family: inherit;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background 0.16s ease;
   min-width: 0;
 }
 
-.fn-fuel-price-tile:hover {
-  border-color: #CBD5E1;
-  border-left-color: var(--fuel-accent, #1665D8);
-  background: #F8FAFC;
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px -10px rgba(15, 23, 42, 0.16);
+.fn-fuel-price-cell::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--fuel-accent, #1665D8);
+  opacity: 0;
+  transition: opacity 0.16s ease;
 }
 
-.fn-fuel-price-tile-top {
+.fn-fuel-price-cell:hover {
+  background: #F8FAFC;
+}
+
+.fn-fuel-price-cell:hover::after,
+.fn-fuel-price-cell.is-recent::after {
+  opacity: 1;
+}
+
+.fn-fuel-price-cell.is-recent {
+  background: #F8FAFF;
+}
+
+.fn-fuel-cell-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
 }
 
-.fn-fuel-price-name {
+.fn-fuel-cell-name-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.fn-fuel-cell-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.fn-fuel-cell-name {
   font-size: 13.5px;
   font-weight: 800;
   color: #0F172A;
   white-space: nowrap;
 }
 
-.fn-fuel-price-ron {
+.fn-fuel-cell-ron {
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 700;
+  color: #64748B;
+  background: #F1F5F9;
   padding: 2px 7px;
-  border-radius: 99px;
+  border-radius: 6px;
+  letter-spacing: 0.2px;
   white-space: nowrap;
 }
 
-.fn-fuel-price-tile-bot {
+.fn-fuel-cell-price-row {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
+  gap: 3px;
 }
 
-.fn-fuel-price-amt {
-  font-size: 16px;
-  font-weight: 800;
-  color: #0F172A;
-  letter-spacing: -0.35px;
-  white-space: nowrap;
-}
-
-.fn-fuel-price-amt small {
-  font-size: 11px;
+.fn-fuel-cell-rp {
+  font-size: 12px;
   font-weight: 700;
   color: #64748B;
 }
 
-.fn-fuel-price-amt .unit {
-  font-size: 11px;
-  font-weight: 600;
-  color: #94A3B8;
-  margin-left: 1px;
+.fn-fuel-cell-num {
+  font-size: 23px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.65px;
+  line-height: 1;
 }
 
-.fn-fuel-price-cta {
+.fn-fuel-cell-unit {
   font-size: 11.5px;
-  font-weight: 800;
+  font-weight: 600;
+  color: #94A3B8;
+}
+
+.fn-fuel-cell-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fn-fuel-cell-est {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748B;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fn-fuel-used-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #1665D8;
+}
+
+.fn-fuel-cell-go {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: #F1F5F9;
+  color: #64748B;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.16s ease;
+}
+
+.fn-fuel-price-cell:hover .fn-fuel-cell-go,
+.fn-fuel-price-cell.is-recent .fn-fuel-cell-go {
+  background: var(--fuel-accent, #1665D8);
+  color: #FFFFFF;
 }
 
 /* Row 3: Mobile Tabs & Workspace Panels */
@@ -6103,9 +6195,12 @@ select.fn-input {
     height: 100%;
   }
 
-  .desktop-workspace .fn-fuel-prices-grid {
+  .desktop-workspace .fn-fuel-price-board {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
+  }
+
+  .desktop-workspace .fn-fuel-price-cell {
+    padding: 18px 20px;
   }
 
   .desktop-workspace .fn-fuel-workspace {

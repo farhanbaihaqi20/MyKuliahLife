@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   X,
   Edit2,
@@ -13,11 +13,19 @@ import {
   CheckSquare,
   Award,
   Plus,
-  ExternalLink
+  ExternalLink,
+  Check
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useApp } from '../../context/AppContext';
 import { sanitizeUrl, isSafeExternalUrl } from '../../utils/security';
+import {
+  ATTENDANCE_STATUS_META,
+  computeAttendanceStats,
+  getDeadlineMeta,
+  normalizeNote,
+  getFutureDeadlineLocal
+} from '../../utils/academicHelpers';
 
 const GRADE_OPTIONS = [
   { letter: 'A', point: 4.0, label: 'Sangat Baik' },
@@ -27,9 +35,11 @@ const GRADE_OPTIONS = [
   { letter: 'B-', point: 2.75, label: 'Cukup Baik' },
   { letter: 'C+', point: 2.5, label: 'Cukup' },
   { letter: 'C', point: 2.0, label: 'Sedang' },
-  { letter: 'D', point: 1.0, label: 'Kurang (Wajib Ulang)' },
+  { letter: 'D', point: 1.0, label: 'Kurang' },
   { letter: 'E', point: 0.0, label: 'Gagal' }
 ];
+
+const BRUSH_OPTIONS = ['present', 'permission', 'sick', 'absent', 'unrecorded'];
 
 export default function CourseDetailModal({
   course,
@@ -50,63 +60,103 @@ export default function CourseDetailModal({
   } = useApp();
 
   const [activeSubTab, setActiveSubTab] = useState('attendance'); // attendance | tasks | notes | grade
-  const [selectedGrade, setSelectedGrade] = useState(() => {
-    if (course?.grade?.letter) return course.grade.letter;
-    const sem = data.semesters?.find(s => s.semesterNumber === course?.semester);
-    const semCourse = sem?.courses?.find(c => c.courseId === course?.id || c.name === course?.name);
-    return semCourse?.letter || 'A';
-  });
+  const [activeBrush, setActiveBrush] = useState('present');
+  const [selectedGrade, setSelectedGrade] = useState('A');
 
   // Inline Quick Add Task
   const [isAddingTask, setIsAddingTask] = useState(false);
   const [taskForm, setTaskForm] = useState({
     title: '',
-    deadline: new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 16),
+    deadline: getFutureDeadlineLocal(3),
     priority: 'medium',
     description: ''
   });
 
-  // Inline Quick Add Note
+  // Inline Quick Add Note (Canonical schema: weekNumber, topic, content, materialUrl)
   const [isAddingNote, setIsAddingNote] = useState(false);
   const [noteForm, setNoteForm] = useState({
+    weekNumber: 1,
     topic: '',
-    driveUrl: '',
-    tags: '#CatatanKuliah',
-    summary: ''
+    content: '',
+    materialUrl: ''
   });
 
-  if (!isOpen || !course) return null;
+  // Sync grade & reset transient form toggles when opened for a course
+  useEffect(() => {
+    if (!isOpen || !course) return;
+    setIsAddingTask(false);
+    setIsAddingNote(false);
+    setActiveBrush('present');
 
-  // Real-time course data lookup from context
-  const currentCourse = data.courses?.find(c => c.id === course.id) || course;
-  const courseAssignments = (data.assignments || []).filter(a => a.courseId === currentCourse.id);
-  const courseNotes = (data.courseNotes || []).filter(n => n.courseId === currentCourse.id);
+    if (course.grade?.letter) {
+      setSelectedGrade(course.grade.letter);
+    } else {
+      const sem = data.semesters?.find((s) => s.semesterNumber === (course.semester || 1));
+      const semCourse = sem?.courses?.find(
+        (c) => c.courseId === course.id || c.name === course.name
+      );
+      setSelectedGrade(semCourse?.letter || 'A');
+    }
+  }, [isOpen, course?.id]);
 
-  // Find recorded semester grade if any
-  const semRecord = data.semesters?.find(s => s.semesterNumber === currentCourse.semester);
+  // Escape key closes cleanly
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
+  const currentCourse = useMemo(() => {
+    if (!course) return null;
+    return data.courses?.find((c) => c.id === course.id) || course;
+  }, [data.courses, course]);
+
+  const courseAssignments = useMemo(() => {
+    if (!currentCourse) return [];
+    const list = (data.assignments || []).filter((a) => a.courseId === currentCourse.id);
+    return [...list].sort((a, b) => {
+      const aDone = a.status === 'completed';
+      const bDone = b.status === 'completed';
+      if (aDone !== bDone) return aDone ? 1 : -1;
+      return new Date(a.deadline || '2099-12-31') - new Date(b.deadline || '2099-12-31');
+    });
+  }, [data.assignments, currentCourse]);
+
+  const courseNotes = useMemo(() => {
+    if (!currentCourse) return [];
+    return (data.courseNotes || [])
+      .filter((n) => n.courseId === currentCourse.id)
+      .map(normalizeNote);
+  }, [data.courseNotes, currentCourse]);
+
+  if (!isOpen || !currentCourse) return null;
+
+  const courseSemester = Number(currentCourse.semester) || 1;
+  const stats = computeAttendanceStats(currentCourse);
+
+  const semRecord = data.semesters?.find((s) => s.semesterNumber === courseSemester);
   const existingGradeRecord = semRecord?.courses?.find(
-    c => c.courseId === currentCourse.id || c.name === currentCourse.name
+    (c) => c.courseId === currentCourse.id || c.name === currentCourse.name
   );
 
-  // Attendance Statistics
-  const totalMeetings = 16;
-  const recordedAttendance = (currentCourse.attendance || []).filter(a => a.status && a.status !== 'unrecorded');
-  const presentCount = recordedAttendance.filter(a => a.status === 'present').length;
-  const permCount = recordedAttendance.filter(a => a.status === 'permission').length;
-  const sickCount = recordedAttendance.filter(a => a.status === 'sick').length;
-  const absentCount = recordedAttendance.filter(a => a.status === 'absent').length;
-  const meetingsHeld = recordedAttendance.length;
-
-  const attendanceRate = meetingsHeld > 0
-    ? Math.round(((presentCount + permCount) / meetingsHeld) * 100)
-    : 100;
-  const isNearDanger = absentCount >= 3 || (meetingsHeld >= 4 && attendanceRate < 80);
-  const isDisqualified = absentCount >= 4 || (meetingsHeld >= 6 && attendanceRate < 75);
+  const handleMeetingTap = (num, currentStatus) => {
+    // 1-tap brush application; tapping a cell that already has the active brush resets it cleanly
+    const nextStatus =
+      activeBrush === 'unrecorded'
+        ? 'unrecorded'
+        : currentStatus === activeBrush
+        ? 'unrecorded'
+        : activeBrush;
+    updateAttendance(currentCourse.id, num, nextStatus);
+  };
 
   const handleSaveGrade = () => {
-    const opt = GRADE_OPTIONS.find(g => g.letter === selectedGrade) || GRADE_OPTIONS[0];
+    const opt = GRADE_OPTIONS.find((g) => g.letter === selectedGrade) || GRADE_OPTIONS[0];
     setCourseGrade(currentCourse.id, opt.letter, opt.point);
-    confetti({ particleCount: 50, spread: 70, origin: { y: 0.7 } });
+    confetti({ particleCount: 40, spread: 60, origin: { y: 0.72 } });
   };
 
   const handleCreateTask = (e) => {
@@ -120,12 +170,12 @@ export default function CourseDetailModal({
       deadline: taskForm.deadline,
       priority: taskForm.priority,
       description: taskForm.description.trim(),
-      semester: currentCourse.semester
+      semester: courseSemester
     });
 
     setTaskForm({
       title: '',
-      deadline: new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 16),
+      deadline: getFutureDeadlineLocal(3),
       priority: 'medium',
       description: ''
     });
@@ -139,455 +189,437 @@ export default function CourseDetailModal({
     addCourseNote({
       courseId: currentCourse.id,
       courseName: currentCourse.name,
+      semester: courseSemester,
+      weekNumber: Number(noteForm.weekNumber) || 1,
       topic: noteForm.topic.trim(),
-      driveUrl: noteForm.driveUrl.trim(),
-      tags: noteForm.tags.trim() ? noteForm.tags.split(' ').filter(Boolean) : ['#Materi'],
-      summary: noteForm.summary.trim(),
-      semester: currentCourse.semester
+      content: noteForm.content.trim(),
+      materialUrl: noteForm.materialUrl.trim()
     });
 
     setNoteForm({
+      weekNumber: Math.min(16, (Number(noteForm.weekNumber) || 1) + 1),
       topic: '',
-      driveUrl: '',
-      tags: '#CatatanKuliah',
-      summary: ''
+      content: '',
+      materialUrl: ''
     });
     setIsAddingNote(false);
   };
 
   const handleDeleteThisCourse = () => {
-    if (window.confirm(`Hapus mata kuliah "${currentCourse.name}" beserta jadwal, tugas, dan presensinya?`)) {
+    if (
+      window.confirm(
+        `Hapus mata kuliah "${currentCourse.name}" beserta jadwal, tugas, dan presensinya?`
+      )
+    ) {
       deleteCourse(currentCourse.id);
       onClose();
     }
   };
 
+  const pendingTaskCount = courseAssignments.filter((a) => a.status !== 'completed').length;
+
   return (
-    <div className="hub-modal-overlay" onClick={onClose}>
-      <div className="hub-modal-content" onClick={(e) => e.stopPropagation()}>
-        {/* Hub Header with dynamic theme color */}
+    <div
+      className="fn-dialog-overlay"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="hub-course-title"
+    >
+      <div
+        className="fn-dialog-shell ac-hub-shell"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* 1. Sculpted Dynamic Course Header */}
         <div
-          className="hub-header"
+          className="ac-hub-hero"
           style={{
             background: `linear-gradient(135deg, ${currentCourse.color || '#1665D8'} 0%, #0F172A 100%)`
           }}
         >
-          <div className="hub-header-top">
-            <div className="hub-badge-group">
+          <div className="ac-hub-hero-top">
+            <div className="ac-hub-pill-meta">
               <span>{currentCourse.code || 'MK'}</span>
-              <span>•</span>
-              <span>{currentCourse.sks} SKS</span>
-              <span>•</span>
-              <span>Semester {currentCourse.semester}</span>
+              <span>·</span>
+              <span>{currentCourse.sks || 3} SKS</span>
+              <span>·</span>
+              <span>Semester {courseSemester}</span>
             </div>
 
-            <div className="hub-actions-top">
+            <div className="ac-hub-top-actions">
               <button
                 type="button"
-                className="hub-icon-btn"
+                className="ac-hub-hero-btn"
                 onClick={() => {
                   onClose();
                   onEditCourse(currentCourse);
                 }}
-                title="Edit Data Matkul"
+                title="Edit mata kuliah"
               >
-                <Edit2 size={13} /> Edit
+                <Edit2 size={13} />
+                <span>Edit</span>
               </button>
               <button
                 type="button"
-                className="hub-icon-btn danger"
+                className="ac-hub-hero-btn icon-only danger"
                 onClick={handleDeleteThisCourse}
-                title="Hapus Matkul"
+                title="Hapus mata kuliah"
+                aria-label="Hapus mata kuliah"
               >
-                <Trash2 size={13} />
+                <Trash2 size={14} />
               </button>
               <button
                 type="button"
-                className="hub-icon-btn"
+                className="ac-hub-hero-btn icon-only"
                 onClick={onClose}
-                title="Tutup"
+                title="Tutup (Esc)"
+                aria-label="Tutup"
               >
-                <X size={15} />
+                <X size={16} />
               </button>
             </div>
           </div>
 
-          <h2 className="hub-title">{currentCourse.name}</h2>
+          <h2 id="hub-course-title" className="ac-hub-title">
+            {currentCourse.name}
+          </h2>
 
-          <div className="hub-meta-row">
-            <div className="hub-meta-item">
-              <Calendar size={13} style={{ opacity: 0.8 }} />
-              <span>{currentCourse.dayOfWeek}, {currentCourse.startTime} - {currentCourse.endTime}</span>
-            </div>
-            <div className="hub-meta-item">
-              <MapPin size={13} style={{ opacity: 0.8 }} />
-              <span>{currentCourse.room || 'Ruang Kuliah'}</span>
-            </div>
-            <div className="hub-meta-item">
-              <User size={13} style={{ opacity: 0.8 }} />
-              <span>{currentCourse.lecturer || 'Dosen Pengampu'}</span>
-            </div>
+          <div className="ac-hub-meta-strip">
+            <span>
+              <Clock size={13} />
+              {currentCourse.dayOfWeek}, {currentCourse.startTime}–{currentCourse.endTime}
+            </span>
+            <span>
+              <MapPin size={13} />
+              {currentCourse.room || 'Ruang Kuliah'}
+            </span>
+            <span>
+              <User size={13} />
+              {currentCourse.lecturer || 'Dosen Pengampu'}
+            </span>
           </div>
         </div>
 
-        {/* Hub Navigation Tabs */}
-        <div className="hub-subtabs-row">
+        {/* 2. Pinned 4-Column Equal Hub Tabs (Zero Clipping & Zero Horizontal Scrollbar) */}
+        <div className="ac-hub-tabs" role="tablist">
           <button
             type="button"
-            className={`hub-subtab-pill ${activeSubTab === 'attendance' ? 'active' : ''}`}
+            role="tab"
+            aria-selected={activeSubTab === 'attendance'}
+            className={`ac-hub-tab-btn ${activeSubTab === 'attendance' ? 'active' : ''}`}
             onClick={() => setActiveSubTab('attendance')}
           >
-            <Calendar size={14} /> Presensi (16)
+            <Calendar size={13} />
+            <span>Presensi</span>
           </button>
+
           <button
             type="button"
-            className={`hub-subtab-pill ${activeSubTab === 'tasks' ? 'active' : ''}`}
+            role="tab"
+            aria-selected={activeSubTab === 'tasks'}
+            className={`ac-hub-tab-btn ${activeSubTab === 'tasks' ? 'active' : ''}`}
             onClick={() => setActiveSubTab('tasks')}
           >
-            <CheckSquare size={14} /> Tugas ({courseAssignments.length})
+            <CheckSquare size={13} />
+            <span>Tugas</span>
+            {pendingTaskCount > 0 && (
+              <span className="ac-hub-tab-cnt">{pendingTaskCount}</span>
+            )}
           </button>
+
           <button
             type="button"
-            className={`hub-subtab-pill ${activeSubTab === 'notes' ? 'active' : ''}`}
+            role="tab"
+            aria-selected={activeSubTab === 'notes'}
+            className={`ac-hub-tab-btn ${activeSubTab === 'notes' ? 'active' : ''}`}
             onClick={() => setActiveSubTab('notes')}
           >
-            <FileText size={14} /> Catatan ({courseNotes.length})
+            <FileText size={13} />
+            <span>Catatan</span>
+            {courseNotes.length > 0 && (
+              <span className="ac-hub-tab-cnt">{courseNotes.length}</span>
+            )}
           </button>
+
           <button
             type="button"
-            className={`hub-subtab-pill ${activeSubTab === 'grade' ? 'active' : ''}`}
+            role="tab"
+            aria-selected={activeSubTab === 'grade'}
+            className={`ac-hub-tab-btn ${activeSubTab === 'grade' ? 'active' : ''}`}
             onClick={() => setActiveSubTab('grade')}
           >
-            <Award size={14} /> Nilai Akhir & IPS
+            <Award size={13} />
+            <span>Nilai</span>
           </button>
         </div>
 
-        {/* Hub Body with Scroll */}
-        <div className="hub-body">
-          {/* TAB 1: PRESENSI */}
+        {/* 3. Scrollable Precision Body */}
+        <div className="fn-modal-body">
+          {/* TAB 1: PRESENSI (1-Tap Status Brush + Consistent UAS Formula) */}
           {activeSubTab === 'attendance' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              {/* Stat card */}
-              <div className="att-stat-card">
-                <div className="att-stat-top">
+            <>
+              <div className="ac-att-hero-card">
+                <div className="ac-att-hero-top">
                   <div>
-                    <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
-                      Tingkat Kehadiran
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+                    <div className="ac-pulse-lbl">Tingkat Kehadiran</div>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '3px' }}>
                       <span
-                        className="att-rate-big"
+                        className="ac-att-rate-big"
                         style={{
-                          color: isDisqualified ? '#EF4444' : (isNearDanger ? '#F59E0B' : '#10B981')
+                          color: stats.isDisqualified
+                            ? '#DC2626'
+                            : stats.isNearDanger
+                            ? '#D97706'
+                            : '#059669'
                         }}
                       >
-                        {attendanceRate}%
+                        {stats.currentRate}%
                       </span>
-                      <span style={{ fontSize: '11px', color: '#94A3B8', fontWeight: 600 }}>
-                        ({meetingsHeld}/16 pertemuan berjalan)
+                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600 }}>
+                        {stats.totalMeetingsRecorded}/16 pertemuan tercatat
                       </span>
                     </div>
                   </div>
 
-                  <div>
-                    {isDisqualified ? (
-                      <span className="att-status-badge danger">
-                        <AlertTriangle size={12} /> Terancam Tidak UAS
-                      </span>
-                    ) : isNearDanger ? (
-                      <span className="att-status-badge warning">
-                        <AlertTriangle size={12} /> Waspada Kehadiran
-                      </span>
+                  <span
+                    className={`ac-alpa-quota-pill ${
+                      stats.isDisqualified ? 'danger' : stats.isNearDanger ? 'warn' : 'safe'
+                    }`}
+                  >
+                    {stats.isDisqualified ? (
+                      <>
+                        <AlertTriangle size={12} />
+                        <span>Terancam Tidak UAS</span>
+                      </>
                     ) : (
-                      <span className="att-status-badge safe">
-                        <CheckCircle2 size={12} /> Syarat UAS Terpenuhi
-                      </span>
+                      <>
+                        <CheckCircle2 size={12} />
+                        <span>Sisa {stats.remainingAlpaAllowance}× jatah alpa</span>
+                      </>
                     )}
-                  </div>
+                  </span>
                 </div>
 
-                <div className="att-counters-grid">
-                  <div className="att-counter-item">
-                    <div className="att-counter-num" style={{ color: '#10B981' }}>{presentCount}</div>
-                    <div className="att-counter-lbl">Hadir</div>
+                <div className="ac-att-stats-4">
+                  <div className="ac-att-stat-box">
+                    <strong style={{ color: '#059669' }}>{stats.presentCount}</strong>
+                    <span>Hadir</span>
                   </div>
-                  <div className="att-counter-item">
-                    <div className="att-counter-num" style={{ color: '#3B82F6' }}>{permCount}</div>
-                    <div className="att-counter-lbl">Izin</div>
+                  <div className="ac-att-stat-box">
+                    <strong style={{ color: '#1665D8' }}>{stats.permCount}</strong>
+                    <span>Izin</span>
                   </div>
-                  <div className="att-counter-item">
-                    <div className="att-counter-num" style={{ color: '#F59E0B' }}>{sickCount}</div>
-                    <div className="att-counter-lbl">Sakit</div>
+                  <div className="ac-att-stat-box">
+                    <strong style={{ color: '#D97706' }}>{stats.sickCount}</strong>
+                    <span>Sakit</span>
                   </div>
-                  <div className="att-counter-item">
-                    <div className="att-counter-num" style={{ color: '#EF4444' }}>{absentCount}</div>
-                    <div className="att-counter-lbl">Alpa</div>
+                  <div className="ac-att-stat-box">
+                    <strong style={{ color: '#DC2626' }}>{stats.absentCount}</strong>
+                    <span>Alpa</span>
                   </div>
                 </div>
               </div>
 
-              {/* 16 Pertemuan Grid */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 800, color: '#1E293B' }}>
-                    Daftar 16 Pertemuan Kuliah:
-                  </span>
-                  <span style={{ fontSize: '11px', color: '#64748B' }}>
-                    Ketuk untuk ganti status
-                  </span>
+              {/* 1-Tap Status Brush */}
+              <div className="ac-brush-wrap">
+                <div className="ac-brush-head">
+                  <span>Mode Ketuk (1-Tap)</span>
+                  <span>Pilih status lalu ketuk pertemuan</span>
                 </div>
-
-                <div className="meetings-grid-16">
-                  {Array.from({ length: totalMeetings }, (_, i) => i + 1).map((num) => {
-                    const record = recordedAttendance.find(a => a.meeting === num);
-                    const status = record?.status || 'unrecorded';
-
-                    let statusLabel = 'Belum';
-                    if (status === 'present') statusLabel = 'Hadir';
-                    else if (status === 'permission') statusLabel = 'Izin';
-                    else if (status === 'sick') statusLabel = 'Sakit';
-                    else if (status === 'absent') statusLabel = 'Alpa';
-
+                <div className="ac-brush-row">
+                  {BRUSH_OPTIONS.map((key) => {
+                    const meta = ATTENDANCE_STATUS_META[key];
+                    const isActive = activeBrush === key;
                     return (
                       <button
-                        key={num}
+                        key={key}
                         type="button"
-                        className={`meeting-tile ${status}`}
-                        onClick={() => {
-                          const next =
-                            status === 'unrecorded' ? 'present' :
-                            status === 'present' ? 'permission' :
-                            status === 'permission' ? 'sick' :
-                            status === 'sick' ? 'absent' : 'unrecorded';
-                          updateAttendance(currentCourse.id, num, next);
+                        className={`ac-brush-btn ${isActive ? 'active' : ''}`}
+                        style={{
+                          '--brush-color': meta.color,
+                          '--brush-bg': meta.bg
                         }}
+                        onClick={() => setActiveBrush(key)}
                       >
-                        <span className="meeting-tile-num">P-{num}</span>
-                        <span className="meeting-tile-status">{statusLabel}</span>
+                        <span className="ac-brush-dot" style={{ backgroundColor: meta.color }} />
+                        <span>{meta.label}</span>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Tips Banner */}
-              <div
-                style={{
-                  background: '#EFF6FF',
-                  border: '1px solid #BFDBFE',
-                  borderRadius: '14px',
-                  padding: '10px 14px',
-                  fontSize: '11px',
-                  color: '#1E40AF',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  lineHeight: '1.4'
-                }}
-              >
-                <AlertTriangle size={15} style={{ flexShrink: 0, color: '#2563EB' }} />
-                <span>
-                  Ketuk angka pertemuan untuk rotasi: <strong>Belum → Hadir → Izin → Sakit → Alpa → Reset</strong>. Kehadiran minimal 75% wajib untuk UAS.
-                </span>
+              {/* 16 Meetings Grid */}
+              <div className="ac-meetings-grid cols-8">
+                {Array.from({ length: 16 }, (_, i) => i + 1).map((num) => {
+                  const rec = stats.recorded.find((a) => Number(a.meeting) === num);
+                  const st = rec?.status || 'unrecorded';
+                  const stMeta = ATTENDANCE_STATUS_META[st] || ATTENDANCE_STATUS_META.unrecorded;
+
+                  return (
+                    <button
+                      key={num}
+                      type="button"
+                      className={`ac-meeting-cell ${st}`}
+                      onClick={() => handleMeetingTap(num, st)}
+                      title={`Pertemuan ${num}: ${st === 'unrecorded' ? 'Belum diisi' : stMeta.label}`}
+                    >
+                      <strong>P-{num}</strong>
+                      <span>{st === 'unrecorded' ? 'Belum' : stMeta.label}</span>
+                    </button>
+                  );
+                })}
               </div>
-            </div>
+            </>
           )}
 
           {/* TAB 2: TUGAS KULIAH */}
           {activeSubTab === 'tasks' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <>
+              <div className="ac-filter-bar">
                 <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748B' }}>
-                  {courseAssignments.filter(a => a.status === 'completed').length} dari {courseAssignments.length} tugas selesai
+                  {courseAssignments.filter((a) => a.status === 'completed').length} dari{' '}
+                  {courseAssignments.length} tugas selesai
                 </span>
                 <button
                   type="button"
-                  onClick={() => setIsAddingTask(!isAddingTask)}
-                  style={{
-                    background: '#1665D8',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '10px',
-                    padding: '6px 12px',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px'
-                  }}
+                  className={isAddingTask ? 'fn-outline-btn' : 'fn-primary-btn'}
+                  style={{ height: '32px', padding: '0 12px', fontSize: '12px' }}
+                  onClick={() => setIsAddingTask((p) => !p)}
                 >
-                  <Plus size={13} /> {isAddingTask ? 'Tutup Form' : 'Tambah Tugas'}
+                  <Plus size={13} />
+                  <span>{isAddingTask ? 'Tutup Form' : 'Tambah Tugas'}</span>
                 </button>
               </div>
 
-              {/* Inline Add Task Form */}
               {isAddingTask && (
                 <form
                   onSubmit={handleCreateTask}
                   style={{
                     background: '#F8FAFC',
-                    border: '1px solid #CBD5E1',
-                    borderRadius: '16px',
-                    padding: '14px',
+                    border: '1px solid #DBEAFE',
+                    borderRadius: '14px',
+                    padding: '13px',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '10px'
                   }}
                 >
-                  <div style={{ fontSize: '12px', fontWeight: 800, color: '#0F172A' }}>
-                    Tambah Tugas Baru
-                  </div>
                   <input
                     type="text"
                     required
-                    placeholder="Judul Tugas (misal: Laporan Praktikum)"
-                    className="input-field"
+                    placeholder="Judul tugas (cth: Laporan Praktikum Modul 3)"
+                    className="fn-input"
                     value={taskForm.title}
                     onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })}
                   />
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                    <div>
-                      <label className="input-label">Deadline</label>
+                  <div className="fn-form-row-2">
+                    <div className="fn-field">
+                      <label className="fn-field-label">Tenggat</label>
                       <input
                         type="datetime-local"
                         required
-                        className="input-field"
+                        className="fn-input"
                         value={taskForm.deadline}
                         onChange={(e) => setTaskForm({ ...taskForm, deadline: e.target.value })}
                       />
                     </div>
-                    <div>
-                      <label className="input-label">Prioritas</label>
+                    <div className="fn-field">
+                      <label className="fn-field-label">Prioritas</label>
                       <select
-                        className="input-field"
+                        className="fn-input"
                         value={taskForm.priority}
                         onChange={(e) => setTaskForm({ ...taskForm, priority: e.target.value })}
                       >
-                        <option value="high">🔥 Tinggi</option>
-                        <option value="medium">⚡ Sedang</option>
-                        <option value="low">🌱 Santai</option>
+                        <option value="high">Tinggi (Mendesak)</option>
+                        <option value="medium">Sedang</option>
+                        <option value="low">Santai</option>
                       </select>
                     </div>
                   </div>
                   <input
                     type="text"
-                    placeholder="Catatan pengerjaan (opsional)"
-                    className="input-field"
+                    placeholder="Catatan singkat pengerjaan (opsional)"
+                    className="fn-input"
                     value={taskForm.description}
                     onChange={(e) => setTaskForm({ ...taskForm, description: e.target.value })}
                   />
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
                     <button
                       type="button"
+                      className="fn-outline-btn"
                       onClick={() => setIsAddingTask(false)}
-                      className="btn-secondary"
-                      style={{ width: 'auto', padding: '6px 14px', fontSize: '12px' }}
                     >
                       Batal
                     </button>
-                    <button
-                      type="submit"
-                      className="btn-primary"
-                      style={{ width: 'auto', padding: '6px 16px', fontSize: '12px' }}
-                    >
-                      Simpan Tugas
+                    <button type="submit" className="fn-primary-btn">
+                      <Check size={14} />
+                      <span>Simpan Tugas</span>
                     </button>
                   </div>
                 </form>
               )}
 
-              {/* Task Items */}
               {courseAssignments.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '30px 16px', color: '#64748B', fontSize: '12px', border: '1px dashed #CBD5E1', borderRadius: '16px' }}>
-                  Belum ada tugas untuk mata kuliah ini. Santai dulu! ☕
+                <div className="fn-bills-empty compact">
+                  <div className="fn-bills-empty-icon">
+                    <CheckSquare size={20} />
+                  </div>
+                  <h4>Belum Ada Tugas</h4>
+                  <p>Semua tugas untuk mata kuliah ini sudah beres atau belum ada jadwal tugas baru.</p>
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {courseAssignments.map(asg => {
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
+                  {courseAssignments.map((asg) => {
                     const isCompleted = asg.status === 'completed';
-                    const deadlineDate = new Date(asg.deadline);
-                    const formatted = deadlineDate.toLocaleDateString('id-ID', {
-                      day: 'numeric',
-                      month: 'short',
-                      hour: '2-digit',
-                      minute: '2-digit'
-                    });
+                    const dl = getDeadlineMeta(asg.deadline, isCompleted);
 
                     return (
                       <div
                         key={asg.id}
-                        className="card-standard"
-                        style={{
-                          padding: '12px 14px',
-                          display: 'flex',
-                          alignItems: 'flex-start',
-                          gap: '12px',
-                          background: isCompleted ? '#F8FAFC' : '#FFFFFF',
-                          opacity: isCompleted ? 0.7 : 1
-                        }}
+                        className={`ac-task-card ${isCompleted ? 'is-done' : `tone-${dl.tone}`}`}
                       >
                         <button
                           type="button"
+                          className={`ac-task-check ${isCompleted ? 'checked' : ''}`}
                           onClick={() => toggleAssignmentStatus(asg.id)}
-                          style={{
-                            width: '22px',
-                            height: '22px',
-                            borderRadius: '7px',
-                            border: isCompleted ? 'none' : '2px solid #CBD5E1',
-                            background: isCompleted ? '#10B981' : '#FFFFFF',
-                            color: 'white',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '12px',
-                            fontWeight: 800,
-                            flexShrink: 0,
-                            marginTop: '2px'
-                          }}
+                          aria-label={isCompleted ? 'Tandai belum selesai' : 'Tandai selesai'}
                         >
-                          {isCompleted && '✓'}
+                          {isCompleted && <Check size={13} strokeWidth={3} />}
                         </button>
 
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-                            <span
-                              style={{
-                                fontSize: '13px',
-                                fontWeight: 700,
-                                color: '#0F172A',
-                                textDecoration: isCompleted ? 'line-through' : 'none'
-                              }}
-                            >
-                              {asg.title}
-                            </span>
-                            <span className={`priority-tag ${asg.priority}`} style={{ fontSize: '10px', padding: '2px 8px' }}>
-                              {asg.priority === 'high' ? 'Tinggi' : (asg.priority === 'medium' ? 'Sedang' : 'Santai')}
+                        <div className="ac-task-body">
+                          <div className="ac-task-top">
+                            <h4 className="ac-task-title">{asg.title}</h4>
+                            <span className={`priority-tag ${asg.priority}`}>
+                              {asg.priority === 'high'
+                                ? 'Tinggi'
+                                : asg.priority === 'medium'
+                                ? 'Sedang'
+                                : 'Santai'}
                             </span>
                           </div>
 
-                          {asg.description && (
-                            <p style={{ fontSize: '11px', color: '#64748B', marginTop: '4px' }}>
-                              {asg.description}
-                            </p>
-                          )}
+                          {asg.description && <p className="ac-task-desc">{asg.description}</p>}
 
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px', paddingTop: '6px', borderTop: '1px solid #F1F5F9', fontSize: '11px' }}>
-                            <span style={{ color: '#DC2626', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                              <Clock size={12} /> {formatted}
+                          <div className="ac-task-foot">
+                            <span className={`ac-deadline-pill ${dl.tone}`}>
+                              <Clock size={11} />
+                              <span>
+                                {isCompleted ? `Selesai · ${dl.formatted}` : `${dl.label} · ${dl.formatted}`}
+                              </span>
                             </span>
                             <button
                               type="button"
+                              className="fn-icon-del-btn"
                               onClick={() => {
                                 if (window.confirm(`Hapus tugas "${asg.title}"?`)) {
                                   deleteAssignment(asg.id);
                                 }
                               }}
-                              style={{ background: 'none', border: 'none', color: '#94A3B8', cursor: 'pointer', padding: '4px' }}
-                              title="Hapus Tugas"
+                              title="Hapus tugas"
                             >
-                              <Trash2 size={13} />
+                              <Trash2 size={14} />
                             </button>
                           </div>
                         </div>
@@ -596,222 +628,194 @@ export default function CourseDetailModal({
                   })}
                 </div>
               )}
-            </div>
+            </>
           )}
 
-          {/* TAB 3: CATATAN MATERI */}
+          {/* TAB 3: CATATAN MATERI (Canonical Schema: weekNumber, topic, content, materialUrl) */}
           {activeSubTab === 'notes' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <>
+              <div className="ac-filter-bar">
                 <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748B' }}>
-                  {courseNotes.length} Catatan Tersimpan
+                  {courseNotes.length} catatan tersimpan
                 </span>
                 <button
                   type="button"
-                  onClick={() => setIsAddingNote(!isAddingNote)}
-                  style={{
-                    background: '#1665D8',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '10px',
-                    padding: '6px 12px',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px'
-                  }}
+                  className={isAddingNote ? 'fn-outline-btn' : 'fn-primary-btn'}
+                  style={{ height: '32px', padding: '0 12px', fontSize: '12px' }}
+                  onClick={() => setIsAddingNote((p) => !p)}
                 >
-                  <Plus size={13} /> {isAddingNote ? 'Tutup Form' : 'Tambah Catatan'}
+                  <Plus size={13} />
+                  <span>{isAddingNote ? 'Tutup Form' : 'Tulis Catatan'}</span>
                 </button>
               </div>
 
-              {/* Inline Add Note Form */}
               {isAddingNote && (
                 <form
                   onSubmit={handleCreateNote}
                   style={{
                     background: '#F8FAFC',
-                    border: '1px solid #CBD5E1',
-                    borderRadius: '16px',
-                    padding: '14px',
+                    border: '1px solid #DBEAFE',
+                    borderRadius: '14px',
+                    padding: '13px',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '10px'
                   }}
                 >
-                  <div style={{ fontSize: '12px', fontWeight: 800, color: '#0F172A' }}>
-                    Tambah Catatan Materi
+                  <div className="fn-qa-note-row">
+                    <div className="fn-field">
+                      <label className="fn-field-label">Minggu</label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="16"
+                        className="fn-input"
+                        value={noteForm.weekNumber}
+                        onChange={(e) => setNoteForm({ ...noteForm, weekNumber: e.target.value })}
+                      />
+                    </div>
+                    <div className="fn-field">
+                      <label className="fn-field-label">Topik Materi</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="cth: Rangkuman Normalisasi Basis Data"
+                        className="fn-input"
+                        value={noteForm.topic}
+                        onChange={(e) => setNoteForm({ ...noteForm, topic: e.target.value })}
+                      />
+                    </div>
                   </div>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Topik / Judul Materi (misal: Rangkuman UTS)"
-                    className="input-field"
-                    value={noteForm.topic}
-                    onChange={(e) => setNoteForm({ ...noteForm, topic: e.target.value })}
-                  />
-                  <input
-                    type="url"
-                    placeholder="Tautan Google Drive / Dokumen (opsional)"
-                    className="input-field"
-                    value={noteForm.driveUrl}
-                    onChange={(e) => setNoteForm({ ...noteForm, driveUrl: e.target.value })}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Tag materi (misal: #UTS #Pertemuan3)"
-                    className="input-field"
-                    value={noteForm.tags}
-                    onChange={(e) => setNoteForm({ ...noteForm, tags: e.target.value })}
-                  />
-                  <textarea
-                    rows={2}
-                    placeholder="Rangkuman poin penting materi..."
-                    className="input-field"
-                    value={noteForm.summary}
-                    onChange={(e) => setNoteForm({ ...noteForm, summary: e.target.value })}
-                  />
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
+                  <div className="fn-field">
+                    <label className="fn-field-label">Ringkasan Materi</label>
+                    <textarea
+                      placeholder="Catat poin penting materi atau rangkuman ujian..."
+                      className="fn-input fn-qa-textarea tall"
+                      value={noteForm.content}
+                      onChange={(e) => setNoteForm({ ...noteForm, content: e.target.value })}
+                    />
+                  </div>
+                  <div className="fn-field">
+                    <label className="fn-field-label">
+                      <span>Tautan Drive / Materi</span>
+                      <span className="fn-field-optional">Opsional</span>
+                    </label>
+                    <input
+                      type="url"
+                      placeholder="https://drive.google.com/..."
+                      className="fn-input"
+                      value={noteForm.materialUrl}
+                      onChange={(e) => setNoteForm({ ...noteForm, materialUrl: e.target.value })}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
                     <button
                       type="button"
+                      className="fn-outline-btn"
                       onClick={() => setIsAddingNote(false)}
-                      className="btn-secondary"
-                      style={{ width: 'auto', padding: '6px 14px', fontSize: '12px' }}
                     >
                       Batal
                     </button>
-                    <button
-                      type="submit"
-                      className="btn-primary"
-                      style={{ width: 'auto', padding: '6px 16px', fontSize: '12px' }}
-                    >
-                      Simpan Catatan
+                    <button type="submit" className="fn-primary-btn">
+                      <Check size={14} />
+                      <span>Simpan Catatan</span>
                     </button>
                   </div>
                 </form>
               )}
 
-              {/* Notes List */}
               {courseNotes.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '30px 16px', color: '#64748B', fontSize: '12px', border: '1px dashed #CBD5E1', borderRadius: '16px' }}>
-                  Belum ada rangkuman atau catatan untuk mata kuliah ini.
+                <div className="fn-bills-empty compact">
+                  <div className="fn-bills-empty-icon">
+                    <FileText size={20} />
+                  </div>
+                  <h4>Belum Ada Catatan</h4>
+                  <p>Simpan ringkasan materi atau link Drive pertemuan agar mudah dicari saat UTS/UAS.</p>
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {courseNotes.map(n => (
-                    <div key={n.id} className="card-standard" style={{ padding: '14px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-                        <span style={{ fontSize: '13px', fontWeight: 800, color: '#0F172A' }}>
-                          {n.topic}
-                        </span>
+                  {courseNotes.map((n) => (
+                    <div key={n.id} className="ac-note-card">
+                      <div className="ac-note-head">
+                        <div className="ac-note-badges">
+                          <span className="ac-note-week-pill">Minggu {n.weekNumber}</span>
+                        </div>
                         <button
                           type="button"
+                          className="fn-icon-del-btn"
                           onClick={() => {
                             if (window.confirm(`Hapus catatan "${n.topic}"?`)) {
                               deleteCourseNote(n.id);
                             }
                           }}
-                          style={{ background: 'none', border: 'none', color: '#94A3B8', cursor: 'pointer', padding: '4px' }}
-                          title="Hapus Catatan"
+                          title="Hapus catatan"
                         >
-                          <Trash2 size={13} />
+                          <Trash2 size={14} />
                         </button>
                       </div>
 
-                      {n.summary && (
-                        <p style={{ fontSize: '12px', color: '#475569', marginTop: '6px', background: '#F8FAFC', padding: '8px 10px', borderRadius: '8px', lineHeight: '1.4' }}>
-                          {n.summary}
-                        </p>
-                      )}
+                      <h4 className="ac-note-title">{n.topic}</h4>
 
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', paddingTop: '6px', borderTop: '1px solid #F1F5F9', fontSize: '11px' }}>
-                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                          {Array.isArray(n.tags) ? n.tags.map((t, idx) => (
-                            <span key={idx} style={{ background: '#EFF6FF', color: '#1665D8', padding: '2px 7px', borderRadius: '6px', fontWeight: 700 }}>
-                              {t}
-                            </span>
-                          )) : (
-                            <span style={{ background: '#EFF6FF', color: '#1665D8', padding: '2px 7px', borderRadius: '6px', fontWeight: 700 }}>
-                              #Materi
-                            </span>
-                          )}
-                        </div>
+                      {n.content && <p className="ac-note-preview">{n.content}</p>}
 
-                        {isSafeExternalUrl(n.driveUrl) && (
+                      {isSafeExternalUrl(n.materialUrl) && (
+                        <div className="ac-note-foot">
                           <a
-                            href={sanitizeUrl(n.driveUrl)}
+                            href={sanitizeUrl(n.materialUrl)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#1665D8', fontWeight: 700, textDecoration: 'none' }}
+                            className="ac-drive-link"
                           >
-                            <ExternalLink size={12} /> Buka Drive
+                            <ExternalLink size={12} />
+                            <span>Buka Folder / Drive Materi</span>
                           </a>
-                        )}
-                      </div>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
               )}
-            </div>
+            </>
           )}
 
           {/* TAB 4: NILAI AKHIR & IPS */}
           {activeSubTab === 'grade' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div
-                style={{
-                  background: 'linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%)',
-                  border: '1px solid #BFDBFE',
-                  borderRadius: '16px',
-                  padding: '14px'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#1E40AF', fontWeight: 800, fontSize: '13px' }}>
-                  <Award size={16} /> Integrasi Rekap Nilai Akademik
-                </div>
-                <p style={{ fontSize: '12px', color: '#1E3A8A', marginTop: '4px', lineHeight: '1.45' }}>
-                  Nilai yang kamu pilih di sini akan otomatis disinkronkan ke rekapitulasi nilai <strong>Semester {currentCourse.semester}</strong> dan langsung mengkalkulasi <strong>IPS & IPK Kumulatif</strong> kamu secara *real-time*!
-                </p>
+            <>
+              <div className="fn-qa-info-strip">
+                <Award size={15} style={{ flexShrink: 0 }} />
+                <span>
+                  Nilai akhir otomatis disinkronkan ke <strong>Semester {courseSemester}</strong> dan langsung menghitung <strong>IPS &amp; IPK Kumulatif</strong>.
+                </span>
               </div>
 
-              {/* Status Card */}
-              <div className="card-standard" style={{ padding: '14px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
-                    Nilai Tercatat Saat Ini
+              <div className="ac-att-hero-card">
+                <div className="ac-att-hero-top" style={{ alignItems: 'center' }}>
+                  <div>
+                    <div className="ac-pulse-lbl">Nilai Tercatat</div>
+                    <div style={{ fontSize: '12px', color: '#475569', marginTop: '3px' }}>
+                      Bobot <strong>{currentCourse.sks || 3} SKS</strong> · Semester{' '}
+                      <strong>{courseSemester}</strong>
+                    </div>
                   </div>
-                  <div style={{ fontSize: '12px', color: '#334155', marginTop: '2px' }}>
-                    Bobot: <strong>{currentCourse.sks} SKS</strong> • Semester: <strong>{currentCourse.semester}</strong>
-                  </div>
-                </div>
-
-                <div>
                   {existingGradeRecord ? (
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
-                      <span style={{ fontSize: '28px', fontWeight: 900, color: '#1665D8' }}>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '5px' }}>
+                      <span style={{ fontSize: '28px', fontWeight: 800, color: '#1665D8' }}>
                         {existingGradeRecord.letter}
                       </span>
                       <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748B' }}>
-                        ({existingGradeRecord.point.toFixed(2)})
+                        ({Number(existingGradeRecord.point).toFixed(2)})
                       </span>
                     </div>
                   ) : (
-                    <span style={{ background: '#FEF3C7', color: '#B45309', padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800 }}>
-                      Belum Dinilai
-                    </span>
+                    <span className="ac-alpa-quota-pill warn">Belum Dinilai</span>
                   )}
                 </div>
               </div>
 
-              {/* Grade Selector Grid */}
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: '#1E293B', marginBottom: '8px' }}>
-                  Pilih Nilai Akhir:
-                </label>
+              <div className="fn-field">
+                <label className="fn-field-label">Pilih Nilai Akhir</label>
                 <div className="grade-selector-grid">
-                  {GRADE_OPTIONS.map(opt => {
+                  {GRADE_OPTIONS.map((opt) => {
                     const isSelected = selectedGrade === opt.letter;
                     return (
                       <button
@@ -821,7 +825,7 @@ export default function CourseDetailModal({
                         onClick={() => setSelectedGrade(opt.letter)}
                       >
                         <div className="grade-choice-letter">{opt.letter}</div>
-                        <div className="grade-choice-point">Bobot: {opt.point.toFixed(2)}</div>
+                        <div className="grade-choice-point">{opt.point.toFixed(2)}</div>
                         <div className="grade-choice-desc">{opt.label}</div>
                       </button>
                     );
@@ -831,13 +835,14 @@ export default function CourseDetailModal({
 
               <button
                 type="button"
+                className="fn-primary-btn"
+                style={{ width: '100%', justifyContent: 'center', height: '42px' }}
                 onClick={handleSaveGrade}
-                className="btn-primary"
-                style={{ marginTop: '6px' }}
               >
-                <CheckCircle2 size={16} /> Simpan Nilai & Sinkronkan ke IPS
+                <CheckCircle2 size={15} />
+                <span>Simpan Nilai &amp; Sinkronkan ke IPS</span>
               </button>
-            </div>
+            </>
           )}
         </div>
       </div>

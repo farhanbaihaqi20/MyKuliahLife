@@ -8,7 +8,8 @@ import {
   MapPin,
   RefreshCw,
   Fuel,
-  Zap
+  Zap,
+  ArrowUpRight
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { maskMoney } from '../../utils/formatters';
@@ -342,19 +343,24 @@ export const FuelDashboard = ({ onBack }) => {
         </div>
       </div>
 
-      {/* ROW 2: FULL-WIDTH LIVE HARGA PERTAMINA STRIP */}
+      {/* ROW 2: MODERN UNIFIED LIVE HARGA PERTAMINA BOARD (ZERO LEFT-BORDER SLOP) */}
       <section className="fn-fuel-prices-card">
         <div className="fn-fuel-prices-head">
           <div className="fn-fuel-prices-title-wrap">
-            <span className="live-pulse-dot" />
             <img
               src="/assets/icons/pertamina-emblem.svg"
               alt="Pertamina"
               className="fuel-pertamina-card-logo"
             />
             <div>
-              <h3>Live Harga Pertamina</h3>
-              <p>Ketuk jenis BBM untuk langsung mencatat pengisian</p>
+              <div className="fn-fuel-prices-title-line">
+                <h3>Harga BBM Pertamina</h3>
+                <span className="fn-fuel-live-badge">
+                  <span className="live-pulse-dot" />
+                  Live
+                </span>
+              </div>
+              <p>Pilih jenis BBM untuk langsung mencatat pengisian</p>
             </div>
           </div>
 
@@ -382,36 +388,52 @@ export const FuelDashboard = ({ onBack }) => {
           </div>
         </div>
 
-        <div className="fn-fuel-prices-grid">
-          {livePrices.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="fn-fuel-price-tile"
-              style={{ '--fuel-accent': item.color }}
-              onClick={() => handleOpenLogModal(item.id)}
-              title={`Catat pengisian ${item.name}`}
-            >
-              <div className="fn-fuel-price-tile-top">
-                <span className="fn-fuel-price-name">{item.name}</span>
-                <span
-                  className="fn-fuel-price-ron"
-                  style={{ color: item.color, backgroundColor: `${item.color}16` }}
-                >
-                  {item.ron}
-                </span>
-              </div>
-              <div className="fn-fuel-price-tile-bot">
-                <span className="fn-fuel-price-amt">
-                  <small>Rp</small> {Number(item.price).toLocaleString('id-ID')}
-                  <span className="unit">/L</span>
-                </span>
-                <span className="fn-fuel-price-cta" style={{ color: item.color }}>
-                  + Isi
-                </span>
-              </div>
-            </button>
-          ))}
+        <div className="fn-fuel-price-board">
+          {livePrices.map((item) => {
+            const isRecentFuel = telemetry.latestLog?.fuelType === item.id;
+            const tankCap = Number(fuelSettings?.tankCapacity) || 4.2;
+            const fullTankEst = Math.round((tankCap * Number(item.price || 0)) / 1000);
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`fn-fuel-price-cell ${isRecentFuel ? 'is-recent' : ''}`}
+                style={{ '--fuel-accent': item.color }}
+                onClick={() => handleOpenLogModal(item.id)}
+                title={`Catat pengisian ${item.name}`}
+              >
+                <div className="fn-fuel-cell-top">
+                  <div className="fn-fuel-cell-name-group">
+                    <span className="fn-fuel-cell-dot" style={{ backgroundColor: item.color }} />
+                    <span className="fn-fuel-cell-name">{item.name}</span>
+                  </div>
+                  <span className="fn-fuel-cell-ron">{item.ron}</span>
+                </div>
+
+                <div className="fn-fuel-cell-price-row">
+                  <span className="fn-fuel-cell-rp">Rp</span>
+                  <strong className="fn-fuel-cell-num">
+                    {Number(item.price).toLocaleString('id-ID')}
+                  </strong>
+                  <span className="fn-fuel-cell-unit">/L</span>
+                </div>
+
+                <div className="fn-fuel-cell-foot">
+                  <span className="fn-fuel-cell-est">
+                    {isRecentFuel ? (
+                      <span className="fn-fuel-used-tag">Terakhir dipakai</span>
+                    ) : (
+                      <>Full {tankCap}L ≈ {fullTankEst}rb</>
+                    )}
+                  </span>
+                  <span className="fn-fuel-cell-go" aria-hidden="true">
+                    <ArrowUpRight size={14} />
+                  </span>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </section>
 
