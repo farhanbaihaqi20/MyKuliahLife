@@ -544,7 +544,24 @@ export const AppProvider = ({ children }) => {
                 },
                 accounts: rawCloudData.accounts && rawCloudData.accounts.length > 0 ? rawCloudData.accounts : prev.accounts,
                 transactions: rawCloudData.transactions && rawCloudData.transactions.length > 0 ? rawCloudData.transactions : prev.transactions,
-                bills: rawCloudData.bills && rawCloudData.bills.length > 0 ? rawCloudData.bills : prev.bills,
+                bills:
+                  rawCloudData.bills && rawCloudData.bills.length > 0
+                    ? rawCloudData.bills.map((cb) => {
+                        const localMatch = (prev.bills || []).find((lb) => lb.id === cb.id);
+                        return {
+                          ...cb,
+                          title: cb.title || cb.name,
+                          ...(localMatch && cb.isPaid
+                            ? {
+                                paidAt: localMatch.paidAt || null,
+                                paidAccountName: localMatch.paidAccountName || null,
+                                paidAmount: localMatch.paidAmount || null,
+                                paidTransactionId: localMatch.paidTransactionId || null
+                              }
+                            : {})
+                        };
+                      })
+                    : prev.bills,
                 savingsTargets: rawCloudData.savingsTargets && rawCloudData.savingsTargets.length > 0 ? rawCloudData.savingsTargets : prev.savingsTargets
               };
 
@@ -1375,12 +1392,33 @@ export const AppProvider = ({ children }) => {
         }
       }
 
+      let updatedBills = prev.bills || [];
+      const linkedBill = updatedBills.find((b) => b.paidTransactionId && String(b.paidTransactionId) === String(txId));
+      if (linkedBill) {
+        updatedBills = updatedBills.map((b) =>
+          b.id === linkedBill.id
+            ? {
+                ...b,
+                isPaid: false,
+                paidAt: null,
+                paidAccountName: null,
+                paidAmount: null,
+                paidTransactionId: null
+              }
+            : b
+        );
+        if (user?.id) {
+          cloudService.toggleBill(linkedBill.id, false).catch((err) => console.warn(err));
+        }
+      }
+
       finalAccounts = updatedAccounts;
 
       const nextData = {
         ...prev,
         accounts: updatedAccounts,
         debts: updatedDebts,
+        bills: updatedBills,
         transactions: (prev.transactions || []).filter(t => String(t.id) !== String(txId))
       };
 
@@ -1525,18 +1563,139 @@ export const AppProvider = ({ children }) => {
   // --- BILLS CRUD ---
   const addBill = (bill) => {
     const billId = generateUUID();
+    const cleanTitle = (bill.title || bill.name || '').trim();
     const newBill = {
       id: billId,
       ...bill,
+      title: cleanTitle,
+      name: cleanTitle,
       amount: Number(bill.amount),
       isPaid: false
     };
     setData(prev => ({
       ...prev,
-      bills: [newBill, ...prev.bills]
+      bills: [newBill, ...(prev.bills || [])]
     }));
     if (user?.id) {
       cloudService.insertBill(user.id, newBill);
+    }
+  };
+
+  const editBill = (billId, updates) => {
+    const cleanTitle =
+      updates.title !== undefined || updates.name !== undefined
+        ? (updates.title || updates.name || '').trim()
+        : undefined;
+
+    setData(prev => ({
+      ...prev,
+      bills: (prev.bills || []).map(b => {
+        if (b.id !== billId) return b;
+        return {
+          ...b,
+          ...updates,
+          ...(cleanTitle !== undefined ? { title: cleanTitle, name: cleanTitle } : {}),
+          ...(updates.amount !== undefined ? { amount: Number(updates.amount) } : {})
+        };
+      })
+    }));
+
+    if (user?.id) {
+      cloudService.updateBill(billId, {
+        ...updates,
+        ...(cleanTitle !== undefined ? { title: cleanTitle } : {})
+      });
+    }
+  };
+
+  const payBill = async (billId, options = {}) => {
+    const targetBill = (data.bills || []).find(b => b.id === billId);
+    if (!targetBill) return null;
+
+    const {
+      accountName,
+      amount = targetBill.amount,
+      date = getLocalDateString(),
+      category = 'Tagihan & utilitas',
+      note = '',
+      recordTransaction = true
+    } = options;
+
+    const payAmount = Number(amount) || Number(targetBill.amount) || 0;
+    const billTitle = targetBill.title || targetBill.name || 'Tagihan';
+    let createdTx = null;
+
+    if (recordTransaction && accountName) {
+      const txNote = note.trim()
+        ? note.trim()
+        : `Pembayaran tagihan ${billTitle}${targetBill.category ? ` (${targetBill.category})` : ''}`;
+
+      createdTx = await addTransaction({
+        type: 'expense',
+        category: category || 'Tagihan & utilitas',
+        amount: payAmount,
+        accountName,
+        date,
+        merchant: billTitle,
+        note: txNote,
+        icon: '🧾'
+      });
+    }
+
+    setData(prev => ({
+      ...prev,
+      bills: (prev.bills || []).map(b => {
+        if (b.id !== billId) return b;
+        return {
+          ...b,
+          isPaid: true,
+          paidAt: date,
+          paidAccountName: recordTransaction ? accountName || null : null,
+          paidAmount: payAmount,
+          paidTransactionId: createdTx?.id || null
+        };
+      })
+    }));
+
+    if (user?.id) {
+      cloudService.toggleBill(billId, true);
+    }
+
+    return createdTx;
+  };
+
+  const unpayBill = async (billId, { rollbackTransaction = true } = {}) => {
+    const targetBill = (data.bills || []).find(b => b.id === billId);
+    if (!targetBill) return;
+
+    const linkedTxId = targetBill.paidTransactionId;
+    const hasLinkedTx =
+      Boolean(linkedTxId) &&
+      (data.transactions || []).some(t => String(t.id) === String(linkedTxId));
+
+    if (rollbackTransaction && hasLinkedTx) {
+      // deleteTransaction automatically clears bill's paid state & refunds wallet balance
+      await deleteTransaction(linkedTxId, true);
+      return;
+    }
+
+    setData(prev => ({
+      ...prev,
+      bills: (prev.bills || []).map(b => {
+        if (b.id !== billId) return b;
+        return {
+          ...b,
+          isPaid: false,
+          paidAt: null,
+          paidAccountName: null,
+          paidAmount: null,
+          paidTransactionId: null
+        };
+      })
+    }));
+
+    if (user?.id) {
+      cloudService.toggleBill(billId, false);
     }
   };
 
@@ -1544,10 +1703,16 @@ export const AppProvider = ({ children }) => {
     let nextPaid = false;
     setData(prev => ({
       ...prev,
-      bills: prev.bills.map(b => {
+      bills: (prev.bills || []).map(b => {
         if (b.id === billId) {
           nextPaid = !b.isPaid;
-          return { ...b, isPaid: nextPaid };
+          return {
+            ...b,
+            isPaid: nextPaid,
+            ...(nextPaid
+              ? { paidAt: getLocalDateString(), paidAmount: Number(b.amount) || 0 }
+              : { paidAt: null, paidAccountName: null, paidAmount: null, paidTransactionId: null })
+          };
         }
         return b;
       })
@@ -1560,7 +1725,7 @@ export const AppProvider = ({ children }) => {
   const deleteBill = (billId) => {
     setData(prev => ({
       ...prev,
-      bills: prev.bills.filter(b => b.id !== billId)
+      bills: (prev.bills || []).filter(b => b.id !== billId)
     }));
     if (user?.id) {
       cloudService.deleteBill(billId);
@@ -3365,6 +3530,9 @@ export const AppProvider = ({ children }) => {
         deleteTransaction,
         updateBudget,
         addBill,
+        editBill,
+        payBill,
+        unpayBill,
         toggleBillPaid,
         deleteBill,
         addSavingsTarget,

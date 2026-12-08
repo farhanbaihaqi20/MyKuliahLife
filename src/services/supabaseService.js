@@ -745,6 +745,7 @@ export const dataSyncService = {
         bills: (billsRes.data || []).map(b => ({
           id: b.id,
           name: b.name,
+          title: b.name,
           amount: Number(b.amount),
           dueDate: b.due_date,
           category: b.category,
@@ -1388,6 +1389,26 @@ export const cloudService = {
       if (error) console.error('Cloud insert bill error:', error);
     } catch (e) {
       console.error('Catch insertBill:', e);
+    }
+  },
+
+  async updateBill(billId, updates) {
+    if (!isSupabaseConfigured() || !supabase || !billId) return;
+    try {
+      const payload = {};
+      if (updates.title !== undefined || updates.name !== undefined) {
+        payload.name = updates.title || updates.name;
+      }
+      if (updates.amount !== undefined) payload.amount = Number(updates.amount);
+      if (updates.dueDate !== undefined) payload.due_date = updates.dueDate;
+      if (updates.category !== undefined) payload.category = updates.category;
+      if (updates.isPaid !== undefined) payload.is_paid = Boolean(updates.isPaid);
+      if (Object.keys(payload).length === 0) return;
+
+      const { error } = await supabase.from('bills').update(payload).eq('id', billId);
+      if (error) console.error('Cloud update bill error:', error);
+    } catch (e) {
+      console.error('Catch updateBill:', e);
     }
   },
 

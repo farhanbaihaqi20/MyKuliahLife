@@ -11,6 +11,9 @@ import { HistoryFilterModal, HistoryPeriodModal, getPeriodDateBounds, formatPeri
 import { CategoryDetailModal } from '../components/finance/CategoryDetailModal';
 import { BudgetSettingsModal } from '../components/finance/BudgetSettingsModal';
 import { FinancialStatementModal } from '../components/finance/FinancialStatementModal';
+import { PayBillModal } from '../components/finance/PayBillModal';
+import { BillFormModal } from '../components/finance/BillFormModal';
+import { BillPaidDetailModal } from '../components/finance/BillPaidDetailModal';
 import { CategoryIcon } from '../components/common/CategoryIcon';
 import { MascotEmptyState } from '../components/common/MascotEmptyState';
 import { getAccountTypeIcon, getAccountBrandInfo, COLOR_SWATCHES } from '../utils/accountBrand';
@@ -64,6 +67,9 @@ export const FinanceView = () => {
     financialCycle,
     toggleBillPaid,
     addBill,
+    editBill,
+    payBill,
+    unpayBill,
     deleteBill,
     addSavingsTarget,
     depositToTarget,
@@ -122,12 +128,12 @@ export const FinanceView = () => {
   const [newTargetAmount, setNewTargetAmount] = useState('');
   const [newTargetDeadline, setNewTargetDeadline] = useState('');
 
-  // Bill Form modal
+  // Bill Form, Pay & Paid-Detail modals + Filter
   const [isAddBillOpen, setIsAddBillOpen] = useState(false);
-  const [newBillTitle, setNewBillTitle] = useState('');
-  const [newBillAmount, setNewBillAmount] = useState('');
-  const [newBillDate, setNewBillDate] = useState('');
-  const [newBillCategory, setNewBillCategory] = useState('Kost & Rumah');
+  const [editingBill, setEditingBill] = useState(null);
+  const [payingBill, setPayingBill] = useState(null);
+  const [paidDetailBill, setPaidDetailBill] = useState(null);
+  const [billStatusFilter, setBillStatusFilter] = useState('all'); // 'all' | 'unpaid' | 'paid'
 
   // Account Form modals & Interactive Detail Modal
   const [selectedAccountDetail, setSelectedAccountDetail] = useState(null);
@@ -293,12 +299,67 @@ export const FinanceView = () => {
     return data.accounts || [];
   }, [data.accounts, accountTypeFilter, bankAccounts, ewalletAccounts, cashAccounts, otherAccounts]);
 
+  const getBillUrgency = (dueDateStr) => {
+    if (!dueDateStr) return { tone: 'scheduled', label: 'Terjadwal', diffDays: 9999 };
+    const parts = String(dueDateStr).split('-').map(Number);
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const due =
+      parts.length === 3 && !parts.some(isNaN)
+        ? new Date(parts[0], parts[1] - 1, parts[2])
+        : new Date(dueDateStr);
+    if (isNaN(due.getTime())) return { tone: 'scheduled', label: 'Terjadwal', diffDays: 9999 };
+    const diffDays = Math.round((due.getTime() - today.getTime()) / 86400000);
+    if (diffDays < 0) {
+      return { tone: 'overdue', label: `Terlewat ${Math.abs(diffDays)} hari`, diffDays };
+    }
+    if (diffDays === 0) {
+      return { tone: 'today', label: 'Jatuh Tempo Hari Ini', diffDays: 0 };
+    }
+    if (diffDays <= 7) {
+      return { tone: 'soon', label: `H-${diffDays} hari`, diffDays };
+    }
+    return { tone: 'scheduled', label: `H-${diffDays} hari`, diffDays };
+  };
+
   const unpaidBillsCount = useMemo(() => (data.bills || []).filter(b => !b.isPaid).length, [data.bills]);
   const unpaidBillsTotal = useMemo(
     () => (data.bills || []).filter(b => !b.isPaid).reduce((s, b) => s + (Number(b.amount) || 0), 0),
     [data.bills]
   );
   const paidBillsCount = useMemo(() => (data.bills || []).filter(b => b.isPaid).length, [data.bills]);
+  const paidBillsTotal = useMemo(
+    () => (data.bills || []).filter(b => b.isPaid).reduce((s, b) => s + (Number(b.paidAmount || b.amount) || 0), 0),
+    [data.bills]
+  );
+  const allBillsTotal = unpaidBillsTotal + paidBillsTotal;
+  const billsCompletionPct = useMemo(() => {
+    const total = (data.bills || []).length;
+    return total > 0 ? Math.round((paidBillsCount / total) * 100) : 0;
+  }, [data.bills, paidBillsCount]);
+
+  const sortedBills = useMemo(() => {
+    const list = [...(data.bills || [])];
+    return list.sort((a, b) => {
+      if (Boolean(a.isPaid) !== Boolean(b.isPaid)) {
+        return a.isPaid ? 1 : -1; // Unpaid always prioritized above Paid
+      }
+      const dateA = new Date(a.dueDate || '2099-12-31').getTime();
+      const dateB = new Date(b.dueDate || '2099-12-31').getTime();
+      return a.isPaid ? dateB - dateA : dateA - dateB;
+    });
+  }, [data.bills]);
+
+  const filteredBills = useMemo(() => {
+    if (billStatusFilter === 'unpaid') return sortedBills.filter(b => !b.isPaid);
+    if (billStatusFilter === 'paid') return sortedBills.filter(b => b.isPaid);
+    return sortedBills;
+  }, [sortedBills, billStatusFilter]);
+
+  const nextUrgentBill = useMemo(
+    () => sortedBills.find(b => !b.isPaid) || null,
+    [sortedBills]
+  );
 
   const totalTargetsCollected = useMemo(
     () => (data.savingsTargets || []).reduce((s, t) => s + (Number(t.currentAmount) || 0), 0),
@@ -349,23 +410,18 @@ export const FinanceView = () => {
     setNewTargetAmount('');
   };
 
-  const handleCreateBill = (e) => {
-    e.preventDefault();
-    const rawAmount = parseRupiahNumber(newBillAmount);
-    if (!newBillTitle || !rawAmount) return;
-
-    addBill({
-      title: newBillTitle,
-      amount: rawAmount,
-      dueDate: newBillDate || '2026-09-30',
-      category: newBillCategory,
-      recurrence: 'Bulanan',
-      icon: '🧾'
-    });
-
-    setIsAddBillOpen(false);
-    setNewBillTitle('');
-    setNewBillAmount('');
+  const handleSaveBillForm = (billPayload) => {
+    if (editingBill) {
+      editBill(editingBill.id, billPayload);
+      setEditingBill(null);
+    } else {
+      addBill({
+        ...billPayload,
+        recurrence: 'Bulanan',
+        icon: '🧾'
+      });
+      setIsAddBillOpen(false);
+    }
   };
 
   const handleCreateAccount = (e) => {
@@ -1173,189 +1229,318 @@ export const FinanceView = () => {
         <FinanceReportView onEditTransaction={(tx) => setEditingTransaction(tx)} />
       )}
 
-      {/* 4. TAGIHAN MAHASISWA DENGAN OPSI HAPUS */}
+      {/* 4. TAGIHAN RUTIN TERINTEGRASI DOMPET & RIWAYAT */}
       {financeSubtab === 'bills' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          {/* Bills Summary Strip */}
-          <div className="fn-kpi-mini-row">
-            <div className="fn-kpi-mini-card">
-              <span className="fn-kpi-mini-label">Belum Dibayar</span>
-              <span className={`fn-kpi-mini-val ${unpaidBillsCount > 0 ? 'alert' : 'success'}`}>
+        <div className="fn-bills-root">
+          {/* Asymmetric Executive Top Summary Grid (Full-Width Balanced) */}
+          <div className="fn-bills-top-grid">
+            {/* Primary Obsidian-Ink Hero Card */}
+            <div className="fn-bills-hero">
+              <div className="fn-bills-hero-head">
+                <div className="fn-bills-hero-tag">
+                  <span className={`fn-bills-dot ${unpaidBillsCount > 0 ? 'alert' : 'safe'}`} />
+                  <span>Total Belum Dibayar</span>
+                </div>
+                <span className={`fn-bills-hero-pill ${unpaidBillsCount > 0 ? 'alert' : 'safe'}`}>
+                  {unpaidBillsCount > 0
+                    ? `${unpaidBillsCount} tagihan aktif`
+                    : 'Semua lunas'}
+                </span>
+              </div>
+
+              <div className="fn-bills-hero-amount">
                 {maskMoney(unpaidBillsTotal, isBalanceVisible)}
-              </span>
-              <span className="fn-kpi-mini-sub">
-                {unpaidBillsCount > 0 ? `${unpaidBillsCount} tagihan aktif` : 'Semua tagihan aman'}
-              </span>
+              </div>
+
+              {/* Settlement Progress Track */}
+              <div className="fn-bills-progress-block">
+                <div className="fn-bills-progress-meta">
+                  <span>Progres pelunasan</span>
+                  <strong>
+                    {paidBillsCount} / {(data.bills || []).length} tagihan ({billsCompletionPct}%)
+                  </strong>
+                </div>
+                <div className="fn-bills-progress-track">
+                  <div
+                    className="fn-bills-progress-fill"
+                    style={{ width: `${billsCompletionPct}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="fn-bills-hero-metrics">
+                <div className="fn-bills-metric">
+                  <span>Sudah Lunas</span>
+                  <strong className="paid">{maskMoney(paidBillsTotal, isBalanceVisible)}</strong>
+                </div>
+                <div className="fn-bills-metric-div" />
+                <div className="fn-bills-metric align-right">
+                  <span>Total Catatan Tagihan</span>
+                  <strong>{maskMoney(allBillsTotal, isBalanceVisible)}</strong>
+                </div>
+              </div>
             </div>
-            <div className="fn-kpi-mini-card">
-              <span className="fn-kpi-mini-label">Sudah Lunas</span>
-              <span className="fn-kpi-mini-val success">{paidBillsCount} Tagihan</span>
-              <span className="fn-kpi-mini-sub">Dari total {data.bills.length} catatan</span>
+
+            {/* Secondary Actionable Urgency Card */}
+            <div className="fn-bills-urgency-card">
+              {nextUrgentBill ? (() => {
+                const urgency = getBillUrgency(nextUrgentBill.dueDate);
+                const urgentTitle = nextUrgentBill.title || nextUrgentBill.name || 'Tagihan';
+                return (
+                  <>
+                    <div className="fn-bills-urgency-top">
+                      <span className="fn-bills-urgency-eyebrow">Prioritas Terdekat</span>
+                      <span className={`fn-urgency-pill ${urgency.tone}`}>
+                        <Clock size={11} />
+                        <span>{urgency.label}</span>
+                      </span>
+                    </div>
+
+                    <div className="fn-bills-urgency-body">
+                      <h4 className="fn-bills-urgency-title">{urgentTitle}</h4>
+                      <div className="fn-bills-urgency-sub">
+                        Jatuh tempo{' '}
+                        {nextUrgentBill.dueDate
+                          ? new Date(nextUrgentBill.dueDate).toLocaleDateString('id-ID', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric'
+                            })
+                          : '-'}
+                        {nextUrgentBill.category ? ` · ${nextUrgentBill.category}` : ''}
+                      </div>
+                      <div className="fn-bills-urgency-amount">
+                        {maskMoney(nextUrgentBill.amount, isBalanceVisible)}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="fn-primary-btn fn-bills-urgency-cta"
+                      onClick={() => setPayingBill(nextUrgentBill)}
+                    >
+                      <Wallet size={14} />
+                      <span>Bayar Sekarang</span>
+                    </button>
+                  </>
+                );
+              })() : (
+                <div className="fn-bills-allclear">
+                  <div className="fn-bills-allclear-icon">
+                    <ShieldCheck size={22} />
+                  </div>
+                  <h4>Semua Tagihan Aman</h4>
+                  <p>
+                    {(data.bills || []).length > 0
+                      ? 'Seluruh tagihan pada daftar saat ini sudah lunas. Kamu bebas dari denda jatuh tempo.'
+                      : 'Tambahkan jadwal kost, Wi-Fi, atau UKT untuk memantau jatuh tempo dan membayar langsung dari dompet.'}
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
+          {/* Mobile Section Header */}
           <div className="section-header-row fn-mobile-only-header" style={{ marginBottom: 0 }}>
-            <h3 className="section-title">Tagihan Mahasiswa</h3>
+            <h3 className="section-title">Tagihan Rutin</h3>
             <button
               type="button"
               className="fn-primary-btn"
               onClick={() => setIsAddBillOpen(true)}
             >
-              <Plus size={14} /> Tambah Tagihan
+              <Plus size={14} /> Tambah
             </button>
           </div>
 
-          {data.bills.length === 0 ? (
-            <div className="empty-state-card">
-              <div className="empty-icon-circle">🧾</div>
-              <h4 className="empty-title">Belum Ada Tagihan Aktif</h4>
-              <p className="empty-desc">
-                Catat tagihan kos, SPP/UKT, Wi-Fi, atau langganan aplikasi agar kamu selalu ingat sebelum jatuh tempo dan bebas denda.
+          {/* Filter Toolbar (Semua / Belum Bayar / Lunas) */}
+          {(data.bills || []).length > 0 && (
+            <div className="fn-bills-toolbar">
+              <div className="fn-filter-tabs">
+                <button
+                  type="button"
+                  className={`fn-filter-tab ${billStatusFilter === 'all' ? 'active' : ''}`}
+                  onClick={() => setBillStatusFilter('all')}
+                >
+                  <span>Semua</span>
+                  <span className="cnt">{(data.bills || []).length}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`fn-filter-tab ${billStatusFilter === 'unpaid' ? 'active' : ''}`}
+                  onClick={() => setBillStatusFilter('unpaid')}
+                >
+                  <span>Belum Bayar</span>
+                  <span className="cnt">{unpaidBillsCount}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`fn-filter-tab ${billStatusFilter === 'paid' ? 'active' : ''}`}
+                  onClick={() => setBillStatusFilter('paid')}
+                >
+                  <span>Lunas</span>
+                  <span className="cnt">{paidBillsCount}</span>
+                </button>
+              </div>
+              <span className="fn-bills-sync-hint">
+                Pembayaran otomatis masuk kategori <strong>Tagihan &amp; utilitas</strong>
+              </span>
+            </div>
+          )}
+
+          {/* Bills List / Anti-Slop Empty States */}
+          {(data.bills || []).length === 0 ? (
+            <div className="fn-bills-empty">
+              <div className="fn-bills-empty-icon">
+                <Receipt size={24} />
+              </div>
+              <h4>Belum Ada Tagihan Rutin</h4>
+              <p>
+                Catat tagihan kos, SPP/UKT, Wi-Fi, listrik, atau langganan agar pembayaran tercatat otomatis ke dompet &amp; budget.
               </p>
               <button
                 type="button"
-                className="btn-primary empty-cta-btn"
+                className="fn-primary-btn"
                 onClick={() => setIsAddBillOpen(true)}
               >
                 <Plus size={15} />
                 <span>Catat Tagihan Pertama</span>
               </button>
             </div>
-          ) : (
-            <div className="finance-bills-grid" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {data.bills.map(bill => (
-                <div key={bill.id} className={`fn-bill-card ${bill.isPaid ? 'is-paid' : ''}`}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: 1 }}>
-                    <div className="fn-bill-icon-box">
-                      {bill.isPaid ? <CheckCircle2 size={18} /> : <Receipt size={18} />}
-                    </div>
-                    <div style={{ minWidth: 0 }}>
-                      <h4 style={{ fontSize: '14.5px', fontWeight: 800, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {bill.title}
-                      </h4>
-                      <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '2px' }}>
-                        Jatuh Tempo: {new Date(bill.dueDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} · {bill.category}
-                      </div>
-                      <div style={{ fontSize: '14px', fontWeight: 800, color: bill.isPaid ? '#059669' : '#0F172A', marginTop: '4px' }}>
-                        {maskMoney(bill.amount, isBalanceVisible)}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-                    <button
-                      type="button"
-                      className={`fn-bill-pay-btn ${bill.isPaid ? 'paid' : ''}`}
-                      onClick={() => toggleBillPaid(bill.id)}
-                    >
-                      {bill.isPaid ? (
-                        <>
-                          <CheckCircle2 size={13} />
-                          <span>Lunas</span>
-                        </>
-                      ) : (
-                        <span>Bayar</span>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      className="fn-icon-del-btn"
-                      onClick={() => handleDeleteBill(bill.id, bill.title)}
-                      title="Hapus Tagihan"
-                      aria-label="Hapus Tagihan"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Modal Tambah Tagihan (Precision Dialog) */}
-          {isAddBillOpen && (
-            <div className="fn-dialog-overlay" onClick={() => setIsAddBillOpen(false)}>
-              <div
-                className="fn-dialog-shell"
-                role="dialog"
-                aria-modal="true"
-                aria-label="Catat Tagihan Baru"
-                onClick={e => e.stopPropagation()}
+          ) : filteredBills.length === 0 ? (
+            <div className="fn-bills-empty compact">
+              <div className="fn-bills-empty-icon">
+                <CheckCircle2 size={22} />
+              </div>
+              <h4>
+                {billStatusFilter === 'unpaid'
+                  ? 'Tidak Ada Tagihan Menunggu'
+                  : 'Belum Ada Tagihan yang Lunas'}
+              </h4>
+              <p>
+                {billStatusFilter === 'unpaid'
+                  ? 'Semua tagihanmu sudah berstatus lunas.'
+                  : 'Klik Bayar pada tagihan aktif untuk mulai mencatat pelunasan dari dompet.'}
+              </p>
+              <button
+                type="button"
+                className="fn-outline-btn"
+                onClick={() => setBillStatusFilter('all')}
               >
-                <div className="fn-modal-header">
-                  <div>
-                    <h3 className="fn-modal-title">Catat Tagihan Baru</h3>
-                    <p className="fn-modal-subtitle">Pantau jadwal kost, Wi-Fi, SPP/UKT, atau langganan</p>
-                  </div>
-                  <button type="button" className="fn-modal-close" onClick={() => setIsAddBillOpen(false)} aria-label="Tutup">
-                    <X size={17} />
-                  </button>
-                </div>
-                <form onSubmit={handleCreateBill} style={{ display: 'contents' }}>
-                  <div className="fn-modal-body">
-                    <div className="fn-field">
-                      <label className="fn-field-label">Nama Tagihan</label>
-                      <input
-                        type="text"
-                        placeholder="cth: Uang Kost, Wi-Fi, SPP/UKT"
-                        className="fn-input"
-                        value={newBillTitle}
-                        onChange={e => setNewBillTitle(e.target.value)}
-                        required
-                        autoFocus
-                      />
-                    </div>
-                    <div className="fn-form-row-2">
-                      <div className="fn-field">
-                        <label className="fn-field-label">Nominal</label>
-                        <div className="fn-input-prefix-wrap">
-                          <span className="fn-input-prefix">Rp</span>
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            placeholder="850.000"
-                            className="fn-input has-prefix"
-                            value={newBillAmount}
-                            onChange={e => setNewBillAmount(formatRupiahNumber(e.target.value))}
-                            required
-                          />
+                Tampilkan Semua Tagihan
+              </button>
+            </div>
+          ) : (
+            <div className="fn-bills-grid">
+              {filteredBills.map(bill => {
+                const billTitle = bill.title || bill.name || 'Tagihan';
+                const urgency = getBillUrgency(bill.dueDate);
+                const formattedDue = bill.dueDate
+                  ? new Date(bill.dueDate).toLocaleDateString('id-ID', {
+                      day: 'numeric',
+                      month: 'short'
+                    })
+                  : '-';
+                const formattedPaidAt = bill.paidAt
+                  ? new Date(bill.paidAt).toLocaleDateString('id-ID', {
+                      day: 'numeric',
+                      month: 'short'
+                    })
+                  : null;
+
+                return (
+                  <div
+                    key={bill.id}
+                    className={`fn-bill-card-v2 ${bill.isPaid ? 'is-paid' : ''} ${
+                      !bill.isPaid ? `tone-${urgency.tone}` : ''
+                    }`}
+                  >
+                    <div className="fn-bill-v2-top">
+                      <div className="fn-bill-v2-identity">
+                        <div className={`fn-bill-icon-box ${bill.isPaid ? 'paid' : urgency.tone}`}>
+                          {bill.isPaid ? <CheckCircle2 size={18} /> : <Receipt size={18} />}
+                        </div>
+                        <div className="fn-bill-v2-text">
+                          <h4 className="fn-bill-v2-title" title={billTitle}>
+                            {billTitle}
+                          </h4>
+                          <div className="fn-bill-v2-meta">
+                            <span>Jatuh tempo {formattedDue}</span>
+                            {bill.category && (
+                              <>
+                                <span>·</span>
+                                <span>{bill.category}</span>
+                              </>
+                            )}
+                          </div>
                         </div>
                       </div>
-                      <div className="fn-field">
-                        <label className="fn-field-label">Jatuh Tempo</label>
-                        <input
-                          type="date"
-                          className="fn-input"
-                          value={newBillDate}
-                          onChange={e => setNewBillDate(e.target.value)}
-                          required
-                        />
+
+                      {!bill.isPaid ? (
+                        <span className={`fn-urgency-pill ${urgency.tone}`}>
+                          {urgency.label}
+                        </span>
+                      ) : (
+                        <span className="fn-bill-provenance-pill">
+                          {bill.paidAccountName
+                            ? `Via ${bill.paidAccountName}${formattedPaidAt ? ` · ${formattedPaidAt}` : ''}`
+                            : 'Tercatat Lunas'}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="fn-bill-v2-bottom">
+                      <div className="fn-bill-v2-amount-wrap">
+                        <span className={`fn-bill-v2-amount ${bill.isPaid ? 'paid' : ''}`}>
+                          {maskMoney(bill.isPaid ? (bill.paidAmount || bill.amount) : bill.amount, isBalanceVisible)}
+                        </span>
+                      </div>
+
+                      <div className="fn-bill-v2-actions">
+                        {!bill.isPaid ? (
+                          <>
+                            <button
+                              type="button"
+                              className="fn-bill-cta-pay"
+                              onClick={() => setPayingBill(bill)}
+                            >
+                              <Wallet size={13} />
+                              <span>Bayar</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="fn-icon-edit-btn"
+                              onClick={() => setEditingBill(bill)}
+                              title="Edit Tagihan"
+                              aria-label={`Edit ${billTitle}`}
+                            >
+                              <Edit2 size={14} />
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="fn-bill-pay-btn paid"
+                            onClick={() => setPaidDetailBill(bill)}
+                            title="Lihat detail pelunasan atau batalkan lunas"
+                          >
+                            <CheckCircle2 size={13} />
+                            <span>Lunas</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="fn-icon-del-btn"
+                          onClick={() => handleDeleteBill(bill.id, billTitle)}
+                          title="Hapus Tagihan"
+                          aria-label={`Hapus ${billTitle}`}
+                        >
+                          <Trash2 size={14} />
+                        </button>
                       </div>
                     </div>
-                    <div className="fn-field">
-                      <label className="fn-field-label">Kategori</label>
-                      <select
-                        className="fn-input"
-                        value={newBillCategory}
-                        onChange={e => setNewBillCategory(e.target.value)}
-                      >
-                        <option value="Kost & Rumah">Kost &amp; Rumah</option>
-                        <option value="Pendidikan">Pendidikan / SPP / UKT</option>
-                        <option value="Internet">Internet / Wi-Fi</option>
-                        <option value="Langganan">Langganan Aplikasi</option>
-                      </select>
-                    </div>
                   </div>
-                  <div className="fn-modal-footer">
-                    <button type="button" className="fn-outline-btn" onClick={() => setIsAddBillOpen(false)}>
-                      Batal
-                    </button>
-                    <button type="submit" className="fn-primary-btn">
-                      Simpan Tagihan
-                    </button>
-                  </div>
-                </form>
-              </div>
+                );
+              })}
             </div>
           )}
         </div>
@@ -2195,6 +2380,43 @@ export const FinanceView = () => {
             )
           ).length
         }
+      />
+      {/* Bills Precision Modals (Pay, Create/Edit, Paid Detail & Undo) */}
+      <PayBillModal
+        bill={payingBill}
+        isOpen={Boolean(payingBill)}
+        onClose={() => setPayingBill(null)}
+        accounts={data.accounts || []}
+        isBalanceVisible={isBalanceVisible}
+        onConfirmPay={async (billId, payOpts) => {
+          await payBill(billId, payOpts);
+        }}
+      />
+
+      <BillFormModal
+        isOpen={isAddBillOpen || Boolean(editingBill)}
+        onClose={() => {
+          setIsAddBillOpen(false);
+          setEditingBill(null);
+        }}
+        editingBill={editingBill}
+        onSubmit={handleSaveBillForm}
+      />
+
+      <BillPaidDetailModal
+        bill={paidDetailBill}
+        isOpen={Boolean(paidDetailBill)}
+        onClose={() => setPaidDetailBill(null)}
+        hasLinkedTransaction={Boolean(
+          paidDetailBill?.paidTransactionId &&
+            (data.transactions || []).some(
+              (t) => String(t.id) === String(paidDetailBill.paidTransactionId)
+            )
+        )}
+        isBalanceVisible={isBalanceVisible}
+        onConfirmUnpay={async (billId, opts) => {
+          await unpayBill(billId, opts);
+        }}
       />
     </div>
   );
