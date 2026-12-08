@@ -1,10 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { DesktopSidebar } from './DesktopSidebar';
 import { DesktopTopbar } from './DesktopTopbar';
 
 export const DesktopShell = ({ children }) => {
-  const { setIsQuickAddOpen, setQuickAddType, isQuickAddOpen, setIsCycleModalOpen } = useApp();
+  const {
+    activeTab,
+    financeSubtab,
+    academicTab,
+    extrasSubtab,
+    setIsQuickAddOpen,
+    setQuickAddType,
+    isQuickAddOpen,
+    setIsCycleModalOpen
+  } = useApp();
+  const scrollRegionRef = useRef(null);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try {
@@ -48,6 +58,13 @@ export const DesktopShell = ({ children }) => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isQuickAddOpen, setIsQuickAddOpen, setQuickAddType, setIsCycleModalOpen]);
 
+  // Reset scroll position of workspace canvas cleanly when navigating between views
+  useEffect(() => {
+    if (scrollRegionRef.current) {
+      scrollRegionRef.current.scrollTop = 0;
+    }
+  }, [activeTab, financeSubtab, academicTab, extrasSubtab]);
+
   return (
     <div className={`desktop-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <DesktopSidebar
@@ -56,9 +73,11 @@ export const DesktopShell = ({ children }) => {
       />
       <div className="desktop-main-area">
         <DesktopTopbar />
-        <main className="desktop-workspace">
-          {children}
-        </main>
+        <div ref={scrollRegionRef} className="desktop-scroll-region">
+          <main className="desktop-workspace">
+            {children}
+          </main>
+        </div>
       </div>
     </div>
   );
