@@ -1598,10 +1598,13 @@ export const cloudService = {
 
   // UTANG & PIUTANG (DEBTS)
   async insertDebt(userId, debt) {
-    if (!isSupabaseConfigured() || !supabase || !userId || !debt) return;
+    if (!isSupabaseConfigured() || !supabase || !userId || !debt) {
+      return { success: false, error: 'Layanan cloud belum aktif.' };
+    }
     try {
+      const validId = isValidUUID(debt.id) ? debt.id : generateUUID();
       const payload = {
-        id: debt.id,
+        id: validId,
         user_id: userId,
         type: debt.type,
         affects_balance: Boolean(debt.affectsBalance),
@@ -1618,14 +1621,21 @@ export const cloudService = {
         payments: Array.isArray(debt.payments) ? debt.payments : []
       };
       const { error } = await supabase.from('debts').insert(payload);
-      if (error) console.error('Cloud insert debt error:', error);
+      if (error) {
+        console.error('Cloud insert debt error:', error);
+        return { success: false, error: error.message };
+      }
+      return { success: true, id: validId };
     } catch (e) {
       console.error('Catch insertDebt:', e);
+      return { success: false, error: e.message };
     }
   },
 
   async updateDebt(debtId, fields, userId = null) {
-    if (!isSupabaseConfigured() || !supabase || !debtId) return;
+    if (!isSupabaseConfigured() || !supabase || !debtId || !isValidUUID(debtId)) {
+      return { success: false, error: 'ID catatan tidak valid.' };
+    }
     try {
       const payload = {
         updated_at: new Date().toISOString()
@@ -1644,39 +1654,61 @@ export const cloudService = {
       let query = supabase.from('debts').update(payload).eq('id', debtId);
       if (userId) query = query.eq('user_id', userId);
       const { error } = await query;
-      if (error) console.error('Cloud update debt error:', error);
+      if (error) {
+        console.error('Cloud update debt error:', error);
+        return { success: false, error: error.message };
+      }
+      return { success: true };
     } catch (e) {
       console.error('Catch updateDebt:', e);
+      return { success: false, error: e.message };
     }
   },
 
   async deleteDebt(debtId, userId = null, updatedAccounts = []) {
-    if (!isSupabaseConfigured() || !supabase || !debtId) return;
+    if (!isSupabaseConfigured() || !supabase || !debtId) {
+      return { success: false, error: 'Layanan cloud belum aktif.' };
+    }
     try {
+      if (!isValidUUID(debtId)) {
+        return { success: true, localOnly: true };
+      }
+
       // 1. Explicitly delete any linked transactions (also backed by ON DELETE CASCADE in db)
       let txQuery = supabase.from('transactions').delete().eq('debt_id', debtId);
       if (userId) txQuery = txQuery.eq('user_id', userId);
-      await txQuery;
+      const { error: txError } = await txQuery;
+      if (txError) {
+        console.error('Cloud delete linked debt transactions error:', txError);
+      }
 
-      // 2. Delete the debt record
+      // 2. Delete the debt record and confirm execution
       let query = supabase.from('debts').delete().eq('id', debtId);
       if (userId) query = query.eq('user_id', userId);
-      const { error } = await query;
-      if (error) console.error('Cloud delete debt error:', error);
+      const { error } = await query.select('id');
+      if (error) {
+        console.error('Cloud delete debt error:', error);
+        return { success: false, error: error.message };
+      }
 
       // 3. Update account balances if provided
       if (updatedAccounts && updatedAccounts.length > 0) {
         for (const acc of updatedAccounts) {
-          const accIsUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(acc.id);
+          const accIsUUID = isValidUUID(acc.id);
           if (accIsUUID) {
-            await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('id', acc.id);
+            let accQuery = supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('id', acc.id);
+            if (userId) accQuery = accQuery.eq('user_id', userId);
+            await accQuery;
           } else if (userId) {
             await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('user_id', userId).eq('name', acc.name);
           }
         }
       }
+
+      return { success: true };
     } catch (e) {
       console.error('Catch deleteDebt:', e);
+      return { success: false, error: e.message };
     }
   },
 

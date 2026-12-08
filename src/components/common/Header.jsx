@@ -7,13 +7,16 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   GraduationCap,
   X,
-  Sparkles,
   Wallet,
   Calendar,
-  Layers
+  Layers,
+  Cloud,
+  CloudOff,
+  ArrowRight
 } from 'lucide-react';
 import { AccumulativeBalanceModal } from '../finance/AccumulativeBalanceModal';
 import { sanitizeImageUrl } from '../../utils/security';
@@ -137,7 +140,7 @@ export const Header = () => {
               <GraduationCap size={12} style={{ flexShrink: 0 }} />
               <span style={{ whiteSpace: 'nowrap' }}>Smt {activeSemester}</span>
               <span>•</span>
-              <span style={{ color: '#FDE68A', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{data.profile?.major || 'Mahasiswa'} ⭐</span>
+              <span style={{ color: '#FDE68A', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{data.profile?.major || 'Mahasiswa'}</span>
             </div>
           </div>
         </div>
@@ -198,8 +201,8 @@ export const Header = () => {
         /* 1. KOTAK TOTAL SALDO AKUMULATIF DI BERANDA */
         <div className="hero-balance-box total-saldo-card">
           <div className="hero-balance-top">
-            <div className="balance-status-tag" style={{ color: '#FCD34D' }}>
-              <Sparkles size={14} style={{ color: '#FCD34D' }} />
+            <div className="balance-status-tag total-tag">
+              <span className="status-indicator-dot total" />
               <span>TOTAL SALDO AKUMULATIF</span>
             </div>
             <button
@@ -224,7 +227,7 @@ export const Header = () => {
             title="Klik untuk lihat rincian lengkap seluruh dompet"
           >
             <div className="main-balance-text">{formattedCycleBalance}</div>
-            <ChevronRight size={22} style={{ color: 'rgba(255,255,255,0.7)', marginLeft: '6px' }} />
+            <ChevronRight size={20} style={{ color: 'rgba(255,255,255,0.72)', marginLeft: '6px', flexShrink: 0 }} />
           </div>
 
           <div
@@ -233,40 +236,51 @@ export const Header = () => {
             style={{ cursor: 'pointer' }}
             title="Klik untuk rincian semua dompet"
           >
-            <span>Total dari {data.accounts.length} Dompet Aktif</span>
+            {syncStatus.mode === 'online' ? (
+              <Cloud size={12} style={{ opacity: 0.85, flexShrink: 0 }} />
+            ) : (
+              <CloudOff size={12} style={{ opacity: 0.85, flexShrink: 0 }} />
+            )}
+            <span>{data.accounts.length} Dompet Aktif</span>
             <span>•</span>
-            <span>{syncStatus.mode === 'online' ? 'Cloud Synced ☁️' : 'Offline Mode 💾'}</span>
+            <span>{syncStatus.mode === 'online' ? 'Tersinkron Cloud' : 'Mode Offline'}</span>
           </div>
 
-          {/* Account Summary Pills with Distinct Actions */}
+          {/* Account Summary Pills with Clean Modern Actions */}
           <div className="income-expense-row">
             <div
               className="summary-pill-card"
               onClick={() => setIsAccumulativeModalOpen(true)}
               style={{ cursor: 'pointer' }}
-              title="Intip Rincian Modal di Beranda"
+              title="Lihat rincian saldo per dompet"
             >
-              <div className="summary-pill-icon" style={{ backgroundColor: '#2563EB' }}>
-                <Layers size={16} />
+              <div className="summary-pill-icon neutral-glass">
+                <Layers size={15} />
               </div>
               <div className="summary-pill-info">
                 <span className="summary-pill-label">Rincian</span>
-                <span className="summary-pill-amount" style={{ fontSize: '13px' }}>{data.accounts.length} Akun 👁️</span>
+                <span className="summary-pill-amount summary-pill-action-val">
+                  <span>{data.accounts.length} Akun</span>
+                  <ChevronRight size={13} style={{ opacity: 0.78, flexShrink: 0 }} />
+                </span>
               </div>
             </div>
 
             <div
               className="summary-pill-card"
               onClick={() => navigateTo('finance', 'accounts')}
-              style={{ cursor: 'pointer', background: 'rgba(255, 255, 255, 0.22)', borderColor: 'rgba(255, 255, 255, 0.35)' }}
-              title="Buka Halaman Kelola Dompet & Akun"
+              style={{ cursor: 'pointer' }}
+              title="Buka halaman kelola dompet & akun"
             >
-              <div className="summary-pill-icon" style={{ backgroundColor: '#7C3AED' }}>
-                <Wallet size={16} />
+              <div className="summary-pill-icon accent-glass">
+                <Wallet size={15} />
               </div>
               <div className="summary-pill-info">
                 <span className="summary-pill-label">Kelola</span>
-                <span className="summary-pill-amount" style={{ fontSize: '13px', color: '#FDE68A' }}>Dompet ➔</span>
+                <span className="summary-pill-amount summary-pill-action-val">
+                  <span>Dompet</span>
+                  <ArrowRight size={13} style={{ opacity: 0.85, flexShrink: 0 }} />
+                </span>
               </div>
             </div>
           </div>
@@ -468,11 +482,11 @@ export const Header = () => {
               {activeSlide === 0 ? (
                 <>
                   <span>Siklus Bulanan</span>
-                  <span style={{ fontSize: '11px' }}>👉</span>
+                  <ChevronRight size={13} />
                 </>
               ) : (
                 <>
-                  <span style={{ fontSize: '11px' }}>👈</span>
+                  <ChevronLeft size={13} />
                   <span>Kas Hari Ini</span>
                 </>
               )}

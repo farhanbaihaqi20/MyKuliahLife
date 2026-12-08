@@ -251,27 +251,30 @@ body {
 }
 
 .hero-balance-box {
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.08) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 20px;
   padding: 16px;
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   position: relative;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+  box-shadow:
+    0 10px 28px -8px rgba(15, 23, 42, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
   width: 100%;
   box-sizing: border-box;
   overflow: hidden;
+  font-variant-numeric: tabular-nums;
 }
 
-.hero-balance-box.today-card {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(14, 165, 233, 0.22) 100%);
-  border-color: rgba(56, 189, 248, 0.35);
-}
-
+/* Unified surface consistency across Today, Cycle, and Total Saldo cards */
+.hero-balance-box.today-card,
 .hero-balance-box.total-saldo-card {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(59, 130, 246, 0.25) 50%, rgba(99, 102, 241, 0.28) 100%);
-  border-color: rgba(147, 197, 253, 0.45);
-  box-shadow: 0 10px 32px rgba(37, 99, 235, 0.2);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.08) 100%);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 10px 28px -8px rgba(15, 23, 42, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .total-breakdown-banner-btn {
@@ -318,7 +321,24 @@ body {
 }
 
 .balance-status-tag.today-tag {
-  color: #38BDF8;
+  color: #BAE6FD;
+}
+
+.balance-status-tag.total-tag {
+  color: #E0F2FE;
+}
+
+.status-indicator-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.status-indicator-dot.total {
+  background-color: #93C5FD;
+  box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.25);
 }
 
 .pulsing-cyan-dot {
@@ -445,6 +465,23 @@ body {
 
 .summary-pill-icon.expense {
   background-color: var(--danger);
+}
+
+.summary-pill-icon.neutral-glass {
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.summary-pill-icon.accent-glass {
+  background: rgba(147, 197, 253, 0.24);
+  border: 1px solid rgba(191, 219, 254, 0.32);
+}
+
+.summary-pill-action-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
 }
 
 .summary-pill-info {

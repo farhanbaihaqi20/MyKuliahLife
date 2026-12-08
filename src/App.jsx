@@ -22,6 +22,8 @@ import './styles/desktop.css';
 import './styles/finance-redesign.css';
 import './styles/academic-redesign.css';
 import './styles/extras-redesign.css';
+import './styles/profile-redesign.css';
+import './styles/debt-redesign.css';
 
 const MainScreen = () => {
   const { activeTab, setActiveTab, extrasSubtab } = useApp();

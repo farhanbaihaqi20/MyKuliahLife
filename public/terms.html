@@ -3,364 +3,399 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Syarat dan Ketentuan Layanan (Terms of Service) resmi aplikasi MyKuliahLife - Student Financial & Academic OS." />
+    <meta name="description" content="Ketentuan Layanan (Terms of Service) resmi MyKuliahLife — Student Financial & Academic OS." />
     <meta name="robots" content="index, follow" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <title>Ketentuan Layanan - MyKuliahLife</title>
-    <style>
-      :root {
-        --primary: #1665D8;
-        --primary-dark: #0F4CB0;
-        --slate-900: #0F172A;
-        --slate-800: #1E293B;
-        --slate-700: #334155;
-        --slate-600: #475569;
-        --slate-500: #64748B;
-        --slate-200: #E2E8F0;
-        --slate-100: #F1F5F9;
-        --slate-50: #F8FAFC;
-        --amber-600: #D97706;
-      }
-
-      * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-
-      body {
-        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-        background-color: var(--slate-50);
-        color: var(--slate-700);
-        line-height: 1.7;
-        font-size: 15px;
-      }
-
-      /* Header Bar */
-      .top-navbar {
-        position: sticky;
-        top: 0;
-        background: rgba(255, 255, 255, 0.92);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border-bottom: 1px solid var(--slate-200);
-        z-index: 50;
-      }
-
-      .navbar-container {
-        max-width: 900px;
-        margin: 0 auto;
-        padding: 14px 20px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-
-      .brand-link {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        text-decoration: none;
-        color: var(--slate-900);
-      }
-
-      .brand-logo-img {
-        width: 36px;
-        height: 36px;
-        border-radius: 10px;
-        box-shadow: 0 4px 10px rgba(22, 101, 216, 0.2);
-        object-fit: contain;
-      }
-
-      .brand-title {
-        font-size: 17px;
-        font-weight: 800;
-        letter-spacing: -0.4px;
-        color: var(--slate-900);
-      }
-
-      .nav-links {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-      }
-
-      .nav-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        background: var(--primary);
-        color: white;
-        text-decoration: none;
-        padding: 8px 16px;
-        border-radius: 8px;
-        font-size: 13.5px;
-        font-weight: 600;
-        transition: all 0.2s ease;
-      }
-
-      .nav-btn:hover {
-        background: var(--primary-dark);
-        transform: translateY(-1px);
-      }
-
-      .nav-secondary {
-        color: var(--slate-600);
-        text-decoration: none;
-        font-size: 13.5px;
-        font-weight: 600;
-        padding: 6px 10px;
-        border-radius: 6px;
-        transition: color 0.15s;
-      }
-
-      .nav-secondary:hover {
-        color: var(--primary);
-      }
-
-      /* Main Article Layout */
-      .page-wrapper {
-        max-width: 860px;
-        margin: 36px auto 72px;
-        padding: 0 20px;
-      }
-
-      .doc-card {
-        background: white;
-        border: 1px solid var(--slate-200);
-        border-radius: 20px;
-        padding: 44px 48px;
-        box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.04);
-      }
-
-      @media (max-width: 640px) {
-        .doc-card {
-          padding: 26px 20px;
-          border-radius: 16px;
-        }
-      }
-
-      .doc-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        background: #EFF6FF;
-        color: var(--primary);
-        font-size: 12px;
-        font-weight: 700;
-        padding: 4px 12px;
-        border-radius: 20px;
-        margin-bottom: 14px;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-      }
-
-      h1.doc-title {
-        font-size: 30px;
-        font-weight: 800;
-        color: var(--slate-900);
-        letter-spacing: -0.6px;
-        margin-bottom: 8px;
-      }
-
-      .doc-meta {
-        font-size: 13.5px;
-        color: var(--slate-500);
-        margin-bottom: 32px;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 16px;
-        align-items: center;
-      }
-
-      /* Notice Callout Box */
-      .callout-box {
-        background: #FFFBEB;
-        border-left: 4px solid var(--amber-600);
-        border-radius: 10px;
-        padding: 16px 20px;
-        margin: 24px 0 32px;
-      }
-
-      .callout-title {
-        font-weight: 700;
-        color: #92400E;
-        font-size: 14px;
-        margin-bottom: 4px;
-      }
-
-      .callout-desc {
-        color: #78350F;
-        font-size: 13.5px;
-        line-height: 1.5;
-      }
-
-      h2.section-heading {
-        font-size: 20px;
-        font-weight: 700;
-        color: var(--slate-900);
-        margin: 36px 0 14px;
-        padding-bottom: 8px;
-        border-bottom: 1px solid var(--slate-100);
-        letter-spacing: -0.3px;
-      }
-
-      h3.sub-heading {
-        font-size: 16px;
-        font-weight: 700;
-        color: var(--slate-800);
-        margin: 20px 0 8px;
-      }
-
-      p {
-        margin-bottom: 14px;
-        color: var(--slate-700);
-      }
-
-      ul, ol {
-        margin: 12px 0 18px 24px;
-        color: var(--slate-700);
-      }
-
-      li {
-        margin-bottom: 8px;
-      }
-
-      strong {
-        color: var(--slate-900);
-      }
-
-      .footer-section {
-        margin-top: 48px;
-        padding-top: 24px;
-        border-top: 1px solid var(--slate-200);
-        font-size: 13px;
-        color: var(--slate-500);
-        text-align: center;
-      }
-
-      a {
-        color: var(--primary);
-        text-decoration: underline;
-      }
-
-      a:hover {
-        color: var(--primary-dark);
-      }
-    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/legal.css" />
+    <title>Ketentuan Layanan — MyKuliahLife Legal</title>
   </head>
   <body>
     <!-- Top Navigation -->
-    <header class="top-navbar">
-      <div class="navbar-container">
-        <a href="/" class="brand-link" title="Beranda MyKuliahLife">
-          <img src="/logo.png" alt="MyKuliahLife Logo" class="brand-logo-img" />
-          <span class="brand-title">MyKuliahLife</span>
+    <header class="legal-nav">
+      <div class="legal-nav-inner">
+        <a href="/" class="legal-brand" aria-label="Beranda MyKuliahLife">
+          <img src="/logo.png" alt="MyKuliahLife" class="legal-brand-logo" />
+          <span class="legal-brand-name">MyKuliahLife</span>
+          <span class="legal-brand-divider">/</span>
+          <span class="legal-brand-section">Pusat Hukum</span>
         </a>
-        <div class="nav-links">
-          <a href="/privacy.html" class="nav-secondary">Kebijakan Privasi</a>
-          <a href="/" class="nav-btn">Buka Aplikasi &rarr;</a>
-        </div>
+
+        <nav class="legal-nav-right" aria-label="Navigasi dokumen hukum">
+          <a href="/terms.html" class="legal-nav-tab active" aria-current="page">Ketentuan Layanan</a>
+          <a href="/privacy.html" class="legal-nav-tab">Kebijakan Privasi</a>
+          <a href="/" class="legal-nav-cta">
+            <span>Buka Aplikasi</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </a>
+        </nav>
       </div>
     </header>
 
-    <!-- Main Content Document -->
-    <main class="page-wrapper">
-      <article class="doc-card">
-        <div class="doc-badge">Syarat & Ketentuan</div>
-        <h1 class="doc-title">Ketentuan Layanan (Terms of Service)</h1>
-        <div class="doc-meta">
-          <span><strong>Aplikasi:</strong> MyKuliahLife - Student Financial & Academic OS</span>
-          <span>&bull;</span>
-          <span><strong>Terakhir Diperbarui:</strong> 29 September 2026</span>
-          <span>&bull;</span>
-          <span><strong>Status:</strong> Berlaku</span>
+    <!-- Editorial Masthead -->
+    <section class="legal-hero">
+      <div class="legal-hero-inner">
+        <div class="legal-breadcrumb" aria-label="Breadcrumb">
+          <a href="/">MyKuliahLife</a>
+          <span class="legal-breadcrumb-sep">/</span>
+          <span>Pusat Hukum</span>
+          <span class="legal-breadcrumb-sep">/</span>
+          <span class="legal-breadcrumb-current">Ketentuan Layanan</span>
         </div>
 
-        <div class="callout-box">
-          <div class="callout-title">⚠️ Pernyataan Sifat Layanan Finansial & Akademik</div>
-          <div class="callout-desc">
-            <strong>MyKuliahLife</strong> adalah perangkat lunak produktivitas mandiri untuk pencatatan keuangan dan jadwal perkuliahan mahasiswa. Kami <strong>bukan lembaga perbankan, bukan penerbit uang elektronik, dan bukan penasihat keuangan berlisensi</strong>. Dokumen rekening koran (*e-Statement*) yang dihasilkan merupakan ringkasan pencatatan mandiri pengguna.
+        <div class="legal-hero-top">
+          <div class="legal-hero-text">
+            <h1 class="legal-title">Ketentuan Layanan</h1>
+            <p class="legal-lead">
+              Perjanjian resmi yang mengatur akses dan penggunaan situs web, aplikasi web progresif, serta layanan sinkronisasi cloud MyKuliahLife.
+            </p>
+          </div>
+
+          <button type="button" class="legal-print-btn" id="printDocBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <span>Cetak / PDF</span>
+          </button>
+        </div>
+
+        <div class="legal-meta-grid">
+          <div class="legal-meta-item">
+            <span class="legal-meta-label">Tanggal Efektif</span>
+            <span class="legal-meta-value">8 Desember 2026</span>
+          </div>
+          <div class="legal-meta-item">
+            <span class="legal-meta-label">Versi Dokumen</span>
+            <span class="legal-meta-value">2.0 (ID)</span>
+          </div>
+          <div class="legal-meta-item">
+            <span class="legal-meta-label">Status</span>
+            <span class="legal-meta-value"><span class="status-dot" aria-hidden="true"></span>Berlaku Aktif</span>
+          </div>
+          <div class="legal-meta-item">
+            <span class="legal-meta-label">Yurisdiksi</span>
+            <span class="legal-meta-value">Republik Indonesia</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Two-Column Document Shell -->
+    <main class="legal-layout">
+      <!-- Left Sticky Navigation -->
+      <aside class="legal-sidebar" aria-label="Daftar isi">
+        <div>
+          <div class="toc-heading">Pada Halaman Ini</div>
+          <ol class="toc-list" id="desktopToc">
+            <li><a href="#penerimaan" class="toc-link active"><span class="toc-num">01</span><span>Penerimaan Ketentuan</span></a></li>
+            <li><a href="#ruang-lingkup" class="toc-link"><span class="toc-num">02</span><span>Ruang Lingkup Layanan</span></a></li>
+            <li><a href="#penafian-non-finansial" class="toc-link"><span class="toc-num">03</span><span>Batasan Finansial &amp; Medis</span></a></li>
+            <li><a href="#akun-pengguna" class="toc-link"><span class="toc-num">04</span><span>Akun &amp; Tanggung Jawab</span></a></li>
+            <li><a href="#penggunaan-wajar" class="toc-link"><span class="toc-num">05</span><span>Kebijakan Penggunaan Wajar</span></a></li>
+            <li><a href="#data-pengguna" class="toc-link"><span class="toc-num">06</span><span>Kepemilikan Data &amp; Cloud</span></a></li>
+            <li><a href="#hki" class="toc-link"><span class="toc-num">07</span><span>Hak Kekayaan Intelektual</span></a></li>
+            <li><a href="#penafian-jaminan" class="toc-link"><span class="toc-num">08</span><span>Penafian Jaminan</span></a></li>
+            <li><a href="#batasan-tanggung-jawab" class="toc-link"><span class="toc-num">09</span><span>Batasan Tanggung Jawab</span></a></li>
+            <li><a href="#penghentian" class="toc-link"><span class="toc-num">10</span><span>Penghentian &amp; Perubahan</span></a></li>
+            <li><a href="#hukum-berlaku" class="toc-link"><span class="toc-num">11</span><span>Hukum &amp; Penyelesaian Sengketa</span></a></li>
+            <li><a href="#kontak" class="toc-link"><span class="toc-num">12</span><span>Kontak &amp; Pemberitahuan</span></a></li>
+          </ol>
+        </div>
+
+        <div class="sidebar-card">
+          <div class="sidebar-card-title">Dokumen Legal</div>
+          <div class="sidebar-doc-links">
+            <a href="/terms.html" class="sidebar-doc-link current">
+              <span>Ketentuan Layanan</span>
+              <span aria-hidden="true">&bull;</span>
+            </a>
+            <a href="/privacy.html" class="sidebar-doc-link">
+              <span>Kebijakan Privasi</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Main Article -->
+      <article class="legal-article">
+        <!-- Mobile Collapsible TOC -->
+        <details class="mobile-toc">
+          <summary>
+            <span>Daftar Isi Dokumen</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <div class="mobile-toc-body">
+            <a href="#penerimaan">01. Penerimaan Ketentuan</a>
+            <a href="#ruang-lingkup">02. Ruang Lingkup Layanan</a>
+            <a href="#penafian-non-finansial">03. Batasan Finansial &amp; Medis</a>
+            <a href="#akun-pengguna">04. Akun &amp; Tanggung Jawab</a>
+            <a href="#penggunaan-wajar">05. Kebijakan Penggunaan Wajar</a>
+            <a href="#data-pengguna">06. Kepemilikan Data &amp; Cloud</a>
+            <a href="#hki">07. Hak Kekayaan Intelektual</a>
+            <a href="#penafian-jaminan">08. Penafian Jaminan</a>
+            <a href="#batasan-tanggung-jawab">09. Batasan Tanggung Jawab</a>
+            <a href="#penghentian">10. Penghentian &amp; Perubahan</a>
+            <a href="#hukum-berlaku">11. Hukum &amp; Penyelesaian Sengketa</a>
+            <a href="#kontak">12. Kontak &amp; Pemberitahuan</a>
+          </div>
+        </details>
+
+        <!-- Executive Summary Panel -->
+        <div class="summary-panel">
+          <div class="summary-panel-header">
+            <span class="summary-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </span>
+            <span class="summary-panel-title">Ringkasan Pokok Ketentuan (Bukan Pengganti Teks Hukum)</span>
+          </div>
+          <div class="summary-grid">
+            <div class="summary-item">
+              <strong>Bukan Lembaga Keuangan</strong>
+              <p>MyKuliahLife adalah alat pencatatan pribadi, bukan bank, uang elektronik, maupun penasihat investasi.</p>
+            </div>
+            <div class="summary-item">
+              <strong>Bukan Layanan Medis</strong>
+              <p>Modul SehatKu hanya untuk pencatatan kebugaran mandiri dan tidak menggantikan nasihat dokter.</p>
+            </div>
+            <div class="summary-item">
+              <strong>Data Tetap Milik Anda</strong>
+              <p>Anda memegang kendali penuh atas catatan Anda, termasuk hak mengekspor atau menghapusnya kapan saja.</p>
+            </div>
           </div>
         </div>
 
-        <h2 class="section-heading">1. Penerimaan Ketentuan</h2>
-        <p>
-          Selamat datang di <strong>MyKuliahLife</strong>. Dengan mendaftar, mengakses, atau menggunakan layanan kami, Anda menyepakati untuk terikat secara hukum oleh Syarat dan Ketentuan Layanan ini ("Ketentuan"). Apabila Anda tidak menyetujui sebagian atau seluruh ketentuan ini, mohon untuk tidak menggunakan layanan kami.
-        </p>
+        <!-- Section 01 -->
+        <section id="penerimaan" class="legal-section">
+          <span class="section-kicker">BAGIAN 01</span>
+          <h2>Penerimaan Ketentuan</h2>
+          <p>
+            Ketentuan Layanan ini (<strong>&ldquo;Ketentuan&rdquo;</strong>) merupakan perjanjian yang mengikat secara hukum antara Anda (<strong>&ldquo;Pengguna&rdquo;</strong>) dan pengelola <strong>MyKuliahLife</strong> (<strong>&ldquo;Kami&rdquo;</strong>) terkait akses serta penggunaan aplikasi web, aplikasi web progresif (<em>Progressive Web App</em>), dan fitur sinkronisasi cloud pada domain <strong>mykuliahlife.web.id</strong> (secara kolektif disebut <strong>&ldquo;Layanan&rdquo;</strong>).
+          </p>
+          <p>
+            Dengan membuat akun, masuk melalui autentikasi email maupun Google OAuth, menggunakan Mode Tamu, atau terus mengakses Layanan, Anda menyatakan telah membaca, memahami, dan menyetujui untuk terikat oleh Ketentuan ini serta <a href="/privacy.html">Kebijakan Privasi</a> kami. Apabila Anda tidak menyetujui bagian mana pun dari Ketentuan ini, Anda wajib menghentikan penggunaan Layanan.
+          </p>
+        </section>
 
-        <h2 class="section-heading">2. Deskripsi Layanan</h2>
-        <p>
-          MyKuliahLife adalah aplikasi web progresif (*Progressive Web App*) terpadu yang dirancang untuk mendukung produktivitas mahasiswa, mencakup modul-modul berikut:
-        </p>
-        <ul>
-          <li><strong>Manajemen Akademik:</strong> Pencatatan mata kuliah, jadwal kuliah, presensi 16 pertemuan, tugas kuliah beserta tenggat waktu, dan kalkulator IPK.</li>
-          <li><strong>Manajemen Finansial:</strong> Pembukuan arus kas harian/bulanan, pengelolaan saldo dompet/rekening, pelacak target tabungan, dan simulasi batas belanja harian.</li>
-          <li><strong>Sinkronisasi Cloud:</strong> Fasilitas penyimpanan dan penyelarasan data lintas perangkat yang ditenagai oleh Supabase Authentication & Database.</li>
-        </ul>
+        <!-- Section 02 -->
+        <section id="ruang-lingkup" class="legal-section">
+          <span class="section-kicker">BAGIAN 02</span>
+          <h2>Ruang Lingkup Layanan</h2>
+          <p>
+            MyKuliahLife menyediakan perangkat lunak produktivitas terpadu yang dirancang khusus untuk membantu mahasiswa mengorganisasi aktivitas harian, mencakup modul utama berikut:
+          </p>
+          <ul>
+            <li><strong>Manajemen Keuangan Pribadi:</strong> Pencatatan pemasukan, pengeluaran, transfer antar-dompet, siklus anggaran bulanan, target tabungan, pengingat tagihan, pencatatan utang/piutang, pembagian tagihan (<em>split bill</em>), serta pembuatan rekapitulasi mutasi mandiri (<em>e-Statement</em>).</li>
+            <li><strong>Manajemen Akademik:</strong> Pengelolaan jadwal kuliah mingguan, daftar tugas beserta tenggat waktu, rekap presensi 16 pertemuan beserta indikator ambang batas kehadiran, catatan perkuliahan, serta kalkulator IPS dan IPK.</li>
+            <li><strong>Utilitas Harian &amp; Modul SehatKu:</strong> Pelacakan konsumsi bahan bakar dan perawatan kendaraan pribadi, serta pencatatan kebiasaan harian meliputi asupan air minum, durasi tidur, suasana hati (<em>mood</em>), indeks massa tubuh (BMI), jadwal konsumsi obat, dan catatan kunjungan dokter.</li>
+            <li><strong>Sinkronisasi Cloud &amp; Mode Tamu:</strong> Penyimpanan lintas perangkat berbasis cloud untuk pengguna terdaftar, serta Mode Tamu lokal pada peramban perangkat tanpa pembuatan akun.</li>
+          </ul>
+        </section>
 
-        <h2 class="section-heading">3. Akun dan Tanggung Jawab Pengguna</h2>
-        <ol>
-          <li><strong>Keakuratan Informasi:</strong> Anda bertanggung jawab atas kebenaran data yang Anda masukkan ke dalam aplikasi.</li>
-          <li><strong>Keamanan Kredensial:</strong> Anda bertanggung jawab penuh untuk menjaga kerahasiaan kata sandi akun Anda dan akses akun Google yang Anda gunakan untuk masuk.</li>
-          <li><strong>Aktivitas Akun:</strong> Anda bertanggung jawab atas semua aktivitas yang dilakukan di bawah akun Anda. Apabila terjadi akses tidak sah, segera hubungi tim kami.</li>
-        </ol>
+        <!-- Section 03 -->
+        <section id="penafian-non-finansial" class="legal-section">
+          <span class="section-kicker">BAGIAN 03</span>
+          <h2>Batasan Layanan Finansial, Akademik, dan Medis</h2>
+          <div class="notice-box amber">
+            <div class="notice-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <span>Pernyataan Penting Sifat Layanan</span>
+            </div>
+            <p>
+              <strong>Bukan Institusi Keuangan:</strong> MyKuliahLife bukan lembaga perbankan, bukan penyedia jasa pembayaran atau penerbit uang elektronik, dan bukan penasihat keuangan berlisensi. Layanan tidak menyimpan dana riil, tidak memproses transfer uang aktual, dan tidak terhubung langsung ke sistem inti perbankan. Dokumen mutasi atau <em>e-Statement</em> yang dihasilkan semata-mata merupakan ringkasan atas catatan yang diinput secara mandiri oleh Pengguna.
+            </p>
+            <p style="margin-bottom: 0;">
+              <strong>Bukan Layanan Medis atau Akademik Resmi:</strong> Fitur pada modul SehatKu (termasuk pengingat obat, kalkulator BMI, dan log kesehatan) bersifat informatif untuk pencatatan pribadi dan bukan merupakan diagnosis, resep, maupun nasihat medis profesional. Demikian pula, perhitungan IPK dan presensi bukan merupakan transkrip resmi perguruan tinggi.
+            </p>
+          </div>
+          <p>
+            Referensi harga bahan bakar pihak ketiga atau estimasi kalkulasi otomatis ditampilkan hanya sebagai alat bantu. Pengguna bertanggung jawab memverifikasi keakuratan data finansial, akademis, dan kesehatan langsung kepada instansi, institusi pendidikan, atau tenaga profesional yang berwenang.
+          </p>
+        </section>
 
-        <h2 class="section-heading">4. Penggunaan yang Dilarang (Acceptable Use Policy)</h2>
-        <p>Dalam menggunakan MyKuliahLife, Anda dilarang keras untuk:</p>
-        <ul>
-          <li>Melakukan upaya peretasan, penetrasi keamanan, atau mengganggu integritas server database Supabase kami.</li>
-          <li>Melakukan *reverse engineering*, membongkar kode sumber, atau membuat salinan tiruan tanpa izin tertulis dari pengembang.</li>
-          <li>Memasukkan data atau muatan berbahaya seperti skrip injeksi SQL, malware, atau eksploitasi lainnya.</li>
-          <li>Menyalahgunakan layanan untuk tindakan penipuan, pemalsuan identitas akademik atau manipulasi keuangan ilegal.</li>
-        </ul>
+        <!-- Section 04 -->
+        <section id="akun-pengguna" class="legal-section">
+          <span class="section-kicker">BAGIAN 04</span>
+          <h2>Akun, Kelayakan, dan Tanggung Jawab Pengguna</h2>
+          <h3>4.1 Kelayakan Penggunaan</h3>
+          <p>
+            Layanan ditujukan bagi mahasiswa dan pengguna individu yang berusia sekurang-kurangnya 17 (tujuh belas) tahun atau telah cakap secara hukum menurut peraturan perundang-undangan yang berlaku di Republik Indonesia.
+          </p>
 
-        <h2 class="section-heading">5. Penafian Jaminan (Disclaimer of Warranties)</h2>
-        <p>
-          Layanan MyKuliahLife disediakan atas dasar <strong>"sebagaimana adanya" (*as-is*)</strong> dan <strong>"sebagaimana tersedia" (*as-available*)</strong> tanpa jaminan tersurat maupun tersirat dalam bentuk apa pun.
-        </p>
-        <p>
-          Meskipun kami berupaya keras memastikan keandalan kalkulasi saldo dan algoritma prediktif (misalnya rekomendasi IPK dan sisa anggaran belanja), kami tidak bertanggung jawab atas kerugian finansial, kesalahan pencatatan pribadi, maupun sanksi akademis yang diakibatkan oleh kelalaian pengguna dalam mencatat atau mengelola data.
-        </p>
+          <h3>4.2 Keamanan Kredensial Akun</h3>
+          <ol>
+            <li>Anda wajib memberikan alamat email yang sah dan akurat saat melakukan pendaftaran akun.</li>
+            <li>Anda bertanggung jawab penuh menjaga kerahasiaan kata sandi, kode OTP, tautan pemulihan akun, serta akses akun Google yang ditautkan ke Layanan.</li>
+            <li>Seluruh aktivitas yang terjadi di bawah akun Anda dianggap dilakukan oleh Anda. Segera hubungi kami melalui kanal kontak resmi apabila Anda mencurigai adanya akses tidak sah.</li>
+          </ol>
+        </section>
 
-        <h2 class="section-heading">6. Batasan Tanggung Jawab (Limitation of Liability)</h2>
-        <p>
-          Sepanjang diperbolehkan oleh hukum yang berlaku di Indonesia, tim pengembang MyKuliahLife tidak bertanggung jawab atas kerugian langsung, tidak langsung, insidental, khusus, atau konsekuensial, termasuk hilangnya data, hilangnya keuntungan, atau kegagalan perangkat yang timbul dari penggunaan atau ketidakmampuan menggunakan layanan kami.
-        </p>
+        <!-- Section 05 -->
+        <section id="penggunaan-wajar" class="legal-section">
+          <span class="section-kicker">BAGIAN 05</span>
+          <h2>Kebijakan Penggunaan Wajar (Acceptable Use)</h2>
+          <p>Anda menyetujui untuk menggunakan Layanan hanya untuk tujuan yang sah. Anda dilarang untuk:</p>
+          <ul>
+            <li>Menguji kerentanan, memindai, menembus kontrol akses, atau mengganggu ketersediaan server, basis data, dan infrastruktur autentikasi Layanan tanpa persetujuan tertulis dari Kami.</li>
+            <li>Melakukan rekayasa balik (<em>reverse engineering</em>), dekompilasi, penyalinan massal otomatis (<em>scraping</em>), atau mendistribusikan ulang kode sumber Layanan di luar batas yang diizinkan oleh lisensi yang berlaku.</li>
+            <li>Mengunggah, menyisipkan, atau menyebarkan muatan berbahaya termasuk skrip injeksi, perangkat perusak (<em>malware</em>), tautan <em>phishing</em>, atau konten ilegal.</li>
+            <li>Menggunakan dokumen rekapitulasi yang dihasilkan Layanan untuk tujuan penipuan, pemalsuan bukti transaksi perbankan, atau manipulasi dokumen resmi.</li>
+            <li>Mengakali batasan kecepatan permintaan (<em>rate limit</em>) atau menyalahgunakan fitur pengiriman email autentikasi untuk spam.</li>
+          </ul>
+        </section>
 
-        <h2 class="section-heading">7. Hak Kekayaan Intelektual</h2>
-        <p>
-          Seluruh elemen desain, tata letak, antarmuka pengguna, ikon, grafik, logo, dan kode pemrograman MyKuliahLife merupakan hak kekayaan intelektual sah dari pengembang aplikasi dan dilindungi oleh undang-undang hak cipta yang berlaku.
-        </p>
+        <!-- Section 06 -->
+        <section id="data-pengguna" class="legal-section">
+          <span class="section-kicker">BAGIAN 06</span>
+          <h2>Kepemilikan Data dan Sinkronisasi Cloud</h2>
+          <p>
+            Anda mempertahankan seluruh hak kepemilikan atas data, catatan transaksi, jadwal, dan berkas yang Anda masukkan ke dalam Layanan (<strong>&ldquo;Data Pengguna&rdquo;</strong>). Anda memberikan lisensi terbatas dan non-eksklusif kepada Kami semata-mata untuk menyimpan, memproses, mencadangkan, dan menampilkan Data Pengguna kepada Anda agar Layanan dapat beroperasi sebagaimana mestinya.
+          </p>
+          <p>
+            Pada <strong>Mode Tamu (Guest Mode)</strong>, data hanya tersimpan pada penyimpanan lokal peramban (<code>localStorage</code>) perangkat Anda dan tidak disinkronkan ke server cloud. Penghapusan cache peramban atau pergantian perangkat pada Mode Tamu dapat mengakibatkan hilangnya data secara permanen.
+          </p>
+        </section>
 
-        <h2 class="section-heading">8. Perubahan Layanan dan Ketentuan</h2>
-        <p>
-          Kami berhak sewaktu-waktu memperbarui, menambah, atau memodifikasi fitur layanan serta Ketentuan Layanan ini. Setiap perubahan substansial akan dicantumkan dengan memperbarui tanggal "Terakhir Diperbarui" pada dokumen ini. Penggunaan berkelanjutan atas layanan setelah perubahan tersebut dianggap sebagai persetujuan Anda atas ketentuan yang baru.
-        </p>
+        <!-- Section 07 -->
+        <section id="hki" class="legal-section">
+          <span class="section-kicker">BAGIAN 07</span>
+          <h2>Hak Kekayaan Intelektual</h2>
+          <p>
+            Seluruh merek dagang, nama <strong>MyKuliahLife</strong>, logo, ilustrasi maskot, sistem desain antarmuka, tata letak, teks editorial, dan komponen perangkat lunak merupakan hak kekayaan intelektual milik pengembang MyKuliahLife serta dilindungi oleh hukum hak cipta dan kekayaan intelektual yang berlaku. Ketentuan ini tidak mengalihkan hak kekayaan intelektual apa pun kepada Pengguna selain hak penggunaan terbatas sesuai fungsi Layanan.
+          </p>
+        </section>
 
-        <h2 class="section-heading">9. Hukum yang Mengatur (Governing Law)</h2>
-        <p>
-          Ketentuan Layanan ini diatur dan ditafsirkan sesuai dengan hukum yang berlaku di <strong>Negara Kesatuan Republik Indonesia</strong>. Segala perselisihan yang timbul dari atau sehubungan dengan ketentuan ini akan diselesaikan terlebih dahulu melalui musyawarah untuk mufakat.
-        </p>
+        <!-- Section 08 -->
+        <section id="penafian-jaminan" class="legal-section">
+          <span class="section-kicker">BAGIAN 08</span>
+          <h2>Penafian Jaminan</h2>
+          <p>
+            Layanan disediakan atas dasar <strong>&ldquo;sebagaimana adanya&rdquo;</strong> (<em>as is</em>) dan <strong>&ldquo;sebagaimana tersedia&rdquo;</strong> (<em>as available</em>). Sepanjang diizinkan oleh hukum yang berlaku, Kami menafikan seluruh jaminan baik tersurat maupun tersirat, termasuk namun tidak terbatas pada jaminan kelayakan diperdagangkan, kesesuaian untuk tujuan tertentu, keakuratan mutlak hasil kalkulasi otomatis, serta ketersediaan tanpa gangguan (<em>uninterrupted availability</em>).
+          </p>
+          <p>
+            Pemeliharaan sistem berkala, gangguan jaringan internet, atau pembaruan infrastruktur pihak ketiga dapat memengaruhi akses Layanan untuk sementara waktu.
+          </p>
+        </section>
 
-        <h2 class="section-heading">10. Kontak Pengembang</h2>
-        <p>Jika Anda memiliki pertanyaan seputar Ketentuan Layanan ini, silakan hubungi kami:</p>
-        <div style="background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: 10px; padding: 16px 20px; margin-top: 10px;">
-          <p style="margin-bottom: 6px;"><strong>MyKuliahLife Support Team</strong></p>
-          <p style="margin-bottom: 6px;">📧 Email: <a href="mailto:sinyalterpercayaid@gmail.com">sinyalterpercayaid@gmail.com</a></p>
-          <p style="margin-bottom: 0;">🌐 Repositori: <a href="https://github.com/farhanbaihaqi20/MyKuliahLife" target="_blank" rel="noopener noreferrer">github.com/farhanbaihaqi20/MyKuliahLife</a></p>
-        </div>
+        <!-- Section 09 -->
+        <section id="batasan-tanggung-jawab" class="legal-section">
+          <span class="section-kicker">BAGIAN 09</span>
+          <h2>Batasan Tanggung Jawab</h2>
+          <p>
+            Sepanjang diperbolehkan oleh peraturan perundang-undangan di Republik Indonesia, MyKuliahLife dan tim pengembangnya tidak bertanggung jawab atas kerugian tidak langsung, insidental, khusus, konsekuensial, kehilangan data, kerugian finansial pribadi, keterlambatan pengumpulan tugas, sanksi akademis, maupun risiko kesehatan yang timbul dari penggunaan atau ketidakmampuan menggunakan Layanan.
+          </p>
+        </section>
 
-        <div class="footer-section">
-          &copy; 2026 MyKuliahLife. Hak Cipta Dilindungi Undang-Undang.<br />
-          Student Financial & Academic Operating System
-        </div>
+        <!-- Section 10 -->
+        <section id="penghentian" class="legal-section">
+          <span class="section-kicker">BAGIAN 10</span>
+          <h2>Penghentian Akses dan Perubahan Ketentuan</h2>
+          <p>
+            Anda dapat berhenti menggunakan Layanan dan meminta penghapusan akun beserta data terkait kapan saja melalui menu Profil atau dengan menghubungi tim dukungan kami. Kami juga berhak menangguhkan atau membatasi akses akun apabila ditemukan pelanggaran berat terhadap Kebijakan Penggunaan Wajar atau aktivitas yang mengancam keamanan sistem.
+          </p>
+          <p>
+            Kami dapat memperbarui Ketentuan ini dari waktu ke waktu seiring pengembangan fitur atau penyesuaian regulasi. Setiap pembaruan material akan ditandai dengan perubahan <strong>Tanggal Efektif</strong> dan <strong>Versi Dokumen</strong> pada bagian atas halaman ini. Penggunaan Layanan secara berkelanjutan setelah tanggal efektif dianggap sebagai persetujuan Anda terhadap Ketentuan yang diperbarui.
+          </p>
+        </section>
+
+        <!-- Section 11 -->
+        <section id="hukum-berlaku" class="legal-section">
+          <span class="section-kicker">BAGIAN 11</span>
+          <h2>Hukum yang Mengatur dan Penyelesaian Sengketa</h2>
+          <p>
+            Ketentuan ini diatur, ditafsirkan, dan dilaksanakan berdasarkan hukum <strong>Negara Kesatuan Republik Indonesia</strong>. Apabila timbul perselisihan yang berkaitan dengan Ketentuan ini atau penggunaan Layanan, para pihak sepakat untuk mengupayakan penyelesaian secara musyawarah untuk mufakat dalam jangka waktu 30 (tiga puluh) hari kalender sebelum menempuh jalur hukum sesuai ketentuan peraturan perundang-undangan yang berlaku di Indonesia.
+          </p>
+        </section>
+
+        <!-- Section 12 -->
+        <section id="kontak" class="legal-section">
+          <span class="section-kicker">BAGIAN 12</span>
+          <h2>Kontak dan Pemberitahuan Resmi</h2>
+          <p>
+            Untuk pertanyaan mengenai Ketentuan Layanan, laporan penyalahgunaan, atau permintaan administratif terkait akun Anda, silakan hubungi tim kami melalui kanal berikut:
+          </p>
+
+          <div class="contact-grid">
+            <div class="contact-card">
+              <div class="contact-card-label">Dukungan &amp; Legal</div>
+              <div class="contact-card-value">
+                <a href="mailto:sinyalterpercayaid@gmail.com">sinyalterpercayaid@gmail.com</a>
+              </div>
+              <p class="contact-card-note">Estimasi respons maksimal 2&times;24 jam hari kerja.</p>
+            </div>
+
+            <div class="contact-card">
+              <div class="contact-card-label">Laporan Keamanan &amp; Transparansi</div>
+              <div class="contact-card-value">
+                <a href="mailto:admin@mykuliahlife.web.id">admin@mykuliahlife.web.id</a>
+              </div>
+              <p class="contact-card-note">
+                Repositori: <a href="https://github.com/farhanbaihaqi20/MyKuliahLife" target="_blank" rel="noopener noreferrer">github.com/farhanbaihaqi20/MyKuliahLife</a>
+              </p>
+            </div>
+          </div>
+        </section>
       </article>
     </main>
+
+    <!-- Footer -->
+    <footer class="legal-footer">
+      <div class="legal-footer-inner">
+        <div class="footer-brand-block">
+          <span class="footer-copyright">&copy; 2026 MyKuliahLife. Seluruh hak cipta dilindungi.</span>
+          <span class="footer-sub">Student Financial &amp; Academic Operating System &mdash; mykuliahlife.web.id</span>
+        </div>
+        <div class="footer-links">
+          <a href="/terms.html">Ketentuan Layanan</a>
+          <a href="/privacy.html">Kebijakan Privasi</a>
+          <a href="/.well-known/security.txt">Kebijakan Keamanan</a>
+          <a href="/">Buka Aplikasi</a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        var printBtn = document.getElementById('printDocBtn');
+        if (printBtn) {
+          printBtn.addEventListener('click', function () {
+            window.print();
+          });
+        }
+
+        var tocLinks = Array.prototype.slice.call(document.querySelectorAll('#desktopToc .toc-link'));
+        var sections = tocLinks
+          .map(function (link) {
+            return document.querySelector(link.getAttribute('href'));
+          })
+          .filter(Boolean);
+
+        if ('IntersectionObserver' in window && sections.length > 0) {
+          var setActive = function (id) {
+            tocLinks.forEach(function (link) {
+              var isMatch = link.getAttribute('href') === '#' + id;
+              link.classList.toggle('active', isMatch);
+            });
+          };
+
+          var observer = new IntersectionObserver(
+            function (entries) {
+              entries.forEach(function (entry) {
+                if (entry.isIntersecting) {
+                  setActive(entry.target.id);
+                }
+              });
+            },
+            { rootMargin: '-18% 0px -70% 0px', threshold: 0 }
+          );
+
+          sections.forEach(function (sec) {
+            observer.observe(sec);
+          });
+        }
+      })();
+    </script>
   </body>
 </html>

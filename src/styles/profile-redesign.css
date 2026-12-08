@@ -1,0 +1,1248 @@
+/* ============================================================================
+   MYKULIAHLIFE — PROFILE & ACCOUNT CENTER V2 REDESIGN
+   Precision Editorial Fintech & Academic OS Design System
+   - Mobile (< 1024px): Clean stacked rhythm with compact 3-col hero telemetry
+   - Desktop (>= 1024px): Full-width sculpted Student ID hero + 2-column
+     asymmetric grid (Summaries left 60% / Preferences, Security & Sync right 40%)
+   ============================================================================ */
+
+.pf-root {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px 92px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----------------------------------------------------------------------------
+   1. SCULPTED OBSIDIAN-INK STUDENT ID HERO
+   ---------------------------------------------------------------------------- */
+.pf-hero-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 20px;
+  color: #FFFFFF;
+  background:
+    radial-gradient(420px 220px at 96% -18%, rgba(56, 189, 248, 0.2), transparent 70%),
+    radial-gradient(360px 200px at -8% 112%, rgba(37, 99, 235, 0.28), transparent 68%),
+    linear-gradient(135deg, #0B1220 0%, #111D35 58%, #162849 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 18px 36px -18px rgba(15, 23, 42, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.pf-hero-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.pf-hero-kicker-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pf-hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #CBD5E1;
+}
+
+.pf-hero-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  color: #A7F3D0;
+}
+
+.pf-hero-status-chip.is-offline {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.3);
+  color: #FDE68A;
+}
+
+.pf-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34D399;
+  flex-shrink: 0;
+}
+
+.pf-hero-status-chip.is-offline .pf-status-dot {
+  background: #FBBF24;
+}
+
+.pf-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.pf-hero-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
+  color: #E2E8F0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.pf-hero-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #FFFFFF;
+}
+
+.pf-hero-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.1);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.pf-hero-edit-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.28);
+  transform: translateY(-1px);
+}
+
+.pf-hero-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.pf-identity-block {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.pf-avatar-shell {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+}
+
+.pf-avatar-frame {
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pf-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pf-avatar-upload-btn {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  border: 2px solid #0F1A2E;
+  background: #2563EB;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.45);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.pf-avatar-upload-btn:hover:not(:disabled) {
+  background: #1D4ED8;
+  transform: scale(1.06);
+}
+
+.pf-avatar-upload-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.pf-identity-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.pf-student-name {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pf-student-academic {
+  margin: 5px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #CBD5E1;
+  line-height: 1.4;
+}
+
+.pf-student-email {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #94A3B8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Hero Telemetry Strip (3 Crisp Key Stats) */
+.pf-hero-telemetry {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.pf-telemetry-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+}
+
+.pf-telemetry-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #94A3B8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.pf-telemetry-value {
+  font-size: 15px;
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pf-telemetry-sub {
+  font-size: 11px;
+  font-weight: 500;
+  color: #93C5FD;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pf-telemetry-sub.is-emerald {
+  color: #6EE7B7;
+}
+
+/* ----------------------------------------------------------------------------
+   2. FEEDBACK BANNER (Inline Toast)
+   ---------------------------------------------------------------------------- */
+.pf-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  font-size: 13px;
+  font-weight: 500;
+  border: 1px solid transparent;
+}
+
+.pf-banner.is-success {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #065F46;
+}
+
+.pf-banner.is-warning {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+  color: #92400E;
+}
+
+.pf-banner.is-error {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #991B1B;
+}
+
+.pf-banner.is-info {
+  background: #EFF6FF;
+  border-color: #BFDBFE;
+  color: #1E40AF;
+}
+
+.pf-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.pf-banner-close {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.75;
+}
+
+.pf-banner-close:hover {
+  opacity: 1;
+  background: rgba(15, 23, 42, 0.06);
+}
+
+/* ----------------------------------------------------------------------------
+   3. MAIN WORKSPACE GRID (Stacked Mobile / 2-Col Asymmetric Desktop)
+   ---------------------------------------------------------------------------- */
+.pf-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pf-main-col,
+.pf-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Shared Surface Card */
+.pf-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.04);
+}
+
+.pf-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.pf-card-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.pf-card-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: #EFF6FF;
+  color: #1665D8;
+  border: 1px solid #DBEAFE;
+}
+
+.pf-card-icon.is-emerald {
+  background: #ECFDF5;
+  color: #059669;
+  border-color: #D1FAE5;
+}
+
+.pf-card-icon.is-slate {
+  background: #F1F5F9;
+  color: #334155;
+  border-color: #E2E8F0;
+}
+
+.pf-card-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.pf-card-subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #64748B;
+  line-height: 1.35;
+}
+
+.pf-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #334155;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.pf-ghost-btn:hover:not(:disabled) {
+  border-color: #BFDBFE;
+  background: #EFF6FF;
+  color: #1665D8;
+}
+
+.pf-ghost-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ----------------------------------------------------------------------------
+   4. EXECUTIVE SUMMARY CARDS (ACADEMIC & FINANCE)
+   ---------------------------------------------------------------------------- */
+.pf-feature-panel {
+  padding: 15px 16px;
+  border-radius: 15px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  margin-bottom: 12px;
+}
+
+.pf-feature-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pf-feature-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748B;
+}
+
+.pf-feature-value-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.pf-feature-value {
+  font-size: 26px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.pf-feature-value.is-blue {
+  color: #1665D8;
+}
+
+.pf-feature-value.is-emerald {
+  color: #059669;
+}
+
+.pf-feature-scale {
+  font-size: 13px;
+  font-weight: 600;
+  color: #94A3B8;
+}
+
+.pf-predicate-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  border: 1px solid #BFDBFE;
+}
+
+.pf-predicate-pill.is-emerald {
+  background: #ECFDF5;
+  color: #047857;
+  border-color: #A7F3D0;
+}
+
+.pf-predicate-pill.is-amber {
+  background: #FFFBEB;
+  color: #B45309;
+  border-color: #FDE68A;
+}
+
+.pf-predicate-pill.is-rose {
+  background: #FEF2F2;
+  color: #DC2626;
+  border-color: #FECACA;
+}
+
+/* Sleek Linear Progress Bar */
+.pf-progress-block {
+  margin-top: 12px;
+}
+
+.pf-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  overflow: hidden;
+}
+
+.pf-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #1665D8;
+  transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pf-progress-fill.is-emerald {
+  background: #10B981;
+}
+
+.pf-progress-fill.is-amber {
+  background: #F59E0B;
+}
+
+.pf-progress-fill.is-rose {
+  background: #EF4444;
+}
+
+.pf-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: #64748B;
+}
+
+.pf-progress-meta strong {
+  color: #0F172A;
+  font-weight: 700;
+}
+
+/* KPI Tile Grids */
+.pf-kpi-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pf-kpi-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pf-kpi-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  min-width: 0;
+}
+
+.pf-kpi-tile:hover {
+  border-color: #CBD5E1;
+  box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+}
+
+.pf-kpi-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748B;
+}
+
+.pf-kpi-val {
+  font-size: 17px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pf-kpi-val.is-emerald {
+  color: #059669;
+}
+
+.pf-kpi-val.is-rose {
+  color: #DC2626;
+}
+
+.pf-kpi-val.is-amber {
+  color: #D97706;
+}
+
+.pf-kpi-sub {
+  font-size: 11.5px;
+  color: #64748B;
+  line-height: 1.35;
+}
+
+/* Finance Dual Top Feature */
+.pf-fin-dual {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pf-fin-divider {
+  padding-left: 14px;
+  border-left: 1px solid #E2E8F0;
+}
+
+/* ----------------------------------------------------------------------------
+   5. RIGHT COLUMN — PREFERENCES, LINKED ACCOUNTS, CLOUD SYNC & SESSION
+   ---------------------------------------------------------------------------- */
+.pf-setting-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.pf-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.pf-setting-row:first-child {
+  padding-top: 2px;
+}
+
+.pf-setting-row:last-child {
+  padding-bottom: 2px;
+  border-bottom: none;
+}
+
+.pf-setting-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.pf-setting-desc {
+  font-size: 11.5px;
+  color: #64748B;
+  margin-top: 2px;
+}
+
+.pf-cycle-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  color: #1D4ED8;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pf-budget-figure {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #0F172A;
+  white-space: nowrap;
+}
+
+/* Linked Identity Rows */
+.pf-provider-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pf-provider-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+}
+
+.pf-provider-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.pf-provider-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  color: #1665D8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pf-provider-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.pf-provider-email {
+  font-size: 11.5px;
+  color: #64748B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pf-provider-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pf-state-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #ECFDF5;
+  color: #047857;
+  border: 1px solid #A7F3D0;
+}
+
+.pf-unlink-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #64748B;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.pf-unlink-btn:hover:not(:disabled) {
+  color: #DC2626;
+  background: #FEF2F2;
+  border-color: #FECACA;
+}
+
+.pf-connect-google-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.pf-connect-google-btn:hover:not(:disabled) {
+  border-color: #94A3B8;
+  background: #F8FAFC;
+}
+
+.pf-helper-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: #F8FAFC;
+  border: 1px solid #EEF2F6;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #64748B;
+}
+
+.pf-helper-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #64748B;
+}
+
+/* Cloud Sync & Sign Out Card */
+.pf-sync-meta-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  margin-bottom: 12px;
+}
+
+.pf-sync-email {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pf-sync-sub {
+  font-size: 11.5px;
+  color: #64748B;
+  margin-top: 2px;
+}
+
+.pf-session-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pf-sync-now-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.pf-sync-now-btn:hover:not(:disabled) {
+  border-color: #93C5FD;
+  background: #EFF6FF;
+  color: #1665D8;
+}
+
+.pf-sync-now-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.pf-signout-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid #FECACA;
+  background: #FEF2F2;
+  color: #B91C1C;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.pf-signout-btn:hover {
+  background: #FEE2E2;
+  border-color: #FCA5A5;
+}
+
+/* Legal & Version Meta Footer */
+.pf-legal-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 4px 2px;
+  text-align: center;
+}
+
+.pf-legal-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.pf-legal-links a {
+  color: #64748B;
+  text-decoration: none;
+  font-weight: 600;
+  transition: color 0.15s ease;
+}
+
+.pf-legal-links a:hover {
+  color: #1665D8;
+}
+
+.pf-legal-version {
+  font-size: 11px;
+  color: #94A3B8;
+}
+
+/* ----------------------------------------------------------------------------
+   6. EDIT PROFILE & CONFIRMATION DIALOG POLISH
+   ---------------------------------------------------------------------------- */
+.pf-photo-edit-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  margin-bottom: 4px;
+}
+
+.pf-photo-edit-preview {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.pf-photo-mini {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+}
+
+.pf-photo-edit-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pf-mini-danger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #FECACA;
+  background: #FEF2F2;
+  color: #DC2626;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pf-mini-danger-btn:hover {
+  background: #FEE2E2;
+}
+
+.pf-modal-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* In-app confirmation modal */
+.pf-confirm-card {
+  width: 100%;
+  max-width: 390px;
+  background: #FFFFFF;
+  border-radius: 22px;
+  padding: 24px 22px;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 24px 50px -12px rgba(15, 23, 42, 0.25);
+}
+
+.pf-confirm-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: #FEF2F2;
+  color: #DC2626;
+  border: 1px solid #FECACA;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.pf-confirm-title {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.02em;
+}
+
+.pf-confirm-desc {
+  margin: 0 0 20px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #64748B;
+}
+
+.pf-confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.pf-confirm-cancel {
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #334155;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pf-confirm-cancel:hover {
+  background: #F8FAFC;
+}
+
+.pf-confirm-danger {
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: none;
+  background: #DC2626;
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pf-confirm-danger:hover {
+  background: #B91C1C;
+}
+
+/* ----------------------------------------------------------------------------
+   7. MOBILE SMALL-SCREEN TUNING (< 520px)
+   ---------------------------------------------------------------------------- */
+@media (max-width: 520px) {
+  .pf-hero-telemetry {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .pf-telemetry-item {
+    padding: 9px 10px;
+  }
+
+  .pf-telemetry-value {
+    font-size: 13.5px;
+  }
+
+  .pf-kpi-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pf-kpi-grid-3 .pf-kpi-tile:last-child {
+    grid-column: span 2;
+  }
+
+  .pf-fin-dual {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .pf-fin-divider {
+    padding-left: 0;
+    padding-top: 12px;
+    border-left: none;
+    border-top: 1px solid #E2E8F0;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   8. DESKTOP EXECUTIVE WORKSPACE (>= 1024px)
+   ---------------------------------------------------------------------------- */
+@media (min-width: 1024px) {
+  .pf-root {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 4px 0 40px;
+    gap: 20px;
+  }
+
+  .pf-hero-card {
+    padding: 24px 28px;
+    border-radius: 24px;
+  }
+
+  .pf-hero-body {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 28px;
+  }
+
+  .pf-avatar-shell,
+  .pf-avatar-frame {
+    width: 80px;
+    height: 80px;
+    border-radius: 20px;
+  }
+
+  .pf-student-name {
+    font-size: 24px;
+  }
+
+  .pf-hero-telemetry {
+    flex-shrink: 0;
+    width: 440px;
+    padding-top: 0;
+    border-top: none;
+    gap: 10px;
+  }
+
+  .pf-telemetry-item {
+    padding: 12px 14px;
+  }
+
+  .pf-telemetry-value {
+    font-size: 16.5px;
+  }
+
+  .pf-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(330px, 0.95fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .pf-card {
+    padding: 22px 24px;
+    border-radius: 22px;
+  }
+
+  .pf-kpi-val {
+    font-size: 18px;
+  }
+}

@@ -6,24 +6,26 @@ import {
   Trash2,
   Edit2,
   X,
-  Check,
   GraduationCap,
   Wallet,
   Calendar,
   Cloud,
   LogOut,
-  Sparkles,
   BookOpen,
   Clock,
   Target,
-  ArrowRight,
+  ArrowUpRight,
   ShieldCheck,
   CheckCircle2,
-  FileCheck,
   AlertCircle,
   Link2,
   Unlink,
-  RefreshCw
+  RefreshCw,
+  Eye,
+  EyeOff,
+  Receipt,
+  Layers,
+  Info
 } from 'lucide-react';
 import GoogleIcon from '../components/auth/GoogleIcon';
 import confetti from 'canvas-confetti';
@@ -34,10 +36,10 @@ export const ProfileSyncView = () => {
     data,
     updateProfile,
     syncStatus,
+    triggerSync,
     startDayOfMonth,
     setIsCycleModalOpen,
     activeSemester,
-    changeActiveSemester,
     user,
     logout,
     cumulativeGpa,
@@ -45,6 +47,7 @@ export const ProfileSyncView = () => {
     cycleExpenses,
     totalBudget,
     isBalanceVisible,
+    setIsBalanceVisible,
     localAvatar,
     saveLocalAvatar,
     uploadUserAvatar,
@@ -52,19 +55,23 @@ export const ProfileSyncView = () => {
     isGuestMode,
     linkGoogle,
     unlinkGoogle,
-    getLinkedIdentities
+    getLinkedIdentities,
+    navigateTo
   } = useApp();
 
   const fileInputRef = useRef(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
-  const [photoMessage, setPhotoMessage] = useState(null);
+  const [statusNotice, setStatusNotice] = useState(null);
+  const [isManualSyncing, setIsManualSyncing] = useState(false);
 
   // Linked Identities State
   const [linkedIdentities, setLinkedIdentities] = useState([]);
   const [isLoadingIdentities, setIsLoadingIdentities] = useState(false);
   const [isLinkingGoogle, setIsLinkingGoogle] = useState(false);
   const [isUnlinkingGoogle, setIsUnlinkingGoogle] = useState(false);
-  const [identityMessage, setIdentityMessage] = useState(null);
+
+  // In-app confirmation modal (replaces native window.confirm)
+  const [confirmDialog, setConfirmDialog] = useState(null);
 
   const fetchIdentities = async () => {
     if (!user || isGuestMode) return;
@@ -90,38 +97,53 @@ export const ProfileSyncView = () => {
   }, [user, isGuestMode]);
 
   const handleConnectGoogle = async () => {
-    setIdentityMessage(null);
+    setStatusNotice(null);
     setIsLinkingGoogle(true);
     try {
       const res = await linkGoogle();
       if (!res.success) {
-        setIdentityMessage({ type: 'error', text: res.error || 'Gagal memulai koneksi Google.' });
+        setStatusNotice({ type: 'error', text: res.error || 'Gagal memulai koneksi Google.' });
         setIsLinkingGoogle(false);
       }
     } catch (err) {
-      setIdentityMessage({ type: 'error', text: err.message || 'Terjadi kesalahan saat menghubungkan akun.' });
+      setStatusNotice({ type: 'error', text: err.message || 'Terjadi kesalahan saat menghubungkan akun.' });
       setIsLinkingGoogle(false);
     }
   };
 
-  const handleDisconnectGoogle = async (googleIdentity) => {
-    if (!window.confirm('Yakin ingin memutuskan koneksi akun Google? Anda tetap dapat login menggunakan email dan password.')) {
-      return;
-    }
-    setIdentityMessage(null);
+  const executeDisconnectGoogle = async (googleIdentity) => {
+    setConfirmDialog(null);
+    setStatusNotice(null);
     setIsUnlinkingGoogle(true);
     try {
       const res = await unlinkGoogle(googleIdentity);
       if (res.success) {
-        setIdentityMessage({ type: 'success', text: 'Koneksi akun Google berhasil diputuskan.' });
+        setStatusNotice({ type: 'success', text: 'Koneksi akun Google berhasil diputuskan.' });
         await fetchIdentities();
       } else {
-        setIdentityMessage({ type: 'error', text: res.error || 'Gagal memutuskan akun Google.' });
+        setStatusNotice({ type: 'error', text: res.error || 'Gagal memutuskan akun Google.' });
       }
     } catch (err) {
-      setIdentityMessage({ type: 'error', text: err.message || 'Gagal memutuskan akun Google.' });
+      setStatusNotice({ type: 'error', text: err.message || 'Gagal memutuskan akun Google.' });
     } finally {
       setIsUnlinkingGoogle(false);
+    }
+  };
+
+  const handleManualSync = async () => {
+    if (isGuestMode || isManualSyncing) return;
+    setIsManualSyncing(true);
+    setStatusNotice(null);
+    try {
+      const res = await triggerSync();
+      setStatusNotice({
+        type: res.success ? 'success' : 'error',
+        text: res.message || (res.success ? 'Data berhasil disinkronkan ke Cloud.' : 'Gagal menyinkronkan data.')
+      });
+    } catch (err) {
+      setStatusNotice({ type: 'error', text: err.message || 'Gagal menyinkronkan data.' });
+    } finally {
+      setIsManualSyncing(false);
     }
   };
 
@@ -136,7 +158,6 @@ export const ProfileSyncView = () => {
   const [targetGpa, setTargetGpa] = useState(data.profile?.targetGpa || 3.80);
   const [selectedSemester, setSelectedSemester] = useState(activeSemester || data.profile?.semester || 1);
 
-  // Keep form fields synchronized with latest data when edit modal is closed
   useEffect(() => {
     if (!isEditingProfile) {
       setFullName(data.profile?.fullName || '');
@@ -155,7 +176,19 @@ export const ProfileSyncView = () => {
     isEditingProfile
   ]);
 
-  // Prepare when opening edit modal
+  // Close modals on Escape key (Accessibility & User Control heuristic)
+  useEffect(() => {
+    if (!isEditingProfile && !confirmDialog) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (confirmDialog) setConfirmDialog(null);
+        else if (isEditingProfile) setIsEditingProfile(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isEditingProfile, confirmDialog]);
+
   const handleOpenEdit = () => {
     setFullName(data.profile?.fullName || '');
     setUniversity(data.profile?.university || '');
@@ -168,8 +201,6 @@ export const ProfileSyncView = () => {
   const handleSaveProfile = (e) => {
     e.preventDefault();
     const semNum = Number(selectedSemester) || 1;
-
-    // Use existing profile data as fallback so user data is never wiped with placeholder defaults
     const newFullName = fullName.trim() || data.profile?.fullName || 'Mahasiswa';
     const newUniversity = university.trim() || data.profile?.university || '';
     const newMajor = major.trim() || data.profile?.major || '';
@@ -185,7 +216,8 @@ export const ProfileSyncView = () => {
     });
 
     setIsEditingProfile(false);
-    confetti({ particleCount: 35, spread: 60, origin: { y: 0.6 } });
+    setStatusNotice({ type: 'success', text: 'Profil mahasiswa dan semester aktif berhasil diperbarui.' });
+    confetti({ particleCount: 30, spread: 58, origin: { y: 0.6 } });
   };
 
   // Photo Upload & Cloud Storage Sync
@@ -193,22 +225,20 @@ export const ProfileSyncView = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Strict MIME-type checking (Only JPG, PNG, and WebP raster images)
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
     if (!file.type || !allowedTypes.includes(file.type.toLowerCase())) {
-      setPhotoMessage({
+      setStatusNotice({
         type: 'error',
-        text: 'Format file tidak diizinkan. Hanya file foto bertipe JPG, PNG, atau WebP yang diperbolehkan demi keamanan.'
+        text: 'Format file tidak diizinkan. Gunakan foto berformat JPG, PNG, atau WebP.'
       });
       e.target.value = '';
       return;
     }
 
-    // Validate size (< 5MB)
     if (file.size > 5 * 1024 * 1024) {
-      setPhotoMessage({
+      setStatusNotice({
         type: 'error',
-        text: 'Ukuran file foto maksimal 5MB.'
+        text: 'Ukuran file foto maksimal 5 MB.'
       });
       e.target.value = '';
       return;
@@ -219,24 +249,17 @@ export const ProfileSyncView = () => {
     const reader = new FileReader();
     reader.onerror = () => {
       setIsUploadingPhoto(false);
-      setPhotoMessage({
-        type: 'error',
-        text: 'Gagal membaca file gambar.'
-      });
+      setStatusNotice({ type: 'error', text: 'Gagal membaca file gambar.' });
     };
 
     reader.onload = (event) => {
       const img = new Image();
       img.onerror = () => {
         setIsUploadingPhoto(false);
-        setPhotoMessage({
-          type: 'error',
-          text: 'File gambar rusak atau tidak valid.'
-        });
+        setStatusNotice({ type: 'error', text: 'File gambar rusak atau tidak valid.' });
       };
 
       img.onload = () => {
-        // Crop & scale to square 256x256 via canvas for ultra lightweight storage (~20KB)
         const canvas = document.createElement('canvas');
         const maxDim = 256;
         canvas.width = maxDim;
@@ -250,25 +273,24 @@ export const ProfileSyncView = () => {
         ctx.drawImage(img, startX, startY, minEdge, minEdge, 0, 0, maxDim, maxDim);
         const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
 
-        // Convert canvas to blob for cloud storage
         canvas.toBlob(async (blob) => {
           try {
             const res = await uploadUserAvatar(blob, compressedDataUrl);
             if (res.cloudError) {
-              setPhotoMessage({
+              setStatusNotice({
                 type: 'warning',
-                text: 'Foto tersimpan secara lokal di perangkat ini. Terjadi kendala sinkronisasi cloud saat mengunggah foto profil.'
+                text: 'Foto tersimpan lokal. Terjadi kendala saat menyinkronkan ke cloud.'
               });
             } else {
-              setPhotoMessage({
+              setStatusNotice({
                 type: 'success',
-                text: 'Foto profil berhasil diperbarui & tersinkronisasi ke seluruh perangkat!'
+                text: 'Foto profil diperbarui dan tersinkronisasi ke seluruh perangkat.'
               });
             }
-            confetti({ particleCount: 30, spread: 60, origin: { y: 0.5 } });
+            confetti({ particleCount: 28, spread: 56, origin: { y: 0.5 } });
           } catch (err) {
             console.warn('Gagal upload foto profil:', err);
-            setPhotoMessage({
+            setStatusNotice({
               type: 'error',
               text: 'Gagal mengunggah foto profil: ' + err.message
             });
@@ -283,710 +305,629 @@ export const ProfileSyncView = () => {
     e.target.value = '';
   };
 
-  const handleRemovePhoto = async (e) => {
-    e.stopPropagation();
-    if (window.confirm('Hapus foto profil?')) {
-      await removeUserAvatar();
-      setPhotoMessage({
-        type: 'info',
-        text: 'Foto profil telah dihapus dari cloud & browser.'
-      });
-    }
+  const executeRemovePhoto = async () => {
+    setConfirmDialog(null);
+    await removeUserAvatar();
+    setStatusNotice({
+      type: 'info',
+      text: 'Foto profil berhasil dihapus dari perangkat dan cloud.'
+    });
   };
 
   // ----------------------------------------------------
-  // EXECUTIVE METRIC HIGHLIGHT CALCULATIONS
+  // EXECUTIVE METRIC CALCULATIONS
   // ----------------------------------------------------
-  // Academic metrics for active semester
   const activeSemesterCourses = (data.courses || []).filter(
-    c => (c.semester || 1) === activeSemester
+    (c) => (c.semester || 1) === activeSemester
   );
   const activeSemesterSks = activeSemesterCourses.reduce(
     (sum, c) => sum + (Number(c.sks) || 0),
     0
   );
   const pendingAssignments = (data.assignments || []).filter(
-    a => (a.semester || 1) === activeSemester && a.status !== 'completed'
+    (a) => (a.semester || 1) === activeSemester && a.status !== 'completed'
   );
 
-  const gpaPredicate = cumulativeGpa >= 3.51
-    ? 'Cum Laude 🏆'
-    : cumulativeGpa >= 3.0
-    ? 'Sangat Memuaskan ✨'
-    : cumulativeGpa >= 2.75
-    ? 'Memuaskan 👍'
-    : 'Cukup';
+  const targetGpaNum = Number(data.profile?.targetGpa) > 0 ? Number(data.profile.targetGpa) : 3.80;
+  const gpaProgressPercent = Math.min(100, Math.max(0, Math.round((cumulativeGpa / targetGpaNum) * 100)));
 
-  // Financial metrics
-  const unpaidBills = (data.bills || []).filter(b => !b.isPaid);
+  const gpaPredicate =
+    cumulativeGpa >= 3.51
+      ? { label: 'Cum Laude', tone: 'is-emerald' }
+      : cumulativeGpa >= 3.0
+      ? { label: 'Sangat Memuaskan', tone: '' }
+      : cumulativeGpa >= 2.75
+      ? { label: 'Memuaskan', tone: 'is-amber' }
+      : { label: 'Perlu Ditingkatkan', tone: 'is-rose' };
+
+  const unpaidBills = (data.bills || []).filter((b) => !b.isPaid);
   const unpaidBillsTotal = unpaidBills.reduce((s, b) => s + (b.amount || 0), 0);
-  const budgetUsagePercent = totalBudget > 0
-    ? Math.min(100, Math.round((cycleExpenses / totalBudget) * 100))
-    : 0;
+  const activeBudgetTotal = Number(totalBudget || data.budget?.totalBudget || 1500000);
+  const budgetUsagePercent =
+    activeBudgetTotal > 0 ? Math.min(100, Math.round((cycleExpenses / activeBudgetTotal) * 100)) : 0;
+  const budgetTone =
+    budgetUsagePercent >= 90 ? 'is-rose' : budgetUsagePercent >= 75 ? 'is-amber' : 'is-emerald';
+  const budgetStatusLabel =
+    budgetUsagePercent >= 90 ? 'Mendekati Batas' : budgetUsagePercent >= 75 ? 'Perlu Kontrol' : 'Terkendali';
 
   const totalSavingsCollected = (data.savingsTargets || []).reduce(
     (s, t) => s + (t.currentAmount || 0),
     0
   );
 
+  const safeAvatarUrl = sanitizeImageUrl(localAvatar);
+  const displayUniversity = data.profile?.university || 'Universitas belum diatur';
+  const displayMajor = data.profile?.major || 'Program Studi';
+
   return (
-    <div className="main-content profile-desktop-view" style={{ paddingTop: '16px' }}>
-      {/* 1. DIGITAL STUDENT CARD (KTM DIGITAL FRESH & MINIMALIST) */}
-      <div className="ktm-digital-card">
-        <div className="ktm-digital-top">
-          <div className="ktm-digital-badge">KARTU MAHASISWA DIGITAL</div>
-          <button
-            type="button"
-            className="ktm-edit-btn"
-            onClick={handleOpenEdit}
-            title="Edit Rincian Profil & Semester"
-          >
-            <Edit2 size={13} />
-            <span>Edit Profil</span>
-          </button>
-        </div>
+    <div className="pf-root">
+      {/* Hidden File Input for Avatar Upload */}
+      <input
+        type="file"
+        ref={fileInputRef}
+        accept="image/jpeg,image/png,image/webp"
+        onChange={handlePhotoSelect}
+        style={{ display: 'none' }}
+      />
 
-        <div className="ktm-digital-content">
-          {/* Avatar Box with Photo & Camera Button */}
-          <div className="ktm-avatar-box">
-            {isUploadingPhoto ? (
-              <div
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: 'rgba(239, 246, 255, 0.85)',
-                  borderRadius: '16px'
-                }}
-              >
-                <RefreshCw size={20} className="spin" style={{ color: '#2563EB' }} />
-              </div>
-            ) : sanitizeImageUrl(localAvatar) ? (
-              <img
-                src={sanitizeImageUrl(localAvatar)}
-                alt="Foto Profil Mahasiswa"
-                className="ktm-avatar-img"
-                onError={() => {
-                  saveLocalAvatar('');
-                }}
-              />
-            ) : (
-              <img
-                src="/logo.png"
-                alt="MyKuliahLife Mascot"
-                className="ktm-avatar-img"
-              />
-            )}
-
-            {/* Quick Camera Upload Button */}
-            <button
-              type="button"
-              className="ktm-photo-badge-btn"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isUploadingPhoto}
-              title="Pasang / Ganti Foto Profil (Tersinkron Cloud)"
-            >
-              <Camera size={12} />
-            </button>
-
-            {/* Remove Photo Button if photo exists */}
-            {localAvatar && !isUploadingPhoto && (
-              <button
-                type="button"
-                className="ktm-photo-remove-btn"
-                onClick={handleRemovePhoto}
-                title="Hapus Foto Profil"
-              >
-                <Trash2 size={10} />
-              </button>
-            )}
-
-            <input
-              type="file"
-              ref={fileInputRef}
-              accept="image/*"
-              onChange={handlePhotoSelect}
-              style={{ display: 'none' }}
-            />
+      {/* 1. SCULPTED OBSIDIAN-INK STUDENT ID HERO */}
+      <section className="pf-hero-card" aria-label="Kartu Mahasiswa Digital">
+        <div className="pf-hero-top">
+          <div className="pf-hero-kicker-group">
+            <span className="pf-hero-kicker">Kartu Mahasiswa Digital</span>
+            <span className={`pf-hero-status-chip ${syncStatus.mode !== 'online' || isGuestMode ? 'is-offline' : ''}`}>
+              <span className="pf-status-dot" aria-hidden="true" />
+              <span>{isGuestMode ? 'Mode Tamu Lokal' : syncStatus.mode === 'online' ? 'Cloud Aktif' : 'Offline'}</span>
+            </span>
           </div>
 
-          {/* Student Meta Details */}
-          <div className="ktm-meta-info">
-            <h3 className="ktm-name-text">
-              {data.profile?.fullName || 'Mahasiswa'}
-            </h3>
-            <p className="ktm-univ-text">
-              {data.profile?.university || 'Universitas'}
-            </p>
-            <p className="ktm-major-text">
-              {data.profile?.major || 'Program Studi'}
-            </p>
+          <div className="pf-hero-actions">
+            <button
+              type="button"
+              className="pf-hero-icon-btn"
+              onClick={() => setIsBalanceVisible(!isBalanceVisible)}
+              title={isBalanceVisible ? 'Sembunyikan nominal saldo' : 'Tampilkan nominal saldo'}
+              aria-label={isBalanceVisible ? 'Sembunyikan nominal saldo' : 'Tampilkan nominal saldo'}
+            >
+              {isBalanceVisible ? <Eye size={15} /> : <EyeOff size={15} />}
+            </button>
+            <button
+              type="button"
+              className="pf-hero-edit-btn"
+              onClick={handleOpenEdit}
+              title="Edit rincian profil dan semester"
+            >
+              <Edit2 size={13} />
+              <span>Edit Profil</span>
+            </button>
+          </div>
+        </div>
 
-            <div className="ktm-tags-row">
-              <span className="ktm-sem-badge">
-                Semester {activeSemester} Aktif ⭐
-              </span>
-              <span className="ktm-ipk-badge">
-                IPK: {cumulativeGpa.toFixed(2)}
-              </span>
+        <div className="pf-hero-body">
+          {/* Student Identity */}
+          <div className="pf-identity-block">
+            <div className="pf-avatar-shell">
+              <div className="pf-avatar-frame">
+                {isUploadingPhoto ? (
+                  <RefreshCw size={22} className="spin" style={{ color: '#93C5FD' }} />
+                ) : safeAvatarUrl ? (
+                  <img
+                    src={safeAvatarUrl}
+                    alt="Foto Profil Mahasiswa"
+                    className="pf-avatar-img"
+                    onError={() => saveLocalAvatar('')}
+                  />
+                ) : (
+                  <img src="/logo.png" alt="MyKuliahLife" className="pf-avatar-img" />
+                )}
+              </div>
+              <button
+                type="button"
+                className="pf-avatar-upload-btn"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isUploadingPhoto}
+                title="Ganti foto profil"
+                aria-label="Ganti foto profil"
+              >
+                <Camera size={13} />
+              </button>
+            </div>
+
+            <div className="pf-identity-meta">
+              <h2 className="pf-student-name">{data.profile?.fullName || 'Mahasiswa'}</h2>
+              <p className="pf-student-academic">
+                {displayUniversity} &middot; {displayMajor}
+              </p>
+              <p className="pf-student-email">
+                {isGuestMode ? 'Sesi Demo Lokal (Tanpa Akun Cloud)' : user?.email || 'Belum masuk akun'}
+              </p>
+            </div>
+          </div>
+
+          {/* 3 Compact Telemetry Highlights */}
+          <div className="pf-hero-telemetry">
+            <div className="pf-telemetry-item">
+              <span className="pf-telemetry-label">Semester</span>
+              <span className="pf-telemetry-value">Sem. {activeSemester}</span>
+              <span className="pf-telemetry-sub">{activeSemesterSks} SKS aktif</span>
+            </div>
+            <div className="pf-telemetry-item">
+              <span className="pf-telemetry-label">IPK Kumulatif</span>
+              <span className="pf-telemetry-value">{cumulativeGpa.toFixed(2)}</span>
+              <span className="pf-telemetry-sub is-emerald">{gpaPredicate.label}</span>
+            </div>
+            <div className="pf-telemetry-item">
+              <span className="pf-telemetry-label">Total Saldo</span>
+              <span className="pf-telemetry-value">{maskMoney(totalBalance, isBalanceVisible)}</span>
+              <span className="pf-telemetry-sub">{(data.accounts || []).length} dompet</span>
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Notifikasi Status Sinkronisasi Foto Profil */}
-      {photoMessage && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '10px 14px',
-            borderRadius: '12px',
-            fontSize: '13px',
-            fontWeight: 500,
-            marginTop: '12px',
-            backgroundColor: photoMessage.type === 'success' ? '#ECFDF5' : (photoMessage.type === 'warning' ? '#FFFBEB' : (photoMessage.type === 'error' ? '#FEF2F2' : '#EFF6FF')),
-            color: photoMessage.type === 'success' ? '#065F46' : (photoMessage.type === 'warning' ? '#92400E' : (photoMessage.type === 'error' ? '#991B1B' : '#1E40AF')),
-            border: `1px solid ${photoMessage.type === 'success' ? '#A7F3D0' : (photoMessage.type === 'warning' ? '#FDE68A' : (photoMessage.type === 'error' ? '#FECACA' : '#BFDBFE'))}`,
-            boxShadow: '0 2px 4px rgba(0,0,0,0.03)',
-            animation: 'fadeIn 0.2s ease-in-out'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {photoMessage.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-            <span>{photoMessage.text}</span>
+      {/* Inline Feedback Banner */}
+      {statusNotice && (
+        <div className={`pf-banner is-${statusNotice.type}`} role="status">
+          <div className="pf-banner-left">
+            {statusNotice.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+            <span>{statusNotice.text}</span>
           </div>
           <button
             type="button"
-            onClick={() => setPhotoMessage(null)}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'inherit',
-              padding: '2px',
-              display: 'flex',
-              alignItems: 'center'
-            }}
+            className="pf-banner-close"
+            onClick={() => setStatusNotice(null)}
+            aria-label="Tutup notifikasi"
           >
-            <X size={14} />
+            <X size={15} />
           </button>
         </div>
       )}
 
-      {/* 2. LAPORAN PENTING: RINGKASAN AKADEMIK */}
-      <div className="card-standard" style={{ marginTop: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-          <div
-            style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '10px',
-              backgroundColor: '#EFF6FF',
-              color: '#2563EB',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
-            <GraduationCap size={18} />
-          </div>
-          <div>
-            <h3 className="section-title" style={{ margin: 0 }}>
-              Ringkasan Akademik
-            </h3>
-            <p style={{ fontSize: '11px', color: '#64748B', margin: '1px 0 0 0' }}>
-              Semester {activeSemester} & rekapan kumulatif
-            </p>
-          </div>
-        </div>
-
-        <div className="profile-metrics-grid">
-          {/* IPK Metric */}
-          <div className="profile-metric-card">
-            <div className="profile-metric-header">
-              <span>🎯 IPK Kumulatif</span>
-            </div>
-            <div className="profile-metric-value" style={{ color: '#1665D8' }}>
-              {cumulativeGpa.toFixed(2)}
-            </div>
-            <div className="profile-metric-subtext">
-              Target {data.profile?.targetGpa ? Number(data.profile.targetGpa).toFixed(2) : '3.80'} • {gpaPredicate}
-            </div>
-          </div>
-
-          {/* SKS Semester Aktif */}
-          <div className="profile-metric-card">
-            <div className="profile-metric-header">
-              <span>📚 Beban Studi</span>
-            </div>
-            <div className="profile-metric-value">
-              {activeSemesterSks} SKS
-            </div>
-            <div className="profile-metric-subtext">
-              Di Semester {activeSemester} aktif
-            </div>
-          </div>
-
-          {/* Matakuliah Terdaftar */}
-          <div className="profile-metric-card">
-            <div className="profile-metric-header">
-              <span>📝 Matakuliah</span>
-            </div>
-            <div className="profile-metric-value">
-              {activeSemesterCourses.length} Mata Kuliah
-            </div>
-            <div className="profile-metric-subtext">
-              Terjadwal semester ini
-            </div>
-          </div>
-
-          {/* Tugas Kuliah Pending */}
-          <div className="profile-metric-card">
-            <div className="profile-metric-header">
-              <span>⏳ Tugas Berjalan</span>
-            </div>
-            <div className="profile-metric-value" style={{ color: pendingAssignments.length > 0 ? '#E11D48' : '#10B981' }}>
-              {pendingAssignments.length} Tugas
-            </div>
-            <div className="profile-metric-subtext">
-              {pendingAssignments.length > 0 ? 'Perlu diselesaikan' : 'Semua tugas tuntas ✨'}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. LAPORAN PENTING: RINGKASAN KEUANGAN */}
-      <div className="card-standard" style={{ marginTop: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-          <div
-            style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '10px',
-              backgroundColor: '#F0FDF4',
-              color: '#16A34A',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
-            <Wallet size={18} />
-          </div>
-          <div>
-            <h3 className="section-title" style={{ margin: 0 }}>
-              Ringkasan Keuangan
-            </h3>
-            <p style={{ fontSize: '11px', color: '#64748B', margin: '1px 0 0 0' }}>
-              Status total aset, belanja & tagihan
-            </p>
-          </div>
-        </div>
-
-        <div className="profile-metrics-grid">
-          {/* Total Saldo Aset */}
-          <div className="profile-metric-card">
-            <div className="profile-metric-header">
-              <span>💰 Total Akumulasi</span>
-            </div>
-            <div className="profile-metric-value" style={{ color: '#059669' }}>
-              {maskMoney(totalBalance, isBalanceVisible)}
-            </div>
-            <div className="profile-metric-subtext">
-              Dari {(data.accounts || []).length} dompet aktif
-            </div>
-          </div>
-
-          {/* Pengeluaran Siklus Ini */}
-          <div className="profile-metric-card">
-            <div className="profile-metric-header">
-              <span>📊 Belanja Siklus</span>
-            </div>
-            <div className="profile-metric-value" style={{ color: '#EF4444' }}>
-              {maskMoney(cycleExpenses, isBalanceVisible)}
-            </div>
-            <div className="profile-metric-subtext">
-              {budgetUsagePercent}% dari batas budget
-            </div>
-          </div>
-
-          {/* Tagihan Belum Lunas */}
-          <div className="profile-metric-card">
-            <div className="profile-metric-header">
-              <span>🧾 Tagihan Aktif</span>
-            </div>
-            <div className="profile-metric-value" style={{ color: unpaidBills.length > 0 ? '#F97316' : '#10B981' }}>
-              {unpaidBills.length} Tagihan
-            </div>
-            <div className="profile-metric-subtext">
-              {unpaidBills.length > 0
-                ? `Rp ${unpaidBillsTotal.toLocaleString('id-ID')} belum bayar`
-                : 'Bebas tagihan saat ini'}
-            </div>
-          </div>
-
-          {/* Target Tabungan */}
-          <div className="profile-metric-card">
-            <div className="profile-metric-header">
-              <span>🎯 Target Tabungan</span>
-            </div>
-            <div className="profile-metric-value">
-              {(data.savingsTargets || []).length} Target
-            </div>
-            <div className="profile-metric-subtext">
-              Terkumpul Rp {totalSavingsCollected.toLocaleString('id-ID')}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. SIKLUS & ANGGARAN KEUANGAN */}
-      <div className="card-standard" style={{ marginTop: '16px' }}>
-        <div className="section-header-row">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Calendar size={18} style={{ color: '#1665D8' }} />
-            <h3 className="section-title" style={{ margin: 0 }}>
-              Siklus & Anggaran
-            </h3>
-          </div>
-          <button
-            type="button"
-            className="section-action-link"
-            onClick={() => setIsCycleModalOpen(true)}
-          >
-            Ubah Siklus
-          </button>
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #F1F5F9' }}>
-          <div>
-            <div style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>Hari Gajian / Awal Siklus</div>
-            <div style={{ fontSize: '11px', color: '#64748B' }}>Tanggal perputaran anggaran bulanan</div>
-          </div>
-          <span className="badge-cycle-day">Setiap Tanggal {startDayOfMonth}</span>
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0' }}>
-          <div>
-            <div style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>Alokasi Budget Periode Ini</div>
-            <div style={{ fontSize: '11px', color: '#64748B' }}>Batas belanja yang direncanakan</div>
-          </div>
-          <span style={{ fontSize: '14px', fontWeight: 800, color: '#1665D8' }}>
-            Rp {(data.budget?.totalBudget || 1500000).toLocaleString('id-ID')}
-          </span>
-        </div>
-      </div>
-
-      {/* 5. AKUN TERHUBUNG & MULTI-LOGIN */}
-      <div className="card-standard" style={{ marginTop: '16px' }}>
-        <div className="section-header-row" style={{ marginBottom: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Link2 size={18} style={{ color: '#1665D8' }} />
-            <h3 className="section-title" style={{ margin: 0 }}>
-              Akun Terhubung
-            </h3>
-          </div>
-          {!isGuestMode && (
-            <button
-              type="button"
-              className="section-action-link"
-              onClick={fetchIdentities}
-              disabled={isLoadingIdentities}
-              title="Muat ulang status akun"
-              style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
-            >
-              <RefreshCw size={12} className={isLoadingIdentities ? 'spin' : ''} />
-              <span>Segarkan</span>
-            </button>
-          )}
-        </div>
-
-        {identityMessage && (
-          <div
-            style={{
-              padding: '10px 12px',
-              borderRadius: '10px',
-              fontSize: '12px',
-              marginBottom: '12px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              backgroundColor: identityMessage.type === 'success' ? '#ECFDF5' : '#FEF2F2',
-              color: identityMessage.type === 'success' ? '#065F46' : '#991B1B',
-              border: `1px solid ${identityMessage.type === 'success' ? '#A7F3D0' : '#FECACA'}`
-            }}
-          >
-            {identityMessage.type === 'success' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
-            <span>{identityMessage.text}</span>
-          </div>
-        )}
-
-        {isGuestMode ? (
-          <div style={{ padding: '12px 14px', backgroundColor: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
-            <div style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>Mode Tamu (Guest Mode)</div>
-            <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px', lineHeight: 1.4 }}>
-              Anda saat ini sedang menggunakan akun tamu lokal. Keluar untuk masuk atau mendaftar akun resmi agar dapat menghubungkan Google.
-            </div>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {/* Email & Password Identity */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '12px 14px',
-                borderRadius: '12px',
-                backgroundColor: '#F8FAFC',
-                border: '1px solid #E2E8F0'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div
-                  style={{
-                    width: '34px',
-                    height: '34px',
-                    borderRadius: '10px',
-                    backgroundColor: '#EFF6FF',
-                    color: '#2563EB',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0
-                  }}
-                >
-                  <ShieldCheck size={18} />
+      {/* 2. ASYMMETRIC TWO-COLUMN WORKSPACE GRID */}
+      <div className="pf-grid">
+        {/* LEFT COLUMN: RINGKASAN AKADEMIK & RINGKASAN KEUANGAN */}
+        <div className="pf-main-col">
+          {/* A. RINGKASAN AKADEMIK */}
+          <section className="pf-card" aria-labelledby="pf-academic-title">
+            <div className="pf-card-head">
+              <div className="pf-card-title-wrap">
+                <div className="pf-card-icon">
+                  <GraduationCap size={18} />
                 </div>
                 <div>
-                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>
-                    Email & Password
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#64748B' }}>
-                    {user?.email || 'Belum terkonfigurasi'}
-                  </div>
+                  <h3 id="pf-academic-title" className="pf-card-title">Ringkasan Akademik</h3>
+                  <p className="pf-card-subtitle">Semester {activeSemester} &amp; capaian kumulatif</p>
                 </div>
               </div>
-              <span
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  color: '#059669',
-                  backgroundColor: '#D1FAE5',
-                  padding: '3px 8px',
-                  borderRadius: '8px'
-                }}
+              <button
+                type="button"
+                className="pf-ghost-btn"
+                onClick={() => navigateTo('grades')}
               >
-                Aktif
-              </span>
+                <span>Detail IPK</span>
+                <ArrowUpRight size={13} />
+              </button>
             </div>
 
-            {/* Google Identity */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '12px 14px',
-                borderRadius: '12px',
-                backgroundColor: '#F8FAFC',
-                border: '1px solid #E2E8F0'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div
-                  style={{
-                    width: '34px',
-                    height: '34px',
-                    borderRadius: '10px',
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid #E2E8F0',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0
-                  }}
-                >
-                  <GoogleIcon size={18} />
+            {/* Featured GPA Progress Panel */}
+            <div className="pf-feature-panel">
+              <div className="pf-feature-row">
+                <div>
+                  <div className="pf-feature-label">Indeks Prestasi Kumulatif</div>
+                  <div className="pf-feature-value-line">
+                    <span className="pf-feature-value is-blue">{cumulativeGpa.toFixed(2)}</span>
+                    <span className="pf-feature-scale">/ 4.00</span>
+                  </div>
+                </div>
+                <span className={`pf-predicate-pill ${gpaPredicate.tone}`}>{gpaPredicate.label}</span>
+              </div>
+
+              <div className="pf-progress-block">
+                <div className="pf-progress-track">
+                  <div className="pf-progress-fill" style={{ width: `${gpaProgressPercent}%` }} />
+                </div>
+                <div className="pf-progress-meta">
+                  <span>Progres menuju target kelulusan</span>
+                  <span>
+                    Target <strong>{targetGpaNum.toFixed(2)}</strong> ({gpaProgressPercent}%)
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* 3 Supporting Academic KPIs */}
+            <div className="pf-kpi-grid-3">
+              <div className="pf-kpi-tile">
+                <div className="pf-kpi-head">
+                  <BookOpen size={13} />
+                  <span>Beban Studi</span>
+                </div>
+                <div className="pf-kpi-val">{activeSemesterSks} SKS</div>
+                <div className="pf-kpi-sub">Semester {activeSemester} aktif</div>
+              </div>
+
+              <div className="pf-kpi-tile">
+                <div className="pf-kpi-head">
+                  <Layers size={13} />
+                  <span>Mata Kuliah</span>
+                </div>
+                <div className="pf-kpi-val">{activeSemesterCourses.length} Matkul</div>
+                <div className="pf-kpi-sub">Terjadwal semester ini</div>
+              </div>
+
+              <div className="pf-kpi-tile">
+                <div className="pf-kpi-head">
+                  <Clock size={13} />
+                  <span>Tugas Berjalan</span>
+                </div>
+                <div className={`pf-kpi-val ${pendingAssignments.length > 0 ? 'is-rose' : 'is-emerald'}`}>
+                  {pendingAssignments.length} Tugas
+                </div>
+                <div className="pf-kpi-sub">
+                  {pendingAssignments.length > 0 ? 'Perlu diselesaikan' : 'Semua tugas tuntas'}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* B. RINGKASAN KEUANGAN */}
+          <section className="pf-card" aria-labelledby="pf-finance-title">
+            <div className="pf-card-head">
+              <div className="pf-card-title-wrap">
+                <div className="pf-card-icon is-emerald">
+                  <Wallet size={18} />
                 </div>
                 <div>
-                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>
-                    Akun Google
+                  <h3 id="pf-finance-title" className="pf-card-title">Ringkasan Keuangan</h3>
+                  <p className="pf-card-subtitle">Status total aset, belanja siklus &amp; tagihan</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="pf-ghost-btn"
+                onClick={() => navigateTo('finance', 'accounts')}
+              >
+                <span>Buka Keuangan</span>
+                <ArrowUpRight size={13} />
+              </button>
+            </div>
+
+            {/* Dual Financial Highlight + Budget Usage Bar */}
+            <div className="pf-feature-panel">
+              <div className="pf-fin-dual">
+                <div>
+                  <div className="pf-feature-label">Total Akumulasi Aset</div>
+                  <div className="pf-feature-value-line">
+                    <span className="pf-feature-value is-emerald" style={{ fontSize: '21px' }}>
+                      {maskMoney(totalBalance, isBalanceVisible)}
+                    </span>
                   </div>
-                  <div style={{ fontSize: '11px', color: '#64748B' }}>
-                    {googleIdentity ? (
-                      googleIdentity.identity_data?.email || user?.email || 'Terkoneksi'
-                    ) : (
-                      'Belum terhubung ke Google'
-                    )}
+                  <div className="pf-kpi-sub" style={{ marginTop: '4px' }}>
+                    Dari {(data.accounts || []).length} dompet aktif
+                  </div>
+                </div>
+
+                <div className="pf-fin-divider">
+                  <div className="pf-feature-row" style={{ alignItems: 'center' }}>
+                    <span className="pf-feature-label">Belanja Siklus Ini</span>
+                    <span className={`pf-predicate-pill ${budgetTone}`}>{budgetStatusLabel}</span>
+                  </div>
+                  <div className="pf-feature-value-line">
+                    <span className="pf-feature-value" style={{ fontSize: '21px', color: '#DC2626' }}>
+                      {maskMoney(cycleExpenses, isBalanceVisible)}
+                    </span>
+                  </div>
+                  <div className="pf-kpi-sub" style={{ marginTop: '4px' }}>
+                    Batas {maskMoney(activeBudgetTotal, isBalanceVisible)}
                   </div>
                 </div>
               </div>
 
-              {googleIdentity ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      color: '#059669',
-                      backgroundColor: '#D1FAE5',
-                      padding: '3px 8px',
-                      borderRadius: '8px'
-                    }}
-                  >
-                    Terhubung
-                  </span>
-                  {hasEmailIdentity && (
-                    <button
-                      type="button"
-                      onClick={() => handleDisconnectGoogle(googleIdentity)}
-                      disabled={isUnlinkingGoogle}
-                      style={{
-                        border: 'none',
-                        background: 'transparent',
-                        color: '#94A3B8',
-                        cursor: 'pointer',
-                        padding: '4px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        borderRadius: '6px'
-                      }}
-                      title="Putuskan sambungan Google"
-                    >
-                      <Unlink size={15} />
-                    </button>
-                  )}
+              <div className="pf-progress-block">
+                <div className="pf-progress-track">
+                  <div className={`pf-progress-fill ${budgetTone}`} style={{ width: `${budgetUsagePercent}%` }} />
                 </div>
-              ) : (
+                <div className="pf-progress-meta">
+                  <span>Pemakaian anggaran siklus berjalan</span>
+                  <span>
+                    <strong>{budgetUsagePercent}%</strong> terpakai
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* 2 Supporting Financial KPIs */}
+            <div className="pf-kpi-grid-2">
+              <div className="pf-kpi-tile">
+                <div className="pf-kpi-head">
+                  <Receipt size={13} />
+                  <span>Tagihan Aktif</span>
+                </div>
+                <div className={`pf-kpi-val ${unpaidBills.length > 0 ? 'is-amber' : 'is-emerald'}`}>
+                  {unpaidBills.length} Tagihan
+                </div>
+                <div className="pf-kpi-sub">
+                  {unpaidBills.length > 0
+                    ? `${maskMoney(unpaidBillsTotal, isBalanceVisible)} belum dibayar`
+                    : 'Tidak ada tagihan tertunggak'}
+                </div>
+              </div>
+
+              <div className="pf-kpi-tile">
+                <div className="pf-kpi-head">
+                  <Target size={13} />
+                  <span>Target Tabungan</span>
+                </div>
+                <div className="pf-kpi-val">{(data.savingsTargets || []).length} Target</div>
+                <div className="pf-kpi-sub">
+                  Terkumpul {maskMoney(totalSavingsCollected, isBalanceVisible)}
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        {/* RIGHT COLUMN: SIKLUS, AKUN TERHUBUNG, CLOUD SYNC & SESI */}
+        <div className="pf-side-col">
+          {/* C. SIKLUS & ANGGARAN */}
+          <section className="pf-card" aria-labelledby="pf-cycle-title">
+            <div className="pf-card-head">
+              <div className="pf-card-title-wrap">
+                <div className="pf-card-icon">
+                  <Calendar size={17} />
+                </div>
+                <div>
+                  <h3 id="pf-cycle-title" className="pf-card-title">Siklus &amp; Anggaran</h3>
+                  <p className="pf-card-subtitle">Pengaturan periode finansial bulanan</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="pf-ghost-btn"
+                onClick={() => setIsCycleModalOpen(true)}
+              >
+                Ubah Siklus
+              </button>
+            </div>
+
+            <div className="pf-setting-list">
+              <div className="pf-setting-row">
+                <div>
+                  <div className="pf-setting-label">Awal Siklus Bulanan</div>
+                  <div className="pf-setting-desc">Tanggal reset anggaran setiap bulan</div>
+                </div>
+                <span className="pf-cycle-pill">Tanggal {startDayOfMonth}</span>
+              </div>
+
+              <div className="pf-setting-row">
+                <div>
+                  <div className="pf-setting-label">Alokasi Budget</div>
+                  <div className="pf-setting-desc">Batas belanja yang direncanakan</div>
+                </div>
+                <span className="pf-budget-figure">{maskMoney(activeBudgetTotal, isBalanceVisible)}</span>
+              </div>
+            </div>
+          </section>
+
+          {/* D. AKUN TERHUBUNG & KEAMANAN */}
+          <section className="pf-card" aria-labelledby="pf-linked-title">
+            <div className="pf-card-head">
+              <div className="pf-card-title-wrap">
+                <div className="pf-card-icon is-slate">
+                  <Link2 size={17} />
+                </div>
+                <div>
+                  <h3 id="pf-linked-title" className="pf-card-title">Akun Terhubung</h3>
+                  <p className="pf-card-subtitle">Metode masuk &amp; identitas autentikasi</p>
+                </div>
+              </div>
+              {!isGuestMode && (
                 <button
                   type="button"
-                  onClick={handleConnectGoogle}
-                  disabled={isLinkingGoogle}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '6px 12px',
-                    borderRadius: '10px',
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid #CBD5E1',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    color: '#1E293B',
-                    cursor: isLinkingGoogle ? 'not-allowed' : 'pointer',
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-                    transition: 'all 0.15s ease'
-                  }}
+                  className="pf-ghost-btn"
+                  onClick={fetchIdentities}
+                  disabled={isLoadingIdentities}
+                  title="Muat ulang status akun"
                 >
-                  <GoogleIcon size={14} />
-                  <span>{isLinkingGoogle ? 'Menghubungkan...' : 'Hubungkan'}</span>
+                  <RefreshCw size={12} className={isLoadingIdentities ? 'spin' : ''} />
+                  <span>Segarkan</span>
                 </button>
               )}
             </div>
 
-            <div
-              style={{
-                fontSize: '11px',
-                color: '#64748B',
-                lineHeight: 1.45,
-                marginTop: '4px',
-                padding: '0 2px'
-              }}
-            >
-              💡 Hubungkan Google agar Anda bisa login dengan Google maupun email & password ke akun yang sama secara fleksibel.
-            </div>
-          </div>
-        )}
-      </div>
+            {isGuestMode ? (
+              <div className="pf-provider-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}>
+                <div className="pf-provider-name">Mode Tamu (Guest Mode)</div>
+                <div className="pf-setting-desc" style={{ lineHeight: 1.45 }}>
+                  Anda menggunakan sesi demo lokal. Keluar dan masuk dengan akun resmi untuk menghubungkan Google serta menyinkronkan data ke cloud.
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="pf-provider-list">
+                  {/* Email & Password */}
+                  <div className="pf-provider-row">
+                    <div className="pf-provider-left">
+                      <div className="pf-provider-icon">
+                        <ShieldCheck size={17} />
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <div className="pf-provider-name">Email &amp; Kata Sandi</div>
+                        <div className="pf-provider-email">{user?.email || 'Belum terkonfigurasi'}</div>
+                      </div>
+                    </div>
+                    <span className="pf-state-pill">Aktif</span>
+                  </div>
 
-      {/* 6. STATUS AKUN & CLOUD SYNC */}
-      <div className="card-standard" style={{ marginTop: '16px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Cloud size={18} style={{ color: '#1665D8' }} />
-            <div>
-              <h3 className="section-title" style={{ margin: 0 }}>
-                Status Akun
-              </h3>
-              <div style={{ fontSize: '12px', color: '#64748B', marginTop: '1px' }}>
-                {user?.email || 'Tamu / Akun Lokal'}
+                  {/* Google OAuth */}
+                  <div className="pf-provider-row">
+                    <div className="pf-provider-left">
+                      <div className="pf-provider-icon">
+                        <GoogleIcon size={17} />
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <div className="pf-provider-name">Akun Google</div>
+                        <div className="pf-provider-email">
+                          {googleIdentity
+                            ? googleIdentity.identity_data?.email || user?.email || 'Terkoneksi'
+                            : 'Belum terhubung'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {googleIdentity ? (
+                      <div className="pf-provider-right">
+                        <span className="pf-state-pill">Terhubung</span>
+                        {hasEmailIdentity && (
+                          <button
+                            type="button"
+                            className="pf-unlink-btn"
+                            disabled={isUnlinkingGoogle}
+                            title="Putuskan sambungan Google"
+                            aria-label="Putuskan sambungan Google"
+                            onClick={() =>
+                              setConfirmDialog({
+                                title: 'Putuskan Akun Google?',
+                                description:
+                                  'Koneksi Google Sign-In akan dilepas dari akun ini. Anda tetap dapat masuk menggunakan email dan kata sandi seperti biasa.',
+                                confirmLabel: 'Putuskan',
+                                onConfirm: () => executeDisconnectGoogle(googleIdentity)
+                              })
+                            }
+                          >
+                            <Unlink size={14} />
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="pf-connect-google-btn"
+                        onClick={handleConnectGoogle}
+                        disabled={isLinkingGoogle}
+                      >
+                        <GoogleIcon size={14} />
+                        <span>{isLinkingGoogle ? 'Menghubungkan...' : 'Hubungkan'}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="pf-helper-note">
+                  <Info size={14} />
+                  <span>
+                    Menghubungkan Google memungkinkan Anda masuk dengan Google maupun email &amp; kata sandi ke akun yang sama secara fleksibel.
+                  </span>
+                </div>
+              </>
+            )}
+          </section>
+
+          {/* E. SINKRONISASI CLOUD & SESI */}
+          <section className="pf-card" aria-labelledby="pf-session-title">
+            <div className="pf-card-head">
+              <div className="pf-card-title-wrap">
+                <div className="pf-card-icon">
+                  <Cloud size={17} />
+                </div>
+                <div>
+                  <h3 id="pf-session-title" className="pf-card-title">Cloud &amp; Sesi Akun</h3>
+                  <p className="pf-card-subtitle">Status sinkronisasi lintas perangkat</p>
+                </div>
+              </div>
+              <span className={`sync-status-pill ${syncStatus.mode}`}>
+                {isGuestMode ? 'Lokal' : syncStatus.mode === 'online' ? 'Terhubung' : 'Offline'}
+              </span>
+            </div>
+
+            <div className="pf-sync-meta-box">
+              <div style={{ minWidth: 0 }}>
+                <div className="pf-sync-email">{user?.email || 'Tamu / Akun Lokal'}</div>
+                <div className="pf-sync-sub">
+                  {isGuestMode
+                    ? 'Data hanya disimpan di peramban ini'
+                    : syncStatus.lastSynced
+                    ? `Sinkronisasi terakhir pukul ${syncStatus.lastSynced}`
+                    : syncStatus.message || 'Tersinkron otomatis ke Cloud'}
+                </div>
               </div>
             </div>
-          </div>
 
-          <span className={`sync-status-pill ${syncStatus.mode}`}>
-            {syncStatus.mode === 'online' ? 'Cloud Terhubung' : 'Offline Mode'}
-          </span>
-        </div>
+            <div className="pf-session-actions">
+              {!isGuestMode && (
+                <button
+                  type="button"
+                  className="pf-sync-now-btn"
+                  onClick={handleManualSync}
+                  disabled={isManualSyncing}
+                >
+                  <RefreshCw size={14} className={isManualSyncing ? 'spin' : ''} />
+                  <span>{isManualSyncing ? 'Menyinkronkan...' : 'Sinkronkan Data Sekarang'}</span>
+                </button>
+              )}
 
-        {/* LOGOUT BUTTON */}
-        <button
-          type="button"
-          className="logout-action-btn"
-          onClick={() => {
-            if (window.confirm('Yakin ingin keluar dari akun ini?')) {
-              logout();
-            }
-          }}
-        >
-          <LogOut size={16} />
-          <span>Keluar Akun (Sign Out)</span>
-        </button>
+              <button
+                type="button"
+                className="pf-signout-btn"
+                onClick={() =>
+                  setConfirmDialog({
+                    title: 'Keluar dari Akun?',
+                    description: isGuestMode
+                      ? 'Anda akan keluar dari Mode Tamu dan kembali ke halaman masuk.'
+                      : 'Sesi aktif di perangkat ini akan diakhiri. Data cloud Anda tetap tersimpan aman.',
+                    confirmLabel: 'Keluar Akun',
+                    onConfirm: () => {
+                      setConfirmDialog(null);
+                      logout();
+                    }
+                  })
+                }
+              >
+                <LogOut size={15} />
+                <span>Keluar Akun (Sign Out)</span>
+              </button>
+            </div>
+          </section>
 
-        {/* LEGAL LINKS & BRAND INFO */}
-        <div style={{ textAlign: 'center', marginTop: '24px', marginBottom: '8px' }}>
-          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '14px', fontSize: '12px' }}>
-            <a href="/privacy.html" target="_blank" rel="noopener noreferrer" style={{ color: '#64748B', textDecoration: 'none', fontWeight: 600 }}>
-              Kebijakan Privasi
-            </a>
-            <span style={{ color: '#CBD5E1' }}>•</span>
-            <a href="/terms.html" target="_blank" rel="noopener noreferrer" style={{ color: '#64748B', textDecoration: 'none', fontWeight: 600 }}>
-              Ketentuan Layanan
-            </a>
-          </div>
-          <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '6px' }}>
-            MyKuliahLife v1.0.0 &bull; Student Financial & Academic OS
+          {/* Legal & Brand Footer */}
+          <div className="pf-legal-strip">
+            <div className="pf-legal-links">
+              <a href="/privacy.html" target="_blank" rel="noopener noreferrer">
+                Kebijakan Privasi
+              </a>
+              <span style={{ color: '#CBD5E1' }}>&bull;</span>
+              <a href="/terms.html" target="_blank" rel="noopener noreferrer">
+                Ketentuan Layanan
+              </a>
+            </div>
+            <div className="pf-legal-version">
+              MyKuliahLife v1.0.0 &bull; Student Financial &amp; Academic OS
+            </div>
           </div>
         </div>
       </div>
 
-      {/* 6. MODAL EDIT PROFIL TERPADU (TERMASUK GANTI SEMESTER) */}
+      {/* 3. MODAL EDIT PROFIL TERPADU */}
       {isEditingProfile && (
         <div className="modal-overlay" onClick={() => setIsEditingProfile(false)} style={{ zIndex: 1250 }}>
           <div
             className="modal-bottom-sheet"
             onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '440px', paddingBottom: 'calc(var(--safe-bottom) + 24px)' }}
+            style={{ maxWidth: '460px', paddingBottom: 'calc(var(--safe-bottom) + 24px)' }}
           >
             <div className="sheet-handle-bar" />
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <div
-                  style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    backgroundColor: '#EFF6FF',
-                    color: '#2563EB',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div className="pf-card-icon">
                   <Edit2 size={16} />
                 </div>
                 <div>
                   <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#0F172A', margin: 0 }}>
                     Edit Profil Mahasiswa
                   </h3>
-                  <p style={{ fontSize: '11px', color: '#64748B', margin: '2px 0 0 0' }}>
-                    Perbarui biodata dan semester aktif
+                  <p style={{ fontSize: '11.5px', color: '#64748B', margin: '2px 0 0 0' }}>
+                    Perbarui foto, biodata kampus, dan semester aktif
                   </p>
                 </div>
               </div>
@@ -994,12 +935,13 @@ export const ProfileSyncView = () => {
               <button
                 type="button"
                 onClick={() => setIsEditingProfile(false)}
+                aria-label="Tutup modal edit profil"
                 style={{
-                  width: '30px',
-                  height: '30px',
-                  borderRadius: '50%',
-                  border: 'none',
-                  background: '#F1F5F9',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '10px',
+                  border: '1px solid #E2E8F0',
+                  background: '#F8FAFC',
                   color: '#64748B',
                   display: 'flex',
                   alignItems: 'center',
@@ -1011,8 +953,50 @@ export const ProfileSyncView = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {/* Nama Lengkap */}
+            <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: '13px' }}>
+              {/* Photo Management Row (Accessible touch targets, zero overlapping avatar buttons) */}
+              <div className="pf-photo-edit-bar">
+                <div className="pf-photo-edit-preview">
+                  <img
+                    src={safeAvatarUrl || '/logo.png'}
+                    alt="Pratinjau Foto"
+                    className="pf-photo-mini"
+                  />
+                  <div>
+                    <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#0F172A' }}>Foto Profil</div>
+                    <div style={{ fontSize: '11px', color: '#64748B' }}>JPG, PNG, WebP (maks. 5 MB)</div>
+                  </div>
+                </div>
+                <div className="pf-photo-edit-btns">
+                  <button
+                    type="button"
+                    className="pf-ghost-btn"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploadingPhoto}
+                  >
+                    <Camera size={12} />
+                    <span>Ganti</span>
+                  </button>
+                  {safeAvatarUrl && (
+                    <button
+                      type="button"
+                      className="pf-mini-danger-btn"
+                      onClick={() =>
+                        setConfirmDialog({
+                          title: 'Hapus Foto Profil?',
+                          description: 'Foto profil Anda akan dihapus dari perangkat ini dan penyimpanan cloud.',
+                          confirmLabel: 'Hapus Foto',
+                          onConfirm: executeRemovePhoto
+                        })
+                      }
+                    >
+                      <Trash2 size={12} />
+                      <span>Hapus</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
               <div className="input-group">
                 <label className="input-label">Nama Lengkap</label>
                 <input
@@ -1025,7 +1009,6 @@ export const ProfileSyncView = () => {
                 />
               </div>
 
-              {/* Kampus */}
               <div className="input-group">
                 <label className="input-label">Kampus / Universitas</label>
                 <input
@@ -1033,12 +1016,11 @@ export const ProfileSyncView = () => {
                   className="input-field"
                   value={university}
                   onChange={(e) => setUniversity(e.target.value)}
-                  placeholder="Contoh: Universitas Indonesia"
+                  placeholder="Contoh: Universitas Negeri Semarang"
                   required
                 />
               </div>
 
-              {/* Jurusan */}
               <div className="input-group">
                 <label className="input-label">Program Studi / Jurusan</label>
                 <input
@@ -1051,43 +1033,39 @@ export const ProfileSyncView = () => {
                 />
               </div>
 
-              {/* Semester Aktif (Pilihan Semester Langsung di Edit Profil) */}
-              <div className="input-group">
-                <label className="input-label" style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Semester Aktif Saat Ini</span>
-                  <span style={{ color: '#2563EB', fontWeight: 700 }}>Semester {selectedSemester}</span>
-                </label>
-                <select
-                  className="input-field"
-                  value={selectedSemester}
-                  onChange={(e) => setSelectedSemester(Number(e.target.value))}
-                  style={{ fontWeight: 700, color: '#1E40AF', backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }}
-                >
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((s) => (
-                    <option key={s} value={s}>
-                      Semester {s} {s === activeSemester ? '(Aktif Saat Ini)' : ''}
-                    </option>
-                  ))}
-                </select>
+              <div className="pf-modal-two-col">
+                <div className="input-group">
+                  <label className="input-label">Semester Aktif</label>
+                  <select
+                    className="input-field"
+                    value={selectedSemester}
+                    onChange={(e) => setSelectedSemester(Number(e.target.value))}
+                    style={{ fontWeight: 700, color: '#1E40AF', backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }}
+                  >
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((s) => (
+                      <option key={s} value={s}>
+                        Semester {s} {s === activeSemester ? '(Aktif)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="input-group">
+                  <label className="input-label">Target IPK</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="4.00"
+                    className="input-field"
+                    value={targetGpa}
+                    onChange={(e) => setTargetGpa(e.target.value)}
+                    placeholder="3.80"
+                  />
+                </div>
               </div>
 
-              {/* Target IPK */}
-              <div className="input-group">
-                <label className="input-label">Target IPK Kelulusan</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max="4.00"
-                  className="input-field"
-                  value={targetGpa}
-                  onChange={(e) => setTargetGpa(e.target.value)}
-                  placeholder="Contoh: 3.85"
-                />
-              </div>
-
-              {/* Action Buttons */}
-              <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
+              <div style={{ display: 'flex', gap: '10px', marginTop: '8px' }}>
                 <button
                   type="button"
                   className="btn-secondary"
@@ -1105,6 +1083,43 @@ export const ProfileSyncView = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* 4. IN-APP CONFIRMATION DIALOG (Replaces native window.confirm) */}
+      {confirmDialog && (
+        <div className="modal-overlay" onClick={() => setConfirmDialog(null)} style={{ zIndex: 1350 }}>
+          <div
+            className="pf-confirm-card"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="pf-confirm-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="pf-confirm-icon">
+              <AlertCircle size={22} />
+            </div>
+            <h3 id="pf-confirm-title" className="pf-confirm-title">
+              {confirmDialog.title}
+            </h3>
+            <p className="pf-confirm-desc">{confirmDialog.description}</p>
+            <div className="pf-confirm-actions">
+              <button
+                type="button"
+                className="pf-confirm-cancel"
+                onClick={() => setConfirmDialog(null)}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="pf-confirm-danger"
+                onClick={confirmDialog.onConfirm}
+              >
+                {confirmDialog.confirmLabel}
+              </button>
+            </div>
           </div>
         </div>
       )}

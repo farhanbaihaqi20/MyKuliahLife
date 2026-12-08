@@ -1,0 +1,924 @@
+/* ============================================================================
+   MYKULIAHLIFE — UTANG & PIUTANG (DEBT LEDGER) V2 REDESIGN
+   Precision Editorial Fintech Design System
+   - Restrained obsidian-ink net-position hero + crisp white ledger cards
+   - Monogram initials avatars (zero generic emoji soup), tabular-nums
+   - Unified desktop toolbar (Segmented Filter + Search + Sort)
+   - Polished accessible modals with async cloud sync feedback
+   ============================================================================ */
+
+.dt-root {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px 96px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----------------------------------------------------------------------------
+   1. TOP PAGE HEADER
+   ---------------------------------------------------------------------------- */
+.dt-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dt-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dt-back-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.dt-back-btn:hover {
+  border-color: #CBD5E1;
+  background: #F8FAFC;
+  color: #0F172A;
+}
+
+.dt-title-wrap {
+  min-width: 0;
+}
+
+.dt-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.dt-subtitle {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: #64748B;
+}
+
+.dt-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.dt-icon-action {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.dt-icon-action:hover {
+  border-color: #CBD5E1;
+  background: #F8FAFC;
+  color: #0F172A;
+}
+
+.dt-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 15px;
+  border-radius: 11px;
+  border: none;
+  background: #1665D8;
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 16px -6px rgba(22, 101, 216, 0.5);
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.dt-primary-btn:hover {
+  background: #0F4CB0;
+  transform: translateY(-1px);
+}
+
+/* ----------------------------------------------------------------------------
+   2. SCULPTED OBSIDIAN-INK NET POSITION HERO
+   ---------------------------------------------------------------------------- */
+.dt-hero-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 20px;
+  color: #FFFFFF;
+  background:
+    radial-gradient(420px 220px at 94% -15%, rgba(16, 185, 129, 0.2), transparent 68%),
+    radial-gradient(360px 220px at -6% 112%, rgba(37, 99, 235, 0.28), transparent 70%),
+    linear-gradient(135deg, #0B1220 0%, #111D35 58%, #162849 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 18px 36px -18px rgba(15, 23, 42, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.dt-hero-grid {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.dt-hero-left {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dt-hero-kicker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dt-hero-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94A3B8;
+}
+
+.dt-position-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  color: #A7F3D0;
+}
+
+.dt-position-pill.is-negative {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(248, 113, 113, 0.34);
+  color: #FECACA;
+}
+
+.dt-position-pill.is-neutral {
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(203, 213, 225, 0.25);
+  color: #E2E8F0;
+}
+
+.dt-net-figure {
+  font-size: 30px;
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.dt-ratio-wrap {
+  margin-top: 6px;
+  max-width: 340px;
+}
+
+.dt-ratio-bar {
+  display: flex;
+  height: 5px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.12);
+  gap: 2px;
+}
+
+.dt-ratio-rec {
+  background: #34D399;
+  transition: width 0.35s ease;
+}
+
+.dt-ratio-pay {
+  background: #FBBF24;
+  transition: width 0.35s ease;
+}
+
+.dt-ratio-caption {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: #94A3B8;
+}
+
+/* Right Frosted Telemetry Tiles */
+.dt-hero-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dt-hero-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 15px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font-family: inherit;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.dt-hero-tile:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.dt-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dt-tile-label-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.dt-tile-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(52, 211, 153, 0.18);
+  color: #6EE7B7;
+}
+
+.dt-tile-icon.is-pay {
+  background: rgba(251, 191, 36, 0.18);
+  color: #FDE68A;
+}
+
+.dt-tile-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #CBD5E1;
+}
+
+.dt-tile-count {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #E2E8F0;
+}
+
+.dt-tile-amount {
+  font-size: 17px;
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dt-tile-hint {
+  font-size: 11px;
+  color: #94A3B8;
+}
+
+/* ----------------------------------------------------------------------------
+   3. OVERDUE ALERT & STATUS NOTICE
+   ---------------------------------------------------------------------------- */
+.dt-overdue-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #991B1B;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.dt-overdue-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.dt-overdue-action {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid #FCA5A5;
+  background: #FFFFFF;
+  color: #B91C1C;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.dt-overdue-action:hover {
+  background: #FEE2E2;
+}
+
+.dt-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid #A7F3D0;
+  background: #ECFDF5;
+  color: #065F46;
+}
+
+.dt-toast.is-error {
+  border-color: #FECACA;
+  background: #FEF2F2;
+  color: #991B1B;
+}
+
+.dt-toast-close {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 6px;
+}
+
+/* ----------------------------------------------------------------------------
+   4. UNIFIED TOOLBAR (SEGMENTED TABS + SEARCH + SORT)
+   ---------------------------------------------------------------------------- */
+.dt-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dt-segmented {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 13px;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+}
+
+.dt-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dt-seg-btn:hover {
+  color: #0F172A;
+}
+
+.dt-seg-btn.active {
+  background: #FFFFFF;
+  color: #0F172A;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.dt-seg-count {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  color: #475569;
+}
+
+.dt-seg-btn.active .dt-seg-count {
+  background: #EFF6FF;
+  color: #1665D8;
+}
+
+.dt-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dt-search-box {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.dt-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94A3B8;
+  pointer-events: none;
+}
+
+.dt-search-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 32px 0 36px;
+  border-radius: 11px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dt-search-input:focus {
+  border-color: #1665D8;
+  box-shadow: 0 0 0 3px rgba(22, 101, 216, 0.1);
+}
+
+.dt-search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: none;
+  background: #F1F5F9;
+  color: #64748B;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.dt-sort-select {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #334155;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  flex-shrink: 0;
+}
+
+.dt-sort-select:focus {
+  border-color: #1665D8;
+}
+
+/* ----------------------------------------------------------------------------
+   5. LEDGER CARDS GRID (MONOGRAM AVATARS + CLEAN METADATA)
+   ---------------------------------------------------------------------------- */
+.dt-card-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.dt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.05);
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.dt-card:hover {
+  border-color: #CBD5E1;
+  box-shadow: 0 10px 24px -12px rgba(15, 23, 42, 0.12);
+  transform: translateY(-1px);
+}
+
+.dt-card.is-settled {
+  background: #FAFBFD;
+  border-color: #E2E8F0;
+}
+
+.dt-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dt-person-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.dt-monogram {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+}
+
+.dt-monogram.is-rec {
+  background: #ECFDF5;
+  color: #047857;
+  border-color: #A7F3D0;
+}
+
+.dt-monogram.is-pay {
+  background: #FFFBEB;
+  color: #B45309;
+  border-color: #FDE68A;
+}
+
+.dt-monogram.is-settled {
+  background: #F1F5F9;
+  color: #64748B;
+  border-color: #E2E8F0;
+}
+
+.dt-person-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.dt-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.dt-person-name {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
+}
+
+.dt-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dt-tag.is-rec {
+  background: #ECFDF5;
+  color: #047857;
+}
+
+.dt-tag.is-pay {
+  background: #FEF3C7;
+  color: #B45309;
+}
+
+.dt-tag.is-kasbon {
+  background: #F1F5F9;
+  color: #475569;
+}
+
+.dt-tag.is-settled {
+  background: #EFF6FF;
+  color: #1D4ED8;
+}
+
+.dt-meta-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 12px;
+  color: #64748B;
+  min-width: 0;
+}
+
+.dt-meta-wallet {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dt-meta-desc {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dt-amount-col {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.dt-amount-main {
+  display: block;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.02em;
+}
+
+.dt-amount-main.is-settled {
+  color: #64748B;
+  text-decoration: line-through;
+}
+
+.dt-amount-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #64748B;
+}
+
+/* Progress bar for partial payments */
+.dt-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dt-progress-track {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  overflow: hidden;
+}
+
+.dt-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #10B981;
+  transition: width 0.3s ease;
+}
+
+.dt-progress-fill.is-pay {
+  background: #F59E0B;
+}
+
+.dt-progress-pct {
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+  flex-shrink: 0;
+}
+
+/* Card Footer */
+.dt-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 11px;
+  border-top: 1px solid #F1F5F9;
+}
+
+.dt-date-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748B;
+}
+
+.dt-date-chip.is-overdue {
+  color: #DC2626;
+  font-weight: 700;
+}
+
+.dt-date-chip.is-today {
+  color: #D97706;
+  font-weight: 700;
+}
+
+.dt-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dt-pay-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 13px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.dt-pay-btn.is-rec {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #047857;
+}
+
+.dt-pay-btn.is-rec:hover {
+  background: #D1FAE5;
+}
+
+.dt-pay-btn.is-pay {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+  color: #B45309;
+}
+
+.dt-pay-btn.is-pay:hover {
+  background: #FEF3C7;
+}
+
+.dt-settled-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #ECFDF5;
+  color: #047857;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.dt-empty-card {
+  background: #FFFFFF;
+  border: 1px dashed #CBD5E1;
+  border-radius: 20px;
+  padding: 36px 20px;
+}
+
+/* ----------------------------------------------------------------------------
+   6. MODAL SHARED UPGRADES (DETAIL, FORM, PAYMENT)
+   ---------------------------------------------------------------------------- */
+.dt-impact-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  color: #1E40AF;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.dt-impact-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.dt-modal-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #991B1B;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* ----------------------------------------------------------------------------
+   7. DESKTOP BREAKPOINT (>= 1024px)
+   ---------------------------------------------------------------------------- */
+@media (min-width: 1024px) {
+  .dt-root {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 4px 0 40px;
+    gap: 18px;
+  }
+
+  .dt-hero-card {
+    padding: 24px 28px;
+    border-radius: 24px;
+  }
+
+  .dt-hero-grid {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 28px;
+  }
+
+  .dt-net-figure {
+    font-size: 34px;
+  }
+
+  .dt-hero-tiles {
+    width: 450px;
+    flex-shrink: 0;
+    gap: 12px;
+  }
+
+  .dt-toolbar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .dt-segmented {
+    width: auto;
+    display: inline-grid;
+    grid-template-columns: repeat(4, minmax(max-content, 1fr));
+  }
+
+  .dt-controls-row {
+    width: 420px;
+    flex-shrink: 0;
+  }
+
+  .dt-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+}

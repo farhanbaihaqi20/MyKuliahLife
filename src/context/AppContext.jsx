@@ -149,15 +149,10 @@ const reconcileUserData = (cloudData, cached, userId) => {
   }
 
   // 6. Reconcile Debts
-  if ((!cloudData.debts || cloudData.debts.length === 0) && cached?.debts && cached.debts.length > 0) {
-    cloudData.debts = cached.debts;
-    // Auto sync local debts to cloud if user is authenticated!
-    if (userId) {
-      cached.debts.forEach(d => {
-        cloudService.insertDebt(userId, d).catch(err => console.warn('Sync cached debt error:', err));
-      });
-    }
-  } else if (!cloudData.debts) {
+  // Cloud is authoritative when authenticated so deleted debts are NEVER resurrected from stale localStorage!
+  if (Array.isArray(cloudData.debts)) {
+    cloudData.debts = cloudData.debts;
+  } else {
     cloudData.debts = cached?.debts || [];
   }
 
@@ -562,7 +557,8 @@ export const AppProvider = ({ children }) => {
                         };
                       })
                     : prev.bills,
-                savingsTargets: rawCloudData.savingsTargets && rawCloudData.savingsTargets.length > 0 ? rawCloudData.savingsTargets : prev.savingsTargets
+                savingsTargets: rawCloudData.savingsTargets && rawCloudData.savingsTargets.length > 0 ? rawCloudData.savingsTargets : prev.savingsTargets,
+                debts: Array.isArray(rawCloudData.debts) ? rawCloudData.debts : prev.debts
               };
 
               saveLocalData(merged, user.id);
@@ -1337,7 +1333,28 @@ export const AppProvider = ({ children }) => {
   };
 
   const deleteTransaction = async (txId, rollbackBalance = true) => {
-    let finalAccounts = [];
+    const targetTxSnapshot = (data.transactions || []).find(t => String(t.id) === String(txId));
+    let computedAccounts = data.accounts || [];
+    if (targetTxSnapshot && rollbackBalance) {
+      computedAccounts = (data.accounts || []).map(acc => {
+        let balance = Number(acc.balance) || 0;
+        if (acc.name === targetTxSnapshot.accountName) {
+          if (targetTxSnapshot.type === 'expense' || targetTxSnapshot.type === 'debt_out') {
+            balance += targetTxSnapshot.amount;
+          } else if (targetTxSnapshot.type === 'income' || targetTxSnapshot.type === 'debt_in') {
+            balance = Math.max(0, balance - targetTxSnapshot.amount);
+          } else if (targetTxSnapshot.type === 'transfer') {
+            balance += targetTxSnapshot.amount;
+          }
+          return { ...acc, balance, updated: 'Baru saja' };
+        }
+        if (targetTxSnapshot.type === 'transfer' && acc.name === targetTxSnapshot.toAccountName) {
+          balance = Math.max(0, balance - targetTxSnapshot.amount);
+          return { ...acc, balance, updated: 'Baru saja' };
+        }
+        return acc;
+      });
+    }
 
     setData(prev => {
       const targetTx = (prev.transactions || []).find(t => String(t.id) === String(txId));
@@ -1412,8 +1429,6 @@ export const AppProvider = ({ children }) => {
         }
       }
 
-      finalAccounts = updatedAccounts;
-
       const nextData = {
         ...prev,
         accounts: updatedAccounts,
@@ -1430,7 +1445,7 @@ export const AppProvider = ({ children }) => {
     });
 
     if (user?.id) {
-      await cloudService.deleteTransaction(user.id, txId, finalAccounts);
+      await cloudService.deleteTransaction(user.id, txId, computedAccounts);
       setSyncStatus({
         mode: 'online',
         message: 'Tersinkron Aman ke Cloud',
@@ -1846,12 +1861,9 @@ export const AppProvider = ({ children }) => {
       };
     }
 
-    let finalAccounts = [];
-
-    setData(prev => {
-      let updatedAccounts = prev.accounts || [];
-      if (shadowTx) {
-        updatedAccounts = updatedAccounts.map(acc => {
+    // Compute updated accounts synchronously BEFORE setData (React 18 batching safety)
+    const computedAccounts = shadowTx
+      ? (data.accounts || []).map(acc => {
           let balance = Number(acc.balance) || 0;
           if (acc.name === newDebt.accountName) {
             if (shadowTx.type === 'debt_out') {
@@ -1862,10 +1874,25 @@ export const AppProvider = ({ children }) => {
             return { ...acc, balance, updated: 'Baru saja' };
           }
           return acc;
-        });
-      }
+        })
+      : (data.accounts || []);
 
-      finalAccounts = updatedAccounts;
+    setData(prev => {
+      const updatedAccounts = shadowTx
+        ? (prev.accounts || []).map(acc => {
+            let balance = Number(acc.balance) || 0;
+            if (acc.name === newDebt.accountName) {
+              if (shadowTx.type === 'debt_out') {
+                balance = Math.max(0, balance - amount);
+              } else if (shadowTx.type === 'debt_in') {
+                balance += amount;
+              }
+              return { ...acc, balance, updated: 'Baru saja' };
+            }
+            return acc;
+          })
+        : (prev.accounts || []);
+
       const currentDebts = Array.isArray(prev.debts) ? prev.debts : [];
       const currentTxs = Array.isArray(prev.transactions) ? prev.transactions : [];
 
@@ -1883,9 +1910,10 @@ export const AppProvider = ({ children }) => {
     });
 
     if (user?.id) {
-      cloudService.insertDebt(user.id, newDebt).catch(err => console.warn(err));
-      if (shadowTx) {
-        cloudService.insertTransaction(user.id, shadowTx, finalAccounts).catch(err => console.warn(err));
+      // Insert debt FIRST so transactions.debt_id FK constraint never fails
+      const insertRes = await cloudService.insertDebt(user.id, newDebt);
+      if (insertRes?.success !== false && shadowTx) {
+        await cloudService.insertTransaction(user.id, shadowTx, computedAccounts);
       }
     }
 
@@ -1894,7 +1922,11 @@ export const AppProvider = ({ children }) => {
 
   const recordDebtPayment = async (debtId, payment) => {
     const payAmount = Number(payment.amount || 0);
-    if (payAmount <= 0) return;
+    if (payAmount <= 0) return { success: false };
+
+    const currentDebtsSnapshot = Array.isArray(data.debts) ? data.debts : [];
+    const targetDebtSnapshot = currentDebtsSnapshot.find(d => String(d.id) === String(debtId));
+    if (!targetDebtSnapshot) return { success: false };
 
     const paymentDate = payment.date || getLocalDateString();
     const accountName = payment.accountName || data.accounts?.[0]?.name || 'Dompet Utama (Cash)';
@@ -1908,8 +1940,50 @@ export const AppProvider = ({ children }) => {
       note
     };
 
-    let shadowTx = null;
-    let finalAccounts = [];
+    const nextRemaining = Math.max(0, (Number(targetDebtSnapshot.remainingAmount) || 0) - payAmount);
+    const nextIsSettled = nextRemaining === 0;
+    const nextPayments = [newPayment, ...(targetDebtSnapshot.payments || [])];
+
+    const shadowTx =
+      targetDebtSnapshot.type === 'receivable'
+        ? {
+            id: generateUUID(),
+            date: paymentDate,
+            type: 'debt_in',
+            category: 'Pelunasan Piutang',
+            amount: payAmount,
+            accountName,
+            merchant: targetDebtSnapshot.personName,
+            note: `Bayar piutang dari ${targetDebtSnapshot.personName}${note ? ': ' + note : ''}`,
+            icon: '📥',
+            debtId: debtId
+          }
+        : {
+            id: generateUUID(),
+            date: paymentDate,
+            type: 'debt_out',
+            category: 'Bayar Utang',
+            amount: payAmount,
+            accountName,
+            merchant: targetDebtSnapshot.personName,
+            note: `Bayar cicilan ke ${targetDebtSnapshot.personName}${note ? ': ' + note : ''}`,
+            icon: '📤',
+            debtId: debtId
+          };
+
+    // Compute updated accounts synchronously BEFORE setData (React 18 batching safety)
+    const computedAccounts = (data.accounts || []).map(acc => {
+      let balance = Number(acc.balance) || 0;
+      if (acc.name === accountName) {
+        if (shadowTx.type === 'debt_in') {
+          balance += payAmount;
+        } else if (shadowTx.type === 'debt_out') {
+          balance = Math.max(0, balance - payAmount);
+        }
+        return { ...acc, balance, updated: 'Baru saja' };
+      }
+      return acc;
+    });
 
     setData(prev => {
       const currentDebts = Array.isArray(prev.debts) ? prev.debts : [];
@@ -1932,34 +2006,6 @@ export const AppProvider = ({ children }) => {
         return d;
       });
 
-      if (targetDebt.type === 'receivable') {
-        shadowTx = {
-          id: generateUUID(),
-          date: paymentDate,
-          type: 'debt_in',
-          category: 'Pelunasan Piutang',
-          amount: payAmount,
-          accountName,
-          merchant: targetDebt.personName,
-          note: `Bayar piutang dari ${targetDebt.personName}${note ? ': ' + note : ''}`,
-          icon: '📥',
-          debtId: debtId
-        };
-      } else {
-        shadowTx = {
-          id: generateUUID(),
-          date: paymentDate,
-          type: 'debt_out',
-          category: 'Bayar Utang',
-          amount: payAmount,
-          accountName,
-          merchant: targetDebt.personName,
-          note: `Bayar cicilan ke ${targetDebt.personName}${note ? ': ' + note : ''}`,
-          icon: '📤',
-          debtId: debtId
-        };
-      }
-
       const updatedAccounts = (prev.accounts || []).map(acc => {
         let balance = Number(acc.balance) || 0;
         if (acc.name === accountName) {
@@ -1973,7 +2019,6 @@ export const AppProvider = ({ children }) => {
         return acc;
       });
 
-      finalAccounts = updatedAccounts;
       const currentTxs = Array.isArray(prev.transactions) ? prev.transactions : [];
 
       const nextData = {
@@ -1990,22 +2035,17 @@ export const AppProvider = ({ children }) => {
     });
 
     if (user?.id) {
-      const currentDebts = Array.isArray(data.debts) ? data.debts : [];
-      const targetDebt = currentDebts.find(d => String(d.id) === String(debtId));
-      if (targetDebt) {
-        const newRem = Math.max(0, (Number(targetDebt.remainingAmount) || 0) - payAmount);
-        cloudService.updateDebt(debtId, {
-          remainingAmount: newRem,
-          status: newRem === 0 ? 'settled' : targetDebt.status,
-          settledDate: newRem === 0 ? (targetDebt.settledDate || paymentDate) : targetDebt.settledDate,
-          payments: [newPayment, ...(targetDebt.payments || [])]
-        }, user.id).catch(err => console.warn(err));
-      }
+      await cloudService.updateDebt(debtId, {
+        remainingAmount: nextRemaining,
+        status: nextIsSettled ? 'settled' : targetDebtSnapshot.status,
+        settledDate: nextIsSettled ? (targetDebtSnapshot.settledDate || paymentDate) : targetDebtSnapshot.settledDate,
+        payments: nextPayments
+      }, user.id);
 
-      if (shadowTx) {
-        cloudService.insertTransaction(user.id, shadowTx, finalAccounts).catch(err => console.warn(err));
-      }
+      await cloudService.insertTransaction(user.id, shadowTx, computedAccounts);
     }
+
+    return { success: true };
   };
 
   const settleDebt = async (debtId, accountName = null) => {
@@ -2020,7 +2060,7 @@ export const AppProvider = ({ children }) => {
     });
   };
 
-  const editDebt = (debtId, fields) => {
+  const editDebt = async (debtId, fields) => {
     setData(prev => {
       const currentDebts = Array.isArray(prev.debts) ? prev.debts : [];
       const updatedDebts = currentDebts.map(d => {
@@ -2038,49 +2078,62 @@ export const AppProvider = ({ children }) => {
     });
 
     if (user?.id) {
-      cloudService.updateDebt(debtId, fields, user.id).catch(err => console.warn(err));
+      await cloudService.updateDebt(debtId, fields, user.id);
     }
   };
 
   const deleteDebt = async (debtId) => {
-    let finalAccounts = [];
-    let linkedTxIds = [];
+    // Compute rollback snapshot synchronously BEFORE setData (fixes React 18 empty-array closure bug!)
+    const prevSnapshot = data;
+    const currentDebts = Array.isArray(prevSnapshot.debts) ? prevSnapshot.debts : [];
+    const targetDebt = currentDebts.find(d => String(d.id) === String(debtId));
+    const currentTxs = Array.isArray(prevSnapshot.transactions) ? prevSnapshot.transactions : [];
 
-    setData(prev => {
-      const currentDebts = Array.isArray(prev.debts) ? prev.debts : [];
-      const targetDebt = currentDebts.find(d => String(d.id) === String(debtId));
-      const nextDebts = currentDebts.filter(d => String(d.id) !== String(debtId));
+    const linkedTxs = currentTxs.filter(t => {
+      if (t.debtId && String(t.debtId) === String(debtId)) return true;
+      if (targetDebt && !t.debtId) {
+        const isDebtType = t.type === 'debt_out' || t.type === 'debt_in';
+        const matchMerchant = t.merchant && t.merchant.trim().toLowerCase() === targetDebt.personName.trim().toLowerCase();
+        const matchCategory = ['Piutang Diberikan', 'Penerimaan Utang', 'Pelunasan Piutang', 'Bayar Utang'].includes(t.category);
+        if (isDebtType && matchMerchant && matchCategory) return true;
+      }
+      return false;
+    });
 
-      const currentTxs = Array.isArray(prev.transactions) ? prev.transactions : [];
+    const linkedTxIds = linkedTxs.map(t => t.id);
 
-      // Find all transactions linked to this debt:
-      // 1. Direct match by debtId
-      // 2. Heuristic fallback for legacy/un-tagged transactions
-      const linkedTxs = currentTxs.filter(t => {
-        if (t.debtId && String(t.debtId) === String(debtId)) return true;
-        if (targetDebt && !t.debtId) {
-          const isDebtType = t.type === 'debt_out' || t.type === 'debt_in';
-          const matchMerchant = t.merchant && t.merchant.trim().toLowerCase() === targetDebt.personName.trim().toLowerCase();
-          const matchCategory = ['Piutang Diberikan', 'Penerimaan Utang', 'Pelunasan Piutang', 'Bayar Utang'].includes(t.category);
-          if (isDebtType && matchMerchant && matchCategory) return true;
+    let computedAccounts = [...(prevSnapshot.accounts || [])];
+    for (const tx of linkedTxs) {
+      const txAmount = Number(tx.amount) || 0;
+      if (txAmount <= 0) continue;
+
+      computedAccounts = computedAccounts.map(acc => {
+        if (acc.name === tx.accountName) {
+          let balance = Number(acc.balance) || 0;
+          if (tx.type === 'debt_out' || tx.type === 'expense') {
+            balance += txAmount;
+          } else if (tx.type === 'debt_in' || tx.type === 'income') {
+            balance = Math.max(0, balance - txAmount);
+          }
+          return { ...acc, balance, updated: 'Baru saja' };
         }
-        return false;
+        return acc;
       });
+    }
 
-      linkedTxIds = linkedTxs.map(t => t.id);
+    const applyLocalDelete = (prev) => {
+      const prevDebts = Array.isArray(prev.debts) ? prev.debts : [];
+      const prevTxs = Array.isArray(prev.transactions) ? prev.transactions : [];
+      const nextDebts = prevDebts.filter(d => String(d.id) !== String(debtId));
+      const remainingTxs = prevTxs.filter(t => !linkedTxIds.includes(t.id) && String(t.debtId || '') !== String(debtId));
 
-      // Rollback accounts balance for each linked transaction being removed
       let updatedAccounts = [...(prev.accounts || [])];
       for (const tx of linkedTxs) {
         const txAmount = Number(tx.amount) || 0;
         if (txAmount <= 0) continue;
-
         updatedAccounts = updatedAccounts.map(acc => {
           if (acc.name === tx.accountName) {
             let balance = Number(acc.balance) || 0;
-            // Rollback rules:
-            // - debt_out or expense (money went out): rollback restores balance (+txAmount)
-            // - debt_in or income (money came in): rollback deducts balance (-txAmount)
             if (tx.type === 'debt_out' || tx.type === 'expense') {
               balance += txAmount;
             } else if (tx.type === 'debt_in' || tx.type === 'income') {
@@ -2091,11 +2144,6 @@ export const AppProvider = ({ children }) => {
           return acc;
         });
       }
-
-      finalAccounts = updatedAccounts;
-
-      // Filter out all linked transactions
-      const remainingTxs = currentTxs.filter(t => !linkedTxIds.includes(t.id));
 
       const nextData = {
         ...prev,
@@ -2108,16 +2156,25 @@ export const AppProvider = ({ children }) => {
         saveLocalData(nextData, user?.id);
       }
       return nextData;
-    });
+    };
+
+    // Optimistic UI update + immediate localStorage sync
+    setData(applyLocalDelete);
 
     if (user?.id) {
       try {
-        // 1. Delete debt row, delete linked transactions, and update account balances in Supabase
-        await cloudService.deleteDebt(debtId, user.id, finalAccounts);
+        // 1. Delete debt row, linked transactions by debt_id, and sync rolled-back account balances
+        const cloudRes = await cloudService.deleteDebt(debtId, user.id, computedAccounts);
+        if (cloudRes && cloudRes.success === false) {
+          // Roll back local state if cloud deletion failed so UI never lies
+          setData(prevSnapshot);
+          if (!isAuthLoading) saveLocalData(prevSnapshot, user.id);
+          return { success: false, error: cloudRes.error || 'Gagal menghapus catatan di server cloud.' };
+        }
 
-        // 2. Explicitly ensure any individual linked transaction IDs are deleted if needed
+        // 2. Explicitly delete any legacy linked transactions matched heuristically
         for (const txId of linkedTxIds) {
-          await cloudService.deleteTransaction(user.id, txId, finalAccounts);
+          await cloudService.deleteTransaction(user.id, txId, computedAccounts);
         }
 
         setSyncStatus({
@@ -2125,10 +2182,16 @@ export const AppProvider = ({ children }) => {
           message: 'Tersinkron Aman ke Cloud',
           lastSynced: new Date().toLocaleTimeString('id-ID')
         });
+        return { success: true };
       } catch (err) {
         console.warn('Error syncing debt deletion to cloud:', err);
+        setData(prevSnapshot);
+        if (!isAuthLoading) saveLocalData(prevSnapshot, user.id);
+        return { success: false, error: err.message || 'Gagal menyinkronkan penghapusan ke cloud.' };
       }
     }
+
+    return { success: true };
   };
 
   // --- FUEL TRACKER CRUD & SYNC ---

@@ -3,442 +3,446 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Kebijakan Privasi (Privacy Policy) resmi aplikasi MyKuliahLife - Student Financial & Academic OS." />
+    <meta name="description" content="Kebijakan Privasi (Privacy Policy) resmi MyKuliahLife — kepatuhan UU PDP No. 27 Tahun 2022 dan Google API Services User Data Policy." />
     <meta name="robots" content="index, follow" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <title>Kebijakan Privasi - MyKuliahLife</title>
-    <style>
-      :root {
-        --primary: #1665D8;
-        --primary-dark: #0F4CB0;
-        --slate-900: #0F172A;
-        --slate-800: #1E293B;
-        --slate-700: #334155;
-        --slate-600: #475569;
-        --slate-500: #64748B;
-        --slate-200: #E2E8F0;
-        --slate-100: #F1F5F9;
-        --slate-50: #F8FAFC;
-        --emerald-600: #059669;
-      }
-
-      * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-
-      body {
-        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-        background-color: var(--slate-50);
-        color: var(--slate-700);
-        line-height: 1.7;
-        font-size: 15px;
-      }
-
-      /* Header Bar */
-      .top-navbar {
-        position: sticky;
-        top: 0;
-        background: rgba(255, 255, 255, 0.92);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border-bottom: 1px solid var(--slate-200);
-        z-index: 50;
-      }
-
-      .navbar-container {
-        max-width: 900px;
-        margin: 0 auto;
-        padding: 14px 20px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-
-      .brand-link {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        text-decoration: none;
-        color: var(--slate-900);
-      }
-
-      .brand-logo-img {
-        width: 36px;
-        height: 36px;
-        border-radius: 10px;
-        box-shadow: 0 4px 10px rgba(22, 101, 216, 0.2);
-        object-fit: contain;
-      }
-
-      .brand-title {
-        font-size: 17px;
-        font-weight: 800;
-        letter-spacing: -0.4px;
-        color: var(--slate-900);
-      }
-
-      .nav-links {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-      }
-
-      .nav-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        background: var(--primary);
-        color: white;
-        text-decoration: none;
-        padding: 8px 16px;
-        border-radius: 8px;
-        font-size: 13.5px;
-        font-weight: 600;
-        transition: all 0.2s ease;
-      }
-
-      .nav-btn:hover {
-        background: var(--primary-dark);
-        transform: translateY(-1px);
-      }
-
-      .nav-secondary {
-        color: var(--slate-600);
-        text-decoration: none;
-        font-size: 13.5px;
-        font-weight: 600;
-        padding: 6px 10px;
-        border-radius: 6px;
-        transition: color 0.15s;
-      }
-
-      .nav-secondary:hover {
-        color: var(--primary);
-      }
-
-      /* Main Article Layout */
-      .page-wrapper {
-        max-width: 860px;
-        margin: 36px auto 72px;
-        padding: 0 20px;
-      }
-
-      .doc-card {
-        background: white;
-        border: 1px solid var(--slate-200);
-        border-radius: 20px;
-        padding: 44px 48px;
-        box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.04);
-      }
-
-      @media (max-width: 640px) {
-        .doc-card {
-          padding: 26px 20px;
-          border-radius: 16px;
-        }
-      }
-
-      .doc-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        background: #EFF6FF;
-        color: var(--primary);
-        font-size: 12px;
-        font-weight: 700;
-        padding: 4px 12px;
-        border-radius: 20px;
-        margin-bottom: 14px;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-      }
-
-      h1.doc-title {
-        font-size: 30px;
-        font-weight: 800;
-        color: var(--slate-900);
-        letter-spacing: -0.6px;
-        margin-bottom: 8px;
-      }
-
-      .doc-meta {
-        font-size: 13.5px;
-        color: var(--slate-500);
-        margin-bottom: 32px;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 16px;
-        align-items: center;
-      }
-
-      /* Notice Callout Box */
-      .callout-box {
-        background: #F0FDF4;
-        border-left: 4px solid var(--emerald-600);
-        border-radius: 10px;
-        padding: 16px 20px;
-        margin: 24px 0 32px;
-      }
-
-      .callout-title {
-        font-weight: 700;
-        color: #065F46;
-        font-size: 14px;
-        margin-bottom: 4px;
-      }
-
-      .callout-desc {
-        color: #047857;
-        font-size: 13.5px;
-        line-height: 1.5;
-      }
-
-      /* Headings in Article */
-      h2.section-heading {
-        font-size: 20px;
-        font-weight: 700;
-        color: var(--slate-900);
-        margin: 36px 0 14px;
-        padding-bottom: 8px;
-        border-bottom: 1px solid var(--slate-100);
-        letter-spacing: -0.3px;
-      }
-
-      h3.sub-heading {
-        font-size: 16px;
-        font-weight: 700;
-        color: var(--slate-800);
-        margin: 20px 0 8px;
-      }
-
-      p {
-        margin-bottom: 14px;
-        color: var(--slate-700);
-      }
-
-      ul, ol {
-        margin: 12px 0 18px 24px;
-        color: var(--slate-700);
-      }
-
-      li {
-        margin-bottom: 8px;
-      }
-
-      strong {
-        color: var(--slate-900);
-      }
-
-      /* Google Compliance Highlight Box */
-      .google-compliance-box {
-        background: #EFF6FF;
-        border: 1px solid #BFDBFE;
-        border-radius: 12px;
-        padding: 20px;
-        margin: 24px 0;
-      }
-
-      .google-compliance-box h3 {
-        color: #1D4ED8;
-        font-size: 15px;
-        font-weight: 700;
-        margin-bottom: 8px;
-      }
-
-      .google-compliance-box p {
-        color: #1E40AF;
-        font-size: 13.5px;
-        margin-bottom: 10px;
-      }
-
-      .table-wrapper {
-        overflow-x: auto;
-        margin: 20px 0;
-      }
-
-      table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 13.5px;
-        text-align: left;
-      }
-
-      th, td {
-        padding: 12px 14px;
-        border-bottom: 1px solid var(--slate-200);
-      }
-
-      th {
-        background: var(--slate-100);
-        color: var(--slate-900);
-        font-weight: 700;
-      }
-
-      .footer-section {
-        margin-top: 48px;
-        padding-top: 24px;
-        border-top: 1px solid var(--slate-200);
-        font-size: 13px;
-        color: var(--slate-500);
-        text-align: center;
-      }
-
-      a {
-        color: var(--primary);
-        text-decoration: underline;
-      }
-
-      a:hover {
-        color: var(--primary-dark);
-      }
-    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/legal.css" />
+    <title>Kebijakan Privasi — MyKuliahLife Legal</title>
   </head>
   <body>
     <!-- Top Navigation -->
-    <header class="top-navbar">
-      <div class="navbar-container">
-        <a href="/" class="brand-link" title="Beranda MyKuliahLife">
-          <img src="/logo.png" alt="MyKuliahLife Logo" class="brand-logo-img" />
-          <span class="brand-title">MyKuliahLife</span>
+    <header class="legal-nav">
+      <div class="legal-nav-inner">
+        <a href="/" class="legal-brand" aria-label="Beranda MyKuliahLife">
+          <img src="/logo.png" alt="MyKuliahLife" class="legal-brand-logo" />
+          <span class="legal-brand-name">MyKuliahLife</span>
+          <span class="legal-brand-divider">/</span>
+          <span class="legal-brand-section">Pusat Hukum</span>
         </a>
-        <div class="nav-links">
-          <a href="/terms.html" class="nav-secondary">Ketentuan Layanan</a>
-          <a href="/" class="nav-btn">Buka Aplikasi &rarr;</a>
-        </div>
+
+        <nav class="legal-nav-right" aria-label="Navigasi dokumen hukum">
+          <a href="/terms.html" class="legal-nav-tab">Ketentuan Layanan</a>
+          <a href="/privacy.html" class="legal-nav-tab active" aria-current="page">Kebijakan Privasi</a>
+          <a href="/" class="legal-nav-cta">
+            <span>Buka Aplikasi</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </a>
+        </nav>
       </div>
     </header>
 
-    <!-- Main Content Document -->
-    <main class="page-wrapper">
-      <article class="doc-card">
-        <div class="doc-badge">Dokumen Legal & Privasi</div>
-        <h1 class="doc-title">Kebijakan Privasi (Privacy Policy)</h1>
-        <div class="doc-meta">
-          <span><strong>Aplikasi:</strong> MyKuliahLife - Student Financial & Academic OS</span>
-          <span>&bull;</span>
-          <span><strong>Terakhir Diperbarui:</strong> 29 September 2026</span>
-          <span>&bull;</span>
-          <span><strong>Status:</strong> Berlaku & Terverifikasi</span>
+    <!-- Editorial Masthead -->
+    <section class="legal-hero">
+      <div class="legal-hero-inner">
+        <div class="legal-breadcrumb" aria-label="Breadcrumb">
+          <a href="/">MyKuliahLife</a>
+          <span class="legal-breadcrumb-sep">/</span>
+          <span>Pusat Hukum</span>
+          <span class="legal-breadcrumb-sep">/</span>
+          <span class="legal-breadcrumb-current">Kebijakan Privasi</span>
         </div>
 
-        <div class="callout-box">
-          <div class="callout-title">🔒 Komitmen Utama Perlindungan Data</div>
-          <div class="callout-desc">
-            Privasi Anda adalah prioritas mutlak kami. <strong>MyKuliahLife</strong> dirancang untuk membantu mahasiswa mengelola perkuliahan dan keuangan pribadi secara aman. Kami <strong>tidak pernah menjual, menyewakan, atau menyalahgunakan data pribadi Anda</strong> kepada pihak ketiga maupun pengiklan.
+        <div class="legal-hero-top">
+          <div class="legal-hero-text">
+            <h1 class="legal-title">Kebijakan Privasi</h1>
+            <p class="legal-lead">
+              Penjelasan transparan mengenai jenis data pribadi yang dikumpulkan MyKuliahLife, tujuan pemrosesannya, standar pengamanan cloud, serta kendali penuh yang Anda miliki atas data Anda.
+            </p>
+          </div>
+
+          <button type="button" class="legal-print-btn" id="printDocBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <span>Cetak / PDF</span>
+          </button>
+        </div>
+
+        <div class="legal-meta-grid">
+          <div class="legal-meta-item">
+            <span class="legal-meta-label">Tanggal Efektif</span>
+            <span class="legal-meta-value">8 Desember 2026</span>
+          </div>
+          <div class="legal-meta-item">
+            <span class="legal-meta-label">Versi Dokumen</span>
+            <span class="legal-meta-value">2.0 (ID)</span>
+          </div>
+          <div class="legal-meta-item">
+            <span class="legal-meta-label">Kepatuhan</span>
+            <span class="legal-meta-value"><span class="status-dot" aria-hidden="true"></span>UU PDP &amp; Google API</span>
+          </div>
+          <div class="legal-meta-item">
+            <span class="legal-meta-label">Yurisdiksi</span>
+            <span class="legal-meta-value">Republik Indonesia</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Two-Column Document Shell -->
+    <main class="legal-layout">
+      <!-- Left Sticky Navigation -->
+      <aside class="legal-sidebar" aria-label="Daftar isi">
+        <div>
+          <div class="toc-heading">Pada Halaman Ini</div>
+          <ol class="toc-list" id="desktopToc">
+            <li><a href="#pendahuluan" class="toc-link active"><span class="toc-num">01</span><span>Pendahuluan &amp; Dasar Hukum</span></a></li>
+            <li><a href="#data-dikumpulkan" class="toc-link"><span class="toc-num">02</span><span>Data yang Kami Kumpulkan</span></a></li>
+            <li><a href="#google-api" class="toc-link"><span class="toc-num">03</span><span>Google API Limited Use</span></a></li>
+            <li><a href="#tujuan-pemrosesan" class="toc-link"><span class="toc-num">04</span><span>Tujuan Pemrosesan Data</span></a></li>
+            <li><a href="#infrastruktur" class="toc-link"><span class="toc-num">05</span><span>Infrastruktur &amp; Sub-pemroses</span></a></li>
+            <li><a href="#keamanan" class="toc-link"><span class="toc-num">06</span><span>Keamanan &amp; Enkripsi Data</span></a></li>
+            <li><a href="#mode-tamu" class="toc-link"><span class="toc-num">07</span><span>Mode Tamu &amp; Penyimpanan Lokal</span></a></li>
+            <li><a href="#retensi-hak" class="toc-link"><span class="toc-num">08</span><span>Retensi &amp; Hak Subjek Data</span></a></li>
+            <li><a href="#usia-perubahan" class="toc-link"><span class="toc-num">09</span><span>Batasan Usia &amp; Pembaruan</span></a></li>
+            <li><a href="#kontak-privasi" class="toc-link"><span class="toc-num">10</span><span>Kontak Perlindungan Data</span></a></li>
+          </ol>
+        </div>
+
+        <div class="sidebar-card">
+          <div class="sidebar-card-title">Dokumen Legal</div>
+          <div class="sidebar-doc-links">
+            <a href="/terms.html" class="sidebar-doc-link">
+              <span>Ketentuan Layanan</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+            <a href="/privacy.html" class="sidebar-doc-link current">
+              <span>Kebijakan Privasi</span>
+              <span aria-hidden="true">&bull;</span>
+            </a>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Main Article -->
+      <article class="legal-article">
+        <!-- Mobile Collapsible TOC -->
+        <details class="mobile-toc">
+          <summary>
+            <span>Daftar Isi Dokumen</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <div class="mobile-toc-body">
+            <a href="#pendahuluan">01. Pendahuluan &amp; Dasar Hukum</a>
+            <a href="#data-dikumpulkan">02. Data yang Kami Kumpulkan</a>
+            <a href="#google-api">03. Google API Limited Use</a>
+            <a href="#tujuan-pemrosesan">04. Tujuan Pemrosesan Data</a>
+            <a href="#infrastruktur">05. Infrastruktur &amp; Sub-pemroses</a>
+            <a href="#keamanan">06. Keamanan &amp; Enkripsi Data</a>
+            <a href="#mode-tamu">07. Mode Tamu &amp; Penyimpanan Lokal</a>
+            <a href="#retensi-hak">08. Retensi &amp; Hak Subjek Data</a>
+            <a href="#usia-perubahan">09. Batasan Usia &amp; Pembaruan</a>
+            <a href="#kontak-privasi">10. Kontak Perlindungan Data</a>
+          </div>
+        </details>
+
+        <!-- Executive Summary Panel -->
+        <div class="summary-panel">
+          <div class="summary-panel-header">
+            <span class="summary-icon emerald" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </span>
+            <span class="summary-panel-title">Komitmen Perlindungan Data MyKuliahLife</span>
+          </div>
+          <div class="summary-grid">
+            <div class="summary-item">
+              <strong>Nol Penjualan Data</strong>
+              <p>Kami tidak pernah menjual, menyewakan, atau menukarkan data pribadi Anda kepada pengiklan maupun broker data.</p>
+            </div>
+            <div class="summary-item">
+              <strong>Isolasi Row Level Security</strong>
+              <p>Setiap baris data di basis data cloud dikunci secara ketat sehingga hanya akun pemilik yang dapat mengaksesnya.</p>
+            </div>
+            <div class="summary-item">
+              <strong>Hak Ekspor &amp; Hapus Penuh</strong>
+              <p>Anda dapat mengunduh catatan Anda atau menghapus akun beserta seluruh data cloud secara permanen kapan saja.</p>
+            </div>
           </div>
         </div>
 
-        <h2 class="section-heading">1. Pendahuluan</h2>
-        <p>
-          Kebijakan Privasi ini menjelaskan bagaimana <strong>MyKuliahLife</strong> ("kami", "aplikasi", atau "layanan kami") mengumpulkan, menggunakan, menyimpan, dan melindungi informasi pribadi pengguna saat menggunakan situs web dan aplikasi Progressive Web App (PWA) kami.
-        </p>
-        <p>
-          Dengan mengakses atau menggunakan MyKuliahLife, Anda menyatakan bahwa Anda telah membaca, memahami, dan menyetujui seluruh ketentuan dalam Kebijakan Privasi ini serta mematuhi peraturan perundang-undangan yang berlaku di Republik Indonesia, termasuk <strong>Undang-Undang No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP)</strong>.
-        </p>
-
-        <h2 class="section-heading">2. Informasi yang Kami Kumpulkan</h2>
-        <p>Kami hanya mengumpulkan informasi yang benar-benar dibutuhkan untuk menyediakan fungsionalitas manajemen akademik dan pembukuan keuangan mahasiswa:</p>
-
-        <h3 class="sub-heading">A. Data Otentikasi Akun & Layanan Pihak Ketiga (Google OAuth)</h3>
-        <p>
-          Saat Anda mendaftar atau masuk menggunakan fitur <strong>Google Sign-In (OAuth)</strong>, kami meminta akses terbatas melalui otentikasi aman Supabase terhadap profil publik Google Anda:
-        </p>
-        <ul>
-          <li><strong>Nama Lengkap:</strong> Digunakan untuk menampilkan identitas pengguna dan personalisasi kartu mahasiswa digital.</li>
-          <li><strong>Alamat Email:</strong> Digunakan sebagai pengenal akun unik (ID), pengiriman kode konfirmasi/OTP, pemulihan kata sandi, dan sinkronisasi cloud.</li>
-          <li><strong>Foto Profil (Avatar URL):</strong> Digunakan untuk menampilkan avatar pengguna pada kartu identitas mahasiswa digital di aplikasi.</li>
-        </ul>
-
-        <h3 class="sub-heading">B. Data Akademik & Studi (Diinput secara Sukarela)</h3>
-        <ul>
-          <li>Nama institusi/universitas, fakultas, program studi, dan semester aktif.</li>
-          <li>Jadwal mata kuliah mingguan (nama matkul, ruangan, dosen pengampu, jam perkuliahan).</li>
-          <li>Daftar tugas, tenggat waktu (*deadline*), dan status penyelesaian tugas.</li>
-          <li>Presensi kehadiran 16 pertemuan kuliah.</li>
-          <li>Nilai akademik dan kalkulasi Indeks Prestasi Kumulatif (IPK).</li>
-        </ul>
-
-        <h3 class="sub-heading">C. Data Finansial Pribadi</h3>
-        <ul>
-          <li>Catatan pemasukan, pengeluaran harian, dan tanggal transaksi.</li>
-          <li>Nama dompet atau rekening bank/e-wallet buatan sendiri (hanya nama alias seperti "Bank Jago", "GoPay", "Tunai", dan nilai saldo catatan). <em>Kami TIDAK PERNAH meminta nomor kartu kredit, PIN, CVV, maupun password perbankan Anda.</em></li>
-          <li>Target tabungan, daftar tagihan bulanan, dan batas anggaran (*budget*) bulanan.</li>
-        </ul>
-
-        <h2 class="section-heading">3. Kepatuhan Khusus terhadap Google API Services User Data Policy</h2>
-        <div class="google-compliance-box">
-          <h3>Kepatuhan terhadap Kebijakan Data Pengguna Google (Limited Use Disclosure)</h3>
+        <!-- Section 01 -->
+        <section id="pendahuluan" class="legal-section">
+          <span class="section-kicker">BAGIAN 01</span>
+          <h2>Pendahuluan dan Dasar Hukum</h2>
           <p>
-            Penggunaan dan transfer informasi yang diterima MyKuliahLife dari API Google ke aplikasi lain akan mematuhi 
-            <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">
-              Google API Services User Data Policy
-            </a>, termasuk persyaratan <strong>Limited Use</strong>.
+            Kebijakan Privasi ini menjelaskan bagaimana <strong>MyKuliahLife</strong> (<strong>&ldquo;Kami&rdquo;</strong>) mengumpulkan, menggunakan, menyimpan, mengamankan, dan menghapus data pribadi Anda ketika Anda mengakses atau menggunakan layanan pada <strong>mykuliahlife.web.id</strong> serta aplikasi web progresif (<em>Progressive Web App</em>) kami.
           </p>
-          <ul style="margin-left: 20px; font-size: 13.5px; color: #1E40AF;">
-            <li>Kami <strong>TIDAK PERNAH</strong> mentransfer atau menjual data pengguna Google kepada broker data atau pihak ketiga manapun.</li>
-            <li>Kami <strong>TIDAK PERNAH</strong> menggunakan data pengguna Google untuk tujuan penayangan iklan (*advertising*), termasuk iklan bertarget atau retargeting.</li>
-            <li>Kami <strong>TIDAK PERNAH</strong> menggunakan data pengguna Google untuk melatih model kecerdasan buatan (AI/ML) umum tanpa persetujuan eksplisit.</li>
-            <li>Akses manusia (*human access*) terhadap data pengguna hanya dimungkinkan jika diizinkan oleh pengguna untuk penyelesaian kendala teknis atau atas dasar kewajiban hukum yang sah.</li>
+          <p>
+            Pemrosesan data pribadi oleh MyKuliahLife dilaksanakan dengan menghormati prinsip pelindungan data sesuai <strong>Undang-Undang Republik Indonesia Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP)</strong> serta kebijakan privasi platform autentikasi pihak ketiga yang terintegrasi.
+          </p>
+        </section>
+
+        <!-- Section 02 -->
+        <section id="data-dikumpulkan" class="legal-section">
+          <span class="section-kicker">BAGIAN 02</span>
+          <h2>Data Pribadi yang Kami Kumpulkan</h2>
+          <p>
+            Kami menerapkan prinsip <strong>minimalisasi data</strong>: kami hanya memproses informasi yang secara langsung diperlukan untuk menjalankan fitur yang Anda aktifkan.
+          </p>
+
+          <div class="legal-table-wrap">
+            <table class="legal-table">
+              <thead>
+                <tr>
+                  <th>Kategori Data</th>
+                  <th>Contoh Elemen Data</th>
+                  <th>Sumber &amp; Sifat</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Identitas &amp; Autentikasi</td>
+                  <td>Nama lengkap, alamat email, foto profil (avatar), serta pengenal unik akun (UUID).</td>
+                  <td>Diinput saat pendaftaran atau diterima dari Google OAuth atas izin Anda.</td>
+                </tr>
+                <tr>
+                  <td>Data Akademik</td>
+                  <td>Universitas, program studi, semester aktif, jadwal mata kuliah, tugas, presensi 16 pertemuan, catatan kuliah, nilai, dan target IPK.</td>
+                  <td>Diinput secara sukarela oleh Pengguna.</td>
+                </tr>
+                <tr>
+                  <td>Catatan Finansial Pribadi</td>
+                  <td>Nama alias dompet/rekening (mis. &ldquo;Tunai&rdquo;, &ldquo;Bank Jago&rdquo;), saldo catatan, transaksi harian, anggaran siklus, tagihan, target tabungan, utang/piutang, serta log BBM kendaraan.</td>
+                  <td>Diinput secara sukarela. Kami <strong>tidak pernah</strong> meminta PIN, CVV, kata sandi perbankan, atau nomor kartu kredit.</td>
+                </tr>
+                <tr>
+                  <td>Data Kebugaran (SehatKu)</td>
+                  <td>Log asupan air minum, durasi tidur, <em>mood check-in</em>, tinggi/berat badan (BMI), jadwal pengingat obat, dan catatan kunjungan dokter.</td>
+                  <td>Diinput secara sukarela atas persetujuan eksplisit Pengguna (Data Pribadi Bersifat Spesifik).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Data Teknis Terbatas</h3>
+          <p>
+            Untuk menjaga keamanan sesi dan keandalan layanan, infrastruktur hosting serta autentikasi kami dapat memproses data teknis standar seperti token sesi terenkripsi, stempel waktu akses, serta informasi jenis peramban/perangkat. Kami tidak menanamkan pelacak iklan pihak ketiga (<em>ad trackers</em>).
+          </p>
+        </section>
+
+        <!-- Section 03 -->
+        <section id="google-api" class="legal-section">
+          <span class="section-kicker">BAGIAN 03</span>
+          <h2>Kepatuhan Google API Services User Data Policy</h2>
+          <p>
+            Apabila Anda memilih masuk menggunakan <strong>Google Sign-In (OAuth 2.0)</strong>, MyKuliahLife hanya meminta ruang lingkup (<em>scope</em>) profil dasar yang diperlukan untuk membuat dan menyinkronkan akun Anda, yakni nama, alamat email, dan URL foto profil.
+          </p>
+
+          <div class="notice-box blue">
+            <div class="notice-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+              <span>Pengungkapan Penggunaan Terbatas (Limited Use Disclosure)</span>
+            </div>
+            <p>
+              Penggunaan dan transfer informasi yang diterima MyKuliahLife dari Google API ke aplikasi lain sepenuhnya mematuhi
+              <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>,
+              termasuk seluruh persyaratan <strong>Limited Use</strong>:
+            </p>
+            <ul>
+              <li>Kami <strong>tidak mentransfer atau menjual</strong> data pengguna Google kepada broker data, jaringan iklan, atau pihak ketiga yang tidak relevan.</li>
+              <li>Kami <strong>tidak menggunakan</strong> data pengguna Google untuk penayangan iklan bertarget (<em>personalized advertising</em>) atau <em>retargeting</em>.</li>
+              <li>Kami <strong>tidak menggunakan</strong> data pengguna Google untuk melatih model kecerdasan buatan (AI/ML) umum.</li>
+              <li>Akses oleh personel manusia hanya dapat dilakukan atas persetujuan eksplisit Pengguna untuk penanganan kendala teknis, demi alasan keamanan sistem, atau untuk memenuhi kewajiban hukum yang sah.</li>
+            </ul>
+          </div>
+
+          <p>
+            Anda dapat memutuskan tautan akun Google kapan saja melalui menu <strong>Profil &amp; Pengaturan</strong> di aplikasi atau melalui halaman keamanan akun Google Anda di <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">myaccount.google.com/permissions</a>.
+          </p>
+        </section>
+
+        <!-- Section 04 -->
+        <section id="tujuan-pemrosesan" class="legal-section">
+          <span class="section-kicker">BAGIAN 04</span>
+          <h2>Bagaimana Kami Menggunakan Data Anda</h2>
+          <p>Data pribadi Anda digunakan secara eksklusif untuk keperluan operasional Layanan berikut:</p>
+          <ol>
+            <li><strong>Autentikasi dan Perlindungan Akun:</strong> Memverifikasi identitas saat masuk, mengirim kode verifikasi (OTP) dan tautan pemulihan kata sandi, serta mencegah akses ilegal.</li>
+            <li><strong>Sinkronisasi Lintas Perangkat:</strong> Menyelaraskan catatan keuangan, akademik, dan kebugaran Anda secara real-time antara ponsel dan desktop.</li>
+            <li><strong>Kalkulasi dan Visualisasi Mandiri:</strong> Menghitung sisa anggaran harian berdasarkan siklus tanggal gajian/kiriman, proyeksi IPK, rasio presensi 75%, estimasi tangki bahan bakar, dan grafik laporan.</li>
+            <li><strong>Ekspor Rekapitulasi Pengguna:</strong> Menghasilkan berkas ekspor CSV atau dokumen ringkasan mutasi mandiri atas permintaan langsung Pengguna.</li>
+          </ol>
+        </section>
+
+        <!-- Section 05 -->
+        <section id="infrastruktur" class="legal-section">
+          <span class="section-kicker">BAGIAN 05</span>
+          <h2>Infrastruktur Cloud dan Sub-pemroses Data</h2>
+          <p>
+            Untuk menghadirkan layanan yang stabil dan aman, MyKuliahLife bekerja sama dengan penyedia infrastruktur terkemuka berikut sebagai pemroses data teknis:
+          </p>
+
+          <div class="legal-table-wrap">
+            <table class="legal-table">
+              <thead>
+                <tr>
+                  <th>Penyedia</th>
+                  <th>Peran Infrastruktur</th>
+                  <th>Data yang Diproses</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Supabase Inc.</td>
+                  <td>Autentikasi, Basis Data PostgreSQL, Sinkronisasi Realtime, dan Penyimpanan Avatar</td>
+                  <td>Data akun, catatan akademik, finansial, SehatKu, dan foto profil terenkripsi.</td>
+                </tr>
+                <tr>
+                  <td>Google LLC</td>
+                  <td>Penyedia Identitas (Google OAuth 2.0 Sign-In)</td>
+                  <td>Kredensial autentikasi dasar (nama, email, URL avatar) hanya jika Pengguna memilih masuk dengan Google.</td>
+                </tr>
+                <tr>
+                  <td>Vercel Inc.</td>
+                  <td>Hosting Aplikasi Web &amp; Jaringan Pengiriman Konten (CDN)</td>
+                  <td>Log permintaan HTTP standar dan pengiriman berkas statis melalui HTTPS.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Section 06 -->
+        <section id="keamanan" class="legal-section">
+          <span class="section-kicker">BAGIAN 06</span>
+          <h2>Keamanan dan Enkripsi Data</h2>
+          <p>Kami menerapkan kontrol pengamanan teknis dan prosedural berlapis untuk melindungi Data Pengguna:</p>
+          <ul>
+            <li><strong>Enkripsi dalam Transmisi:</strong> Seluruh pertukaran data antara peramban Anda dan server dilindungi dengan protokol <strong>HTTPS / TLS 1.3</strong> serta header keamanan ketat (HSTS dan Content Security Policy).</li>
+            <li><strong>Enkripsi saat Penyimpanan (<em>Data at Rest</em>):</strong> Basis data cloud dan cadangannya dienkripsi menggunakan standar industri <strong>AES-256</strong>.</li>
+            <li><strong>Isolasi Row Level Security (RLS):</strong> Setiap tabel data pengguna di PostgreSQL menerapkan kebijakan RLS ketat berbasis identitas terautentikasi (<code>auth.uid()</code>), sehingga satu pengguna tidak dapat membaca atau memodifikasi data milik pengguna lain.</li>
+            <li><strong>Autentikasi Modern (PKCE):</strong> Alur autentikasi OAuth dan pemulihan sesi dilengkapi perlindungan PKCE serta pembatasan percobaan masuk untuk mencegah serangan <em>brute-force</em>.</li>
           </ul>
-        </div>
+        </section>
 
-        <h2 class="section-heading">4. Bagaimana Kami Menggunakan Informasi Anda</h2>
-        <p>Informasi yang kami kumpulkan digunakan secara eksklusif untuk tujuan:</p>
-        <ol>
-          <li><strong>Otentikasi & Keamanan:</strong> Memverifikasi identitas pengguna saat login, mencegah akses tanpa izin, dan mengamankan akun.</li>
-          <li><strong>Sinkronisasi Multi-Device:</strong> Menyelaraskan catatan keuangan dan jadwal kuliah Anda di berbagai perangkat (smartphone, tablet, laptop) melalui cloud storage aman.</li>
-          <li><strong>Kalkulasi Otomatis:</strong> Menghitung sisa saldo, sisa hari siklus keuangan, batas belanja aman harian, rekomendasi IPK, dan ambang batas presensi 75%.</li>
-          <li><strong>Penerbitan Rekapitulasi (*e-Statement*):</strong> Menghasilkan rekapitulasi mutasi keuangan mandiri yang dapat diunduh pengguna dalam format CSV atau dokumen ringkasan.</li>
-        </ol>
+        <!-- Section 07 -->
+        <section id="mode-tamu" class="legal-section">
+          <span class="section-kicker">BAGIAN 07</span>
+          <h2>Mode Tamu dan Penyimpanan Lokal Peramban</h2>
+          <p>
+            MyKuliahLife menyediakan <strong>Mode Tamu (Guest Mode)</strong> agar Anda dapat mengevaluasi aplikasi tanpa membuat akun. Dalam Mode Tamu, seluruh catatan disimpan secara eksklusif di penyimpanan lokal peramban (<code>localStorage</code>) pada perangkat Anda dan tidak dikirim ke server cloud kami.
+          </p>
+          <p>
+            Untuk pengguna yang masuk dengan akun cloud, aplikasi juga menggunakan <code>localStorage</code> dan <code>sessionStorage</code> sebagai cache lokal terisolasi guna mempercepat pemuatan antarmuka serta menjaga sesi tetap responsif.
+          </p>
+        </section>
 
-        <h2 class="section-heading">5. Penyimpanan dan Keamanan Data</h2>
-        <p>
-          Kami menerapkan standar keamanan kelas industri untuk melindungi data Anda:
-        </p>
-        <ul>
-          <li><strong>Enkripsi Data:</strong> Seluruh komunikasi antara browser Anda dan server kami dienkripsi menggunakan protokol <strong>HTTPS / TLS 1.3</strong>.</li>
-          <li><strong>Penyimpanan Cloud Terenkripsi:</strong> Database kami di-host oleh <strong>Supabase</strong> (infrastruktur PostgreSQL berbasis enterprise) dengan enkripsi *data-at-rest* (AES-256).</li>
-          <li><strong>Row Level Security (RLS):</strong> Akses database dikunci ketat menggunakan kebijakan RLS, sehingga pengguna hanya memiliki izin membaca dan mengubah data miliknya sendiri. Tidak ada pengguna lain yang dapat melihat catatan keuangan atau nilai kuliah Anda.</li>
-        </ul>
+        <!-- Section 08 -->
+        <section id="retensi-hak" class="legal-section">
+          <span class="section-kicker">BAGIAN 08</span>
+          <h2>Retensi Data dan Hak Subjek Data (UU PDP)</h2>
+          <p>
+            Kami menyimpan Data Pengguna selama akun Anda aktif atau selama diperlukan untuk menyediakan Layanan. Sesuai ketentuan UU PDP No. 27 Tahun 2022, Anda memiliki hak-hak berikut:
+          </p>
+          <ul>
+            <li><strong>Hak Akses &amp; Koreksi:</strong> Melihat, memperbarui, atau melengkapi profil serta seluruh catatan Anda secara langsung di dalam aplikasi kapan saja.</li>
+            <li><strong>Hak Portabilitas Data:</strong> Mengekspor data transaksi keuangan Anda dalam format terbuka (CSV) melalui fitur Laporan Keuangan.</li>
+            <li><strong>Hak Penarikan Persetujuan &amp; Penghapusan Permanen:</strong> Anda dapat menghapus catatan maupun mengajukan penghapusan akun beserta seluruh data cloud secara permanen melalui menu Profil atau email dukungan kami. Permohonan penghapusan akun yang terverifikasi akan diselesaikan dalam waktu maksimal <strong>3&times;24 jam</strong>.</li>
+          </ul>
+        </section>
 
-        <h2 class="section-heading">6. Mode Tamu (Guest Mode & Penyimpanan Lokal)</h2>
-        <p>
-          MyKuliahLife menyediakan opsi <em>Mode Tamu (Guest Mode)</em> di mana Anda dapat menggunakan fitur tanpa membuat akun. Dalam mode ini, seluruh data disimpan secara lokal pada peramban perangkat Anda (menggunakan <code>localStorage</code>) dan tidak dikirimkan ke server kami.
-        </p>
+        <!-- Section 09 -->
+        <section id="usia-perubahan" class="legal-section">
+          <span class="section-kicker">BAGIAN 09</span>
+          <h2>Batasan Usia dan Perubahan Kebijakan Privasi</h2>
+          <p>
+            MyKuliahLife tidak ditujukan bagi anak-anak di bawah usia 17 tahun tanpa persetujuan orang tua atau wali yang sah. Apabila Kami mengetahui adanya pengumpulan data pribadi anak di bawah batas usia tanpa persetujuan yang semestinya, Kami akan segera menghapus data tersebut dari sistem kami.
+          </p>
+          <p>
+            Kebijakan Privasi ini dapat diperbarui sewaktu-waktu untuk mencerminkan penambahan fitur baru, peningkatan keamanan, atau perubahan peraturan perundang-undangan. Perubahan akan berlaku pada <strong>Tanggal Efektif</strong> yang tercantum di bagian atas dokumen ini.
+          </p>
+        </section>
 
-        <h2 class="section-heading">7. Hak Pengguna & Penghapusan Data (Data Deletion)</h2>
-        <p>Sebagai pemilik data pribadi, Anda memiliki hak penuh untuk:</p>
-        <ul>
-          <li><strong>Mengakses & Memperbarui:</strong> Memeriksa dan mengedit data profil, keuangan, dan mata kuliah kapan saja melalui menu aplikasi.</li>
-          <li><strong>Mengekspor Data:</strong> Mengunduh catatan mutasi transaksi dalam format CSV via fitur Laporan Keuangan.</li>
-          <li><strong>Menghapus Akun & Data (Right to be Forgotten):</strong> Anda berhak menghapus seluruh data dan akun Anda secara permanen. Untuk menghapus data, Anda dapat menggunakan tombol pembersihan data di menu Profil atau mengirimkan permohonan ke email kami di bawah ini. Kami akan menghapus seluruh data yang terkait dengan akun Anda dalam kurun waktu maksimal 3x24 jam.</li>
-        </ul>
+        <!-- Section 10 -->
+        <section id="kontak-privasi" class="legal-section">
+          <span class="section-kicker">BAGIAN 10</span>
+          <h2>Kontak Tim Perlindungan Data</h2>
+          <p>
+            Apabila Anda memiliki pertanyaan, keluhan, atau permohonan terkait hak subjek data dan penghapusan akun, silakan hubungi kami melalui saluran resmi berikut:
+          </p>
 
-        <h2 class="section-heading">8. Batasan Usia</h2>
-        <p>
-          Layanan MyKuliahLife ditujukan untuk mahasiswa, pelajar tingkat lanjut, dan individu yang telah berusia minimal 17 tahun atau memiliki kapasitas hukum untuk menyetujui perjanjian penggunaan layanan.
-        </p>
+          <div class="contact-grid">
+            <div class="contact-card">
+              <div class="contact-card-label">Privasi &amp; Penghapusan Data</div>
+              <div class="contact-card-value">
+                <a href="mailto:sinyalterpercayaid@gmail.com">sinyalterpercayaid@gmail.com</a>
+              </div>
+              <p class="contact-card-note">Sertakan alamat email akun terdaftar untuk verifikasi permohonan.</p>
+            </div>
 
-        <h2 class="section-heading">9. Kontak & Pengelola Layanan</h2>
-        <p>Jika Anda memiliki pertanyaan, saran, atau permohonan terkait privasi data Anda, silakan hubungi kami melalui:</p>
-        <div style="background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: 10px; padding: 16px 20px; margin-top: 10px;">
-          <p style="margin-bottom: 6px;"><strong>MyKuliahLife Developer & Privacy Team</strong></p>
-          <p style="margin-bottom: 6px;">📧 Email Dukungan: <a href="mailto:sinyalterpercayaid@gmail.com">sinyalterpercayaid@gmail.com</a></p>
-          <p style="margin-bottom: 0;">🌐 Repositori Resmi: <a href="https://github.com/farhanbaihaqi20/MyKuliahLife" target="_blank" rel="noopener noreferrer">github.com/farhanbaihaqi20/MyKuliahLife</a></p>
-        </div>
-
-        <div class="footer-section">
-          &copy; 2026 MyKuliahLife. Hak Cipta Dilindungi Undang-Undang.<br />
-          Student Financial & Academic Operating System
-        </div>
+            <div class="contact-card">
+              <div class="contact-card-label">Keamanan &amp; Transparansi</div>
+              <div class="contact-card-value">
+                <a href="mailto:admin@mykuliahlife.web.id">admin@mykuliahlife.web.id</a>
+              </div>
+              <p class="contact-card-note">
+                Repositori: <a href="https://github.com/farhanbaihaqi20/MyKuliahLife" target="_blank" rel="noopener noreferrer">github.com/farhanbaihaqi20/MyKuliahLife</a>
+              </p>
+            </div>
+          </div>
+        </section>
       </article>
     </main>
+
+    <!-- Footer -->
+    <footer class="legal-footer">
+      <div class="legal-footer-inner">
+        <div class="footer-brand-block">
+          <span class="footer-copyright">&copy; 2026 MyKuliahLife. Seluruh hak cipta dilindungi.</span>
+          <span class="footer-sub">Student Financial &amp; Academic Operating System &mdash; mykuliahlife.web.id</span>
+        </div>
+        <div class="footer-links">
+          <a href="/terms.html">Ketentuan Layanan</a>
+          <a href="/privacy.html">Kebijakan Privasi</a>
+          <a href="/.well-known/security.txt">Kebijakan Keamanan</a>
+          <a href="/">Buka Aplikasi</a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        var printBtn = document.getElementById('printDocBtn');
+        if (printBtn) {
+          printBtn.addEventListener('click', function () {
+            window.print();
+          });
+        }
+
+        var tocLinks = Array.prototype.slice.call(document.querySelectorAll('#desktopToc .toc-link'));
+        var sections = tocLinks
+          .map(function (link) {
+            return document.querySelector(link.getAttribute('href'));
+          })
+          .filter(Boolean);
+
+        if ('IntersectionObserver' in window && sections.length > 0) {
+          var setActive = function (id) {
+            tocLinks.forEach(function (link) {
+              var isMatch = link.getAttribute('href') === '#' + id;
+              link.classList.toggle('active', isMatch);
+            });
+          };
+
+          var observer = new IntersectionObserver(
+            function (entries) {
+              entries.forEach(function (entry) {
+                if (entry.isIntersecting) {
+                  setActive(entry.target.id);
+                }
+              });
+            },
+            { rootMargin: '-18% 0px -70% 0px', threshold: 0 }
+          );
+
+          sections.forEach(function (sec) {
+            observer.observe(sec);
+          });
+        }
+      })();
+    </script>
   </body>
 </html>
