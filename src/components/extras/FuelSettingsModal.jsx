@@ -1,8 +1,19 @@
-import React, { useState } from 'react';
-import { X, Settings, RefreshCw, Check, Globe, Bike, Sliders, DollarSign, Info, Sparkles } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import {
+  X,
+  Settings,
+  RefreshCw,
+  Check,
+  Bike,
+  Sliders,
+  Fuel,
+  Info,
+  Sparkles,
+  Gauge,
+  Compass
+} from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
-// Daftar Provinsi Populer di Indonesia untuk API nasgunawann/bensin-api
 const INDONESIA_PROVINCES = [
   { slug: 'jawa-timur', name: 'Jawa Timur' },
   { slug: 'dki-jakarta', name: 'DKI Jakarta' },
@@ -25,7 +36,6 @@ const INDONESIA_PROVINCES = [
   { slug: 'nusa-tenggara-timur', name: 'Nusa Tenggara Timur' }
 ];
 
-// Preset Motor Populer Indonesia
 const MOTOR_PRESETS = [
   { name: 'Beat / Scoopy', capacity: 4.2, type: 'Matic' },
   { name: 'Vario 125 / 160', capacity: 5.5, type: 'Matic' },
@@ -36,10 +46,16 @@ const MOTOR_PRESETS = [
   { name: 'Supra X / Revo', capacity: 4.0, type: 'Bebek' }
 ];
 
-export const FuelSettingsModal = ({ isOpen, onClose, fuelSettings }) => {
+const MOTOR_TYPES = [
+  { id: 'Matic', name: 'Skuter Matic', desc: 'Dek rata', icon: Bike },
+  { id: 'Sport', name: 'Motor Sport', desc: 'Tangki depan', icon: Gauge },
+  { id: 'Bebek', name: 'Motor Bebek', desc: 'Sayap depan', icon: Compass }
+];
+
+export const FuelSettingsModal = ({ isOpen, onClose, fuelSettings, initialTab = 'motor' }) => {
   const { updateFuelSettings, fetchFuelPrices } = useApp();
 
-  const [activeSubtab, setActiveSubtab] = useState('motor'); // 'motor' | 'prices'
+  const [activeSubtab, setActiveSubtab] = useState(initialTab);
   const [motorName, setMotorName] = useState(fuelSettings?.motorName || 'Motor Saya');
   const [motorType, setMotorType] = useState(fuelSettings?.motorType || 'Matic');
   const [tankCapacity, setTankCapacity] = useState(String(fuelSettings?.tankCapacity || 4.2));
@@ -58,6 +74,35 @@ export const FuelSettingsModal = ({ isOpen, onClose, fuelSettings }) => {
     pertamax_turbo: fuelSettings?.fuelPrices?.pertamax_turbo || 19600
   });
 
+  // Always sync latest settings cleanly when opened
+  useEffect(() => {
+    if (!isOpen) return;
+    setActiveSubtab(initialTab || 'motor');
+    setMotorName(fuelSettings?.motorName || 'Motor Saya');
+    setMotorType(fuelSettings?.motorType || 'Matic');
+    setTankCapacity(String(fuelSettings?.tankCapacity || 4.2));
+    setCurrentTankLevel(Number(fuelSettings?.currentTankLevel ?? 50));
+    setCurrentOdometer(String(fuelSettings?.currentOdometer || 0));
+    setProvinceSlug(fuelSettings?.provinceSlug || 'jawa-timur');
+    setCustomPrices({
+      pertalite: fuelSettings?.fuelPrices?.pertalite || 10000,
+      pertamax_90: fuelSettings?.fuelPrices?.pertamax_90 || 15950,
+      pertamax_green: fuelSettings?.fuelPrices?.pertamax_green || 19150,
+      pertamax_turbo: fuelSettings?.fuelPrices?.pertamax_turbo || 19600
+    });
+    setSyncFeedback(null);
+  }, [isOpen, fuelSettings, initialTab]);
+
+  // Escape key closes cleanly
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleApplyPreset = (preset) => {
@@ -75,12 +120,21 @@ export const FuelSettingsModal = ({ isOpen, onClose, fuelSettings }) => {
       const res = await fetchFuelPrices(provinceSlug);
       if (res.success) {
         setCustomPrices(res.prices);
-        setSyncFeedback({ type: 'success', message: 'Harga BBM berhasil disinkronkan resmi Pertamina!' });
+        setSyncFeedback({
+          type: 'success',
+          message: 'Harga BBM berhasil disinkronkan sesuai wilayah Pertamina.'
+        });
       } else {
-        setSyncFeedback({ type: 'error', message: res.error || 'Gagal mengambil data harga BBM.' });
+        setSyncFeedback({
+          type: 'error',
+          message: res.error || 'Gagal mengambil data harga BBM.'
+        });
       }
     } catch {
-      setSyncFeedback({ type: 'error', message: 'Koneksi gagal saat memperbarui data harga Pertamina.' });
+      setSyncFeedback({
+        type: 'error',
+        message: 'Koneksi gagal saat memperbarui data harga Pertamina.'
+      });
     } finally {
       setIsFetchingPrices(false);
     }
@@ -105,154 +159,184 @@ export const FuelSettingsModal = ({ isOpen, onClose, fuelSettings }) => {
   };
 
   return (
-    <div className="modal-backdrop-fuel" onClick={onClose}>
+    <div
+      className="fn-dialog-overlay"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="fuelset-modal-title"
+    >
       <div
-        className="modal-content-fuel sheet-modal animate-slide-up"
+        className="fn-dialog-shell fn-qa-shell"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sheet-handle-bar" />
-
-        {/* Header Modal */}
-        <div className="modal-header-fuel">
-          <div className="header-title-flex">
-            <div className="header-icon-fuel">
-              <Settings size={20} />
+        {/* Precision Header */}
+        <div className="fn-modal-header">
+          <div className="fn-modal-header-left">
+            <div className="fn-paybill-header-icon">
+              <Settings size={18} />
             </div>
             <div>
-              <h2 className="modal-title-fuel">Pengaturan BBM & Kendaraan</h2>
-              <p className="modal-subtitle-fuel">Atur tipe motor, kapasitas tangki, dan harga bensin</p>
+              <h3 id="fuelset-modal-title" className="fn-modal-title">
+                Pengaturan Motor &amp; BBM
+              </h3>
+              <p className="fn-modal-subtitle">
+                Atur profil kendaraan, kalibrasi tangki, dan wilayah harga
+              </p>
             </div>
           </div>
-          <button className="btn-close-fuel" onClick={onClose} aria-label="Tutup modal">
-            <X size={20} />
+          <button
+            type="button"
+            className="fn-modal-close"
+            onClick={onClose}
+            aria-label="Tutup modal"
+            title="Tutup (Esc)"
+          >
+            <X size={16} />
           </button>
         </div>
 
-        {/* Nav Tabs */}
-        <div className="fuel-modal-nav">
-          <button
-            type="button"
-            className={`fuel-modal-tab ${activeSubtab === 'motor' ? 'active' : ''}`}
-            onClick={() => setActiveSubtab('motor')}
-          >
-            <Bike size={15} />
-            <span>Profil & Tangki Motor</span>
-          </button>
-          <button
-            type="button"
-            className={`fuel-modal-tab ${activeSubtab === 'prices' ? 'active' : ''}`}
-            onClick={() => setActiveSubtab('prices')}
-          >
-            <DollarSign size={15} />
-            <span>Harga BBM</span>
-          </button>
+        {/* Pinned Segmented Tab Bar */}
+        <div className="fn-qa-nav-wrap">
+          <div className="fn-qa-domain-bar" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSubtab === 'motor'}
+              className={`fn-qa-domain-btn ${activeSubtab === 'motor' ? 'active' : ''}`}
+              onClick={() => setActiveSubtab('motor')}
+            >
+              <Bike size={15} />
+              <span>Profil &amp; Tangki</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSubtab === 'prices'}
+              className={`fn-qa-domain-btn ${activeSubtab === 'prices' ? 'active' : ''}`}
+              onClick={() => setActiveSubtab('prices')}
+            >
+              <Fuel size={14} />
+              <span>Wilayah &amp; Harga</span>
+            </button>
+          </div>
         </div>
 
-        <form onSubmit={handleSave} className="fuel-form-body">
-          {/* TAB 1: PROFIL & TANGKI MOTOR */}
+        {/* Scrollable Body */}
+        <form id="fuel-settings-form" onSubmit={handleSave} className="fn-modal-body fn-qa-form">
           {activeSubtab === 'motor' && (
-            <div className="space-y-4">
-              {/* Nama Motor */}
-              <div className="form-group-fuel">
-                <label className="form-label-fuel">Nama Kendaraan</label>
+            <>
+              <div className="fn-field">
+                <label htmlFor="fs-motor-name" className="fn-field-label">
+                  Nama Kendaraan
+                </label>
                 <input
+                  id="fs-motor-name"
                   type="text"
-                  className="input-text-fuel"
-                  placeholder="Contoh: Honda Beat Deluxe / CB150R"
+                  className="fn-input"
+                  placeholder="cth: Honda Beat Deluxe / Vario 160"
                   value={motorName}
                   onChange={(e) => setMotorName(e.target.value)}
                   required
                 />
               </div>
 
-              {/* Pemilih Tipe Motor Visual (Matic, Sport, Bebek) */}
-              <div className="form-group-fuel">
-                <label className="form-label-fuel">Tipe Motor (Mempengaruhi Visual & Posisi Tangki)</label>
-                <div className="motor-type-selector-grid">
-                  <button
-                    type="button"
-                    className={`motor-type-card-btn ${motorType === 'Matic' ? 'active' : ''}`}
-                    onClick={() => setMotorType('Matic')}
-                  >
-                    <span className="motor-card-emoji">🛵</span>
-                    <span className="motor-card-name">Skuter Matic</span>
-                    <span className="motor-card-desc">Dek Rata</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`motor-type-card-btn ${motorType === 'Sport' ? 'active' : ''}`}
-                    onClick={() => setMotorType('Sport')}
-                  >
-                    <span className="motor-card-emoji">🏍️</span>
-                    <span className="motor-card-name">Motor Sport</span>
-                    <span className="motor-card-tag-sport">Tangki Depan</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`motor-type-card-btn ${motorType === 'Bebek' ? 'active' : ''}`}
-                    onClick={() => setMotorType('Bebek')}
-                  >
-                    <span className="motor-card-emoji">🚲</span>
-                    <span className="motor-card-name">Motor Bebek</span>
-                    <span className="motor-card-desc">Sayap Depan</span>
-                  </button>
+              {/* Clean Vector Motor Type Selector (Zero raw emojis) */}
+              <div className="fn-field">
+                <label className="fn-field-label">
+                  <span>Tipe Motor</span>
+                  <span className="fn-field-optional">Menyesuaikan visual tangki</span>
+                </label>
+                <div className="fn-fuel-type-grid">
+                  {MOTOR_TYPES.map((mt) => {
+                    const IconComp = mt.icon;
+                    const isActive = motorType === mt.id;
+                    return (
+                      <button
+                        key={mt.id}
+                        type="button"
+                        className={`fn-fuel-mtype-btn ${isActive ? 'active' : ''}`}
+                        onClick={() => setMotorType(mt.id)}
+                      >
+                        <span className="fn-fuel-mtype-ico">
+                          <IconComp size={17} />
+                        </span>
+                        <strong>{mt.name}</strong>
+                        <span>{mt.desc}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Kapasitas Tangki Full & Preset */}
-              <div className="form-group-fuel">
-                <div className="capacity-label-row">
-                  <label className="form-label-fuel mb-0">
-                    Kapasitas Full Tangki (Liter)
+              {/* Capacity & Odometer */}
+              <div className="fn-form-row-2">
+                <div className="fn-field">
+                  <label htmlFor="fs-cap-input" className="fn-field-label">
+                    Kapasitas Tangki (Liter)
                   </label>
-                  <span className="capacity-value-display">
-                    {tankCapacity} Liter
-                  </span>
+                  <input
+                    id="fs-cap-input"
+                    type="number"
+                    step="0.1"
+                    min="1"
+                    max="40"
+                    className="fn-input"
+                    value={tankCapacity}
+                    onChange={(e) => setTankCapacity(e.target.value)}
+                    required
+                  />
                 </div>
-                <input
-                  type="number"
-                  step="0.1"
-                  min="1"
-                  max="40"
-                  className="input-text-fuel text-base font-bold"
-                  placeholder="Contoh: 4.2 atau 12.0"
-                  value={tankCapacity}
-                  onChange={(e) => setTankCapacity(e.target.value)}
-                  required
-                />
 
-                {/* Preset Motor Populer */}
-                <div className="preset-section-wrap">
-                  <span className="preset-label-heading">
-                    <Sparkles size={11} className="text-sky-500" />
-                    Pilih Cepat Sesuai Motor Kamu:
-                  </span>
-                  <div className="motor-preset-flex">
-                    {MOTOR_PRESETS.map((mp) => {
-                      const isMatch = Number(tankCapacity) === mp.capacity && motorType === mp.type;
-                      return (
-                        <button
-                          key={mp.name}
-                          type="button"
-                          className={`preset-chip-btn ${isMatch ? 'active' : ''}`}
-                          onClick={() => handleApplyPreset(mp)}
-                        >
-                          {mp.name} ({mp.capacity}L)
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="fn-field">
+                  <label htmlFor="fs-odo-input" className="fn-field-label">
+                    Odometer Saat Ini (km)
+                  </label>
+                  <input
+                    id="fs-odo-input"
+                    type="number"
+                    min="0"
+                    className="fn-input"
+                    placeholder="cth: 14640"
+                    value={currentOdometer}
+                    onChange={(e) => setCurrentOdometer(e.target.value)}
+                  />
                 </div>
               </div>
 
-              {/* Slider Level Tangki Saat Ini */}
-              <div className="form-group-fuel pt-1">
-                <div className="tank-level-slider-header">
-                  <label className="form-label-fuel mb-0">Level Tangki Saat Ini</label>
-                  <span className="tank-slider-level-text">
-                    {currentTankLevel}% (~{((currentTankLevel / 100) * Number(tankCapacity)).toFixed(1)} L)
+              {/* Quick Motor Presets */}
+              <div className="fn-field">
+                <label className="fn-field-label">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                    <Sparkles size={12} color="#1665D8" />
+                    Preset Motor Populer
+                  </span>
+                </label>
+                <div className="fn-preset-chips">
+                  {MOTOR_PRESETS.map((mp) => {
+                    const isMatch =
+                      Number(tankCapacity) === mp.capacity && motorType === mp.type;
+                    return (
+                      <button
+                        key={mp.name}
+                        type="button"
+                        className={`fn-preset-chip ${isMatch ? 'active' : ''}`}
+                        onClick={() => handleApplyPreset(mp)}
+                      >
+                        {mp.name} ({mp.capacity}L)
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Tank Level Calibration Slider */}
+              <div className="fn-fuel-calib-box">
+                <div className="fn-qa-field-head">
+                  <label className="fn-field-label">Kalibrasi Level Tangki</label>
+                  <span className="fn-qa-liter-pill">
+                    {currentTankLevel}% (~
+                    {((currentTankLevel / 100) * Number(tankCapacity || 4.2)).toFixed(1)} L)
                   </span>
                 </div>
                 <input
@@ -261,60 +345,58 @@ export const FuelSettingsModal = ({ isOpen, onClose, fuelSettings }) => {
                   max="100"
                   value={currentTankLevel}
                   onChange={(e) => setCurrentTankLevel(Number(e.target.value))}
-                  className="w-full accent-sky-600 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg cursor-pointer"
+                  className="fn-bset-range"
+                  style={{
+                    '--slider-color':
+                      currentTankLevel > 50
+                        ? '#10B981'
+                        : currentTankLevel >= 25
+                        ? '#F59E0B'
+                        : '#EF4444',
+                    '--slider-pct': `${currentTankLevel}%`
+                  }}
                 />
-                <div className="slider-ticks-row">
+                <div className="fn-fuel-slider-ticks">
                   <span>E (Kosong)</span>
                   <span>½ (Setengah)</span>
                   <span>F (Penuh)</span>
                 </div>
               </div>
-
-              {/* Odometer */}
-              <div className="form-group-fuel">
-                <label className="form-label-fuel">Odometer Terakhir (km)</label>
-                <input
-                  type="number"
-                  min="0"
-                  className="input-text-fuel"
-                  placeholder="Contoh: 14640"
-                  value={currentOdometer}
-                  onChange={(e) => setCurrentOdometer(e.target.value)}
-                />
-              </div>
-            </div>
+            </>
           )}
 
-          {/* TAB 2: HARGA BBM & AUTO-SYNC */}
           {activeSubtab === 'prices' && (
-            <div className="space-y-3.5">
-              <div className="bg-sky-50/70 dark:bg-sky-950/30 p-3 rounded-xl border border-sky-100 dark:border-sky-900/50">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-sky-900 dark:text-sky-200">
+            <>
+              <div className="fn-fuel-sync-card">
+                <div className="fn-qa-field-head">
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
                     <img
                       src="/assets/icons/pertamina-emblem.svg"
                       alt="Pertamina"
-                      style={{ width: '15px', height: '12px', objectFit: 'contain' }}
+                      style={{ width: '16px', height: '13px', objectFit: 'contain' }}
                     />
-                    <span>Sinkronisasi Resmi Pertamina</span>
+                    <strong style={{ fontSize: '13px', color: '#0F172A' }}>
+                      Sinkronisasi Resmi Pertamina
+                    </strong>
                   </div>
                   <button
                     type="button"
                     onClick={handlePriceSync}
                     disabled={isFetchingPrices}
-                    className="btn-refresh-price"
+                    className="fn-fuel-sync-btn"
                   >
-                    <RefreshCw size={13} className={isFetchingPrices ? 'animate-spin' : ''} />
-                    <span>{isFetchingPrices ? 'Sinkron...' : 'Perbarui'}</span>
+                    <RefreshCw size={12} className={isFetchingPrices ? 'animate-spin' : ''} />
+                    <span>{isFetchingPrices ? 'Menyinkron...' : 'Perbarui'}</span>
                   </button>
                 </div>
 
-                <div className="form-group-fuel mb-1">
-                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1">
+                <div className="fn-field">
+                  <label htmlFor="fs-province-select" className="fn-field-label">
                     Provinsi Wilayah SPBU
                   </label>
                   <select
-                    className="select-fuel-account text-xs py-1.5"
+                    id="fs-province-select"
+                    className="fn-input"
                     value={provinceSlug}
                     onChange={(e) => setProvinceSlug(e.target.value)}
                   >
@@ -328,99 +410,73 @@ export const FuelSettingsModal = ({ isOpen, onClose, fuelSettings }) => {
 
                 {syncFeedback && (
                   <div
-                    className={`mt-2 text-xs p-2 rounded-lg flex items-center gap-1.5 ${
-                      syncFeedback.type === 'success'
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                        : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                    className={`fn-fuel-feedback ${
+                      syncFeedback.type === 'success' ? 'ok' : 'err'
                     }`}
                   >
-                    {syncFeedback.type === 'success' ? <Check size={14} /> : <Info size={14} />}
+                    {syncFeedback.type === 'success' ? <Check size={13} /> : <Info size={13} />}
                     <span>{syncFeedback.message}</span>
                   </div>
                 )}
               </div>
 
-              {/* Price list */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="form-label-fuel mb-0">Harga Per Liter Aktif (Rp)</label>
+              <div className="fn-field">
+                <div className="fn-qa-field-head">
+                  <label className="fn-field-label">Harga Aktif per Liter (Rp)</label>
                   <button
                     type="button"
-                    onClick={() => setManualOverride(!manualOverride)}
-                    className="text-xs text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1"
+                    onClick={() => setManualOverride((p) => !p)}
+                    className="fn-bset-equal-btn"
                   >
                     <Sliders size={12} />
                     <span>{manualOverride ? 'Kunci Otomatis' : 'Edit Manual'}</span>
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="price-input-box">
-                    <span className="price-tag-name text-emerald-600">Pertalite (RON 90)</span>
-                    <input
-                      type="number"
-                      disabled={!manualOverride}
-                      value={customPrices.pertalite}
-                      onChange={(e) =>
-                        setCustomPrices({ ...customPrices, pertalite: Number(e.target.value) })
-                      }
-                      className="price-input-val"
-                    />
-                  </div>
-
-                  <div className="price-input-box">
-                    <span className="price-tag-name text-sky-600">Pertamax (RON 92)</span>
-                    <input
-                      type="number"
-                      disabled={!manualOverride}
-                      value={customPrices.pertamax_90}
-                      onChange={(e) =>
-                        setCustomPrices({ ...customPrices, pertamax_90: Number(e.target.value) })
-                      }
-                      className="price-input-val"
-                    />
-                  </div>
-
-                  <div className="price-input-box">
-                    <span className="price-tag-name text-teal-600">Green 95 (RON 95)</span>
-                    <input
-                      type="number"
-                      disabled={!manualOverride}
-                      value={customPrices.pertamax_green}
-                      onChange={(e) =>
-                        setCustomPrices({ ...customPrices, pertamax_green: Number(e.target.value) })
-                      }
-                      className="price-input-val"
-                    />
-                  </div>
-
-                  <div className="price-input-box">
-                    <span className="price-tag-name text-rose-600">Turbo (RON 98)</span>
-                    <input
-                      type="number"
-                      disabled={!manualOverride}
-                      value={customPrices.pertamax_turbo}
-                      onChange={(e) =>
-                        setCustomPrices({ ...customPrices, pertamax_turbo: Number(e.target.value) })
-                      }
-                      className="price-input-val"
-                    />
-                  </div>
+                <div className="fn-form-row-2">
+                  {[
+                    { key: 'pertalite', label: 'Pertalite (RON 90)', color: '#10B981' },
+                    { key: 'pertamax_90', label: 'Pertamax (RON 92)', color: '#0284C7' },
+                    { key: 'pertamax_green', label: 'Green 95 (RON 95)', color: '#0D9488' },
+                    { key: 'pertamax_turbo', label: 'Turbo (RON 98)', color: '#DC2626' }
+                  ].map((item) => (
+                    <div key={item.key} className="fn-fuel-price-edit-box">
+                      <span className="fn-fuel-price-edit-lbl" style={{ color: item.color }}>
+                        {item.label}
+                      </span>
+                      <div className="fn-input-prefix-wrap">
+                        <span className="fn-input-prefix">Rp</span>
+                        <input
+                          type="number"
+                          disabled={!manualOverride}
+                          value={customPrices[item.key]}
+                          onChange={(e) =>
+                            setCustomPrices({
+                              ...customPrices,
+                              [item.key]: Number(e.target.value)
+                            })
+                          }
+                          className="fn-input has-prefix"
+                        />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </div>
+            </>
           )}
-
-          {/* Form Actions */}
-          <div className="fuel-form-actions pt-2">
-            <button type="button" className="btn-cancel-fuel" onClick={onClose}>
-              Tutup
-            </button>
-            <button type="submit" className="btn-submit-fuel">
-              Simpan Pengaturan
-            </button>
-          </div>
         </form>
+
+        {/* Precision Sticky Footer */}
+        <div className="fn-modal-footer">
+          <button type="button" className="fn-outline-btn" onClick={onClose}>
+            Batal
+          </button>
+          <button type="submit" form="fuel-settings-form" className="fn-primary-btn">
+            <Check size={15} />
+            <span>Simpan Pengaturan</span>
+          </button>
+        </div>
       </div>
     </div>
   );

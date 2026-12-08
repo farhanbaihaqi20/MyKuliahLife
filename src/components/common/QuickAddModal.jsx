@@ -1,8 +1,37 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { formatRupiahNumber, parseRupiahNumber, getLocalDateString } from '../../utils/formatters';
-import { X, Check, DollarSign, BookOpen, CheckSquare, FileText } from 'lucide-react';
+import {
+  X,
+  Check,
+  Wallet,
+  GraduationCap,
+  ArrowUpRight,
+  ArrowDownLeft,
+  ArrowLeftRight,
+  Fuel,
+  CheckSquare,
+  BookOpen,
+  FileText,
+  Sparkles,
+  ChevronDown,
+  ChevronUp,
+  AlertTriangle,
+  Info,
+  Gauge,
+  Calendar,
+  MapPin
+} from 'lucide-react';
 import confetti from 'canvas-confetti';
+
+const DEFAULT_FUEL_PRICES = {
+  pertalite: 10000,
+  pertamax_90: 15950,
+  pertamax_green: 19150,
+  pertamax_turbo: 19600
+};
+
+const FUEL_QUICK_AMOUNTS = [20000, 30000, 50000];
 
 export const QuickAddModal = () => {
   const {
@@ -14,19 +43,27 @@ export const QuickAddModal = () => {
     setQuickAddCategory,
     data,
     activeSemester,
+    fuelLogs = [],
+    fuelSettings = {},
     addTransaction,
+    addFuelLog,
     addAssignment,
     addCourseNote,
     updateAttendance
   } = useApp();
 
   const currentSemester = Number(activeSemester || data.activeSemester || data.profile?.semester || 1);
-  const activeSemesterCourses = (data.courses || []).filter(
-    crs => Number(crs.semester || 1) === currentSemester
+  const activeSemesterCourses = useMemo(
+    () => (data.courses || []).filter((crs) => Number(crs.semester || 1) === currentSemester),
+    [data.courses, currentSemester]
   );
 
+  // Remember last sub-mode per domain so switching Keuangan <-> Akademik feels effortless
+  const [lastFinanceMode, setLastFinanceMode] = useState('transaction'); // 'transaction' | 'fuel'
+  const [lastAcademicMode, setLastAcademicMode] = useState('assignment'); // 'assignment' | 'attendance' | 'note'
+
   // Transaction form state
-  const primaryAccount = (data.accounts || []).find(a => a.isPrimary) || data.accounts?.[0];
+  const primaryAccount = (data.accounts || []).find((a) => a.isPrimary) || data.accounts?.[0];
   const [txType, setTxType] = useState('expense'); // expense | income | transfer
   const [txAmount, setTxAmount] = useState('');
   const [txAccount, setTxAccount] = useState(primaryAccount?.name || '');
@@ -37,51 +74,17 @@ export const QuickAddModal = () => {
   const [txDate, setTxDate] = useState(() => getLocalDateString());
   const [txError, setTxError] = useState('');
 
-  // Synchronize direct transaction sub-modes ('expense' | 'income' | 'transfer') into txType
-  React.useEffect(() => {
-    if (isQuickAddOpen && ['expense', 'income', 'transfer'].includes(quickAddType)) {
-      setTxType(quickAddType);
-      setQuickAddType('transaction');
-    }
-  }, [isQuickAddOpen, quickAddType, setQuickAddType]);
-
-  // Synchronize txCategory when opened with pre-filled category or if current is invalid
-  React.useEffect(() => {
-    if (isQuickAddOpen) {
-      if (quickAddCategory) {
-        setTxCategory(quickAddCategory);
-        setTxType('expense');
-      } else if (data.budget?.categories && data.budget.categories.length > 0) {
-        const exists = data.budget.categories.some(c => c.name === txCategory);
-        if (!exists) {
-          setTxCategory(data.budget.categories[0].name);
-        }
-      }
-    }
-  }, [isQuickAddOpen, quickAddCategory, data.budget?.categories]);
-
-  // Close QuickAddModal with Escape key on desktop
-  React.useEffect(() => {
-    if (!isQuickAddOpen) return undefined;
-    const handleEsc = (e) => {
-      if (e.key === 'Escape') setIsQuickAddOpen(false);
-    };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
-  }, [isQuickAddOpen, setIsQuickAddOpen]);
-
-  // Synchronize txAccount, txToAccount, & txDate whenever modal opens
-  React.useEffect(() => {
-    if (isQuickAddOpen) {
-      setTxDate(getLocalDateString());
-      if (data.accounts && data.accounts.length > 0) {
-        const primary = data.accounts.find(a => a.isPrimary) || data.accounts[0];
-        setTxAccount(primary.name);
-        const secondary = data.accounts.find(a => a.name !== primary.name) || data.accounts[1];
-        setTxToAccount(secondary ? secondary.name : '');
-      }
-    }
-  }, [isQuickAddOpen, data.accounts]);
+  // Express BBM (Fuel) form state
+  const [fuelType, setFuelType] = useState('pertalite');
+  const [fuelAmountStr, setFuelAmountStr] = useState('');
+  const [fuelAccount, setFuelAccount] = useState(primaryAccount?.name || '');
+  const [fuelOdometer, setFuelOdometer] = useState('');
+  const [fuelDate, setFuelDate] = useState(() => getLocalDateString());
+  const [fuelStation, setFuelStation] = useState('SPBU Pertamina');
+  const [fuelNote, setFuelNote] = useState('');
+  const [fuelSyncTx, setFuelSyncTx] = useState(true);
+  const [showFuelAdvanced, setShowFuelAdvanced] = useState(false);
+  const [isFuelSubmitting, setIsFuelSubmitting] = useState(false);
 
   // Assignment form state
   const [asgCourseId, setAsgCourseId] = useState(activeSemesterCourses[0]?.id || '');
@@ -102,16 +105,91 @@ export const QuickAddModal = () => {
   const [attMeeting, setAttMeeting] = useState(1);
   const [attStatus, setAttStatus] = useState('present');
 
+  // Academic form inline error (replaces ugly window.alert)
+  const [academicError, setAcademicError] = useState('');
+
+  // Normalize direct transaction sub-modes ('expense' | 'income' | 'transfer') into txType
+  useEffect(() => {
+    if (isQuickAddOpen && ['expense', 'income', 'transfer'].includes(quickAddType)) {
+      setTxType(quickAddType);
+      setQuickAddType('transaction');
+    }
+  }, [isQuickAddOpen, quickAddType, setQuickAddType]);
+
+  // Track last mode per domain
+  useEffect(() => {
+    if (quickAddType === 'transaction' || quickAddType === 'fuel') {
+      setLastFinanceMode(quickAddType);
+    } else if (['assignment', 'attendance', 'note'].includes(quickAddType)) {
+      setLastAcademicMode(quickAddType);
+    }
+  }, [quickAddType]);
+
+  // Synchronize txCategory when opened with pre-filled category or if current is invalid
+  useEffect(() => {
+    if (isQuickAddOpen) {
+      if (quickAddCategory) {
+        setTxCategory(quickAddCategory);
+        setTxType('expense');
+      } else if (data.budget?.categories && data.budget.categories.length > 0) {
+        const exists = data.budget.categories.some((c) => c.name === txCategory);
+        if (!exists) {
+          setTxCategory(data.budget.categories[0].name);
+        }
+      }
+    }
+  }, [isQuickAddOpen, quickAddCategory, data.budget?.categories]);
+
+  // Escape key closes modal cleanly
+  useEffect(() => {
+    if (!isQuickAddOpen) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setIsQuickAddOpen(false);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isQuickAddOpen, setIsQuickAddOpen]);
+
+  // Reset transient dates, accounts, & last-used fuel type when modal opens
+  useEffect(() => {
+    if (isQuickAddOpen) {
+      const today = getLocalDateString();
+      setTxDate(today);
+      setTxError('');
+      setAcademicError('');
+
+      // Express BBM smart defaults (Recognition over Recall)
+      const latestFuel = fuelLogs?.[0]?.fuelType || 'pertalite';
+      setFuelType(latestFuel);
+      setFuelDate(today);
+      setFuelStation(fuelLogs?.[0]?.station || 'SPBU Pertamina');
+      setFuelOdometer('');
+      setFuelNote('');
+      setFuelAmountStr('');
+      setFuelSyncTx((data.accounts || []).length > 0);
+      setShowFuelAdvanced(false);
+      setIsFuelSubmitting(false);
+
+      if (data.accounts && data.accounts.length > 0) {
+        const primary = data.accounts.find((a) => a.isPrimary) || data.accounts[0];
+        setTxAccount(primary.name);
+        setFuelAccount(primary.name);
+        const secondary = data.accounts.find((a) => a.name !== primary.name) || data.accounts[1];
+        setTxToAccount(secondary ? secondary.name : '');
+      }
+    }
+  }, [isQuickAddOpen, data.accounts, fuelLogs]);
+
   // Synchronize academic form course IDs with active semester courses
-  React.useEffect(() => {
+  useEffect(() => {
     if (activeSemesterCourses.length > 0) {
-      if (!activeSemesterCourses.some(c => c.id === asgCourseId)) {
+      if (!activeSemesterCourses.some((c) => c.id === asgCourseId)) {
         setAsgCourseId(activeSemesterCourses[0].id);
       }
-      if (!activeSemesterCourses.some(c => c.id === noteCourseId)) {
+      if (!activeSemesterCourses.some((c) => c.id === noteCourseId)) {
         setNoteCourseId(activeSemesterCourses[0].id);
       }
-      if (!activeSemesterCourses.some(c => c.id === attCourseId)) {
+      if (!activeSemesterCourses.some((c) => c.id === attCourseId)) {
         setAttCourseId(activeSemesterCourses[0].id);
       }
     } else {
@@ -121,7 +199,75 @@ export const QuickAddModal = () => {
     }
   }, [activeSemesterCourses, isQuickAddOpen, currentSemester]);
 
+  // Derived Fuel metrics
+  const fuelPrices = useMemo(
+    () => ({
+      ...DEFAULT_FUEL_PRICES,
+      ...(fuelSettings?.fuelPrices || {})
+    }),
+    [fuelSettings?.fuelPrices]
+  );
+
+  const fuelOptions = useMemo(
+    () => [
+      { id: 'pertalite', name: 'Pertalite', oktan: 'RON 90', color: '#10B981', price: fuelPrices.pertalite },
+      { id: 'pertamax_90', name: 'Pertamax', oktan: 'RON 92', color: '#0284C7', price: fuelPrices.pertamax_90 },
+      { id: 'pertamax_green', name: 'Green 95', oktan: 'RON 95', color: '#059669', price: fuelPrices.pertamax_green },
+      { id: 'pertamax_turbo', name: 'Turbo', oktan: 'RON 98', color: '#DC2626', price: fuelPrices.pertamax_turbo }
+    ],
+    [fuelPrices]
+  );
+
+  const selectedFuelOpt = useMemo(
+    () => fuelOptions.find((o) => o.id === fuelType) || fuelOptions[0],
+    [fuelOptions, fuelType]
+  );
+
+  const fuelAmountNum = useMemo(() => parseRupiahNumber(fuelAmountStr) || 0, [fuelAmountStr]);
+  const currentFuelPrice = Number(selectedFuelOpt?.price) || 10000;
+  const estimatedLiters = useMemo(
+    () => (currentFuelPrice > 0 ? Number((fuelAmountNum / currentFuelPrice).toFixed(3)) : 0),
+    [fuelAmountNum, currentFuelPrice]
+  );
+
+  const selectedFuelAccountObj = useMemo(
+    () => (data.accounts || []).find((a) => a.name === fuelAccount) || data.accounts?.[0] || null,
+    [data.accounts, fuelAccount]
+  );
+
+  const isFuelBalanceLow = Boolean(
+    fuelSyncTx &&
+      selectedFuelAccountObj &&
+      fuelAmountNum > (Number(selectedFuelAccountObj.balance) || 0)
+  );
+
   if (!isQuickAddOpen) return null;
+
+  const isAcademicDomain = ['assignment', 'attendance', 'note'].includes(quickAddType);
+  const activeDomain = isAcademicDomain ? 'academic' : 'finance';
+
+  const handleClose = () => {
+    if (setQuickAddCategory) setQuickAddCategory(null);
+    setIsQuickAddOpen(false);
+  };
+
+  const handleDomainSwitch = (domain) => {
+    setTxError('');
+    setAcademicError('');
+    if (domain === 'finance') {
+      setQuickAddType(lastFinanceMode === 'fuel' ? 'fuel' : 'transaction');
+    } else {
+      setQuickAddType(lastAcademicMode || 'assignment');
+    }
+  };
+
+  const handleFullTankEstimate = () => {
+    const cap = Number(fuelSettings?.tankCapacity) || 4.2;
+    const currentLiters = ((Number(fuelSettings?.currentTankLevel) || 50) / 100) * cap;
+    const neededLiters = Math.max(0.5, cap - currentLiters);
+    const approxNominal = Math.ceil((neededLiters * currentFuelPrice) / 1000) * 1000;
+    setFuelAmountStr(formatRupiahNumber(approxNominal));
+  };
 
   const handleTransactionSubmit = (e) => {
     e.preventDefault();
@@ -134,35 +280,35 @@ export const QuickAddModal = () => {
     }
 
     if (!data.accounts || data.accounts.length === 0) {
-      setTxError('Kamu belum memiliki dompet/rekening aktif. Silakan tambahkan dompet di menu Keuangan.');
+      setTxError('Kamu belum memiliki dompet aktif. Tambahkan dompet di menu Keuangan terlebih dahulu.');
       return;
     }
 
-    const currentAcc = data.accounts.find(a => a.name === txAccount) || data.accounts[0];
+    const currentAcc = data.accounts.find((a) => a.name === txAccount) || data.accounts[0];
     if (!currentAcc) {
       setTxError('Pilih dompet sumber transaksi yang valid.');
       return;
     }
 
-    // Validasi khusus transaksi Transfer
     if (txType === 'transfer') {
-      if (!data.accounts || data.accounts.length < 2) {
-        setTxError('Kamu perlu minimal 2 akun / dompet aktif untuk melakukan transfer uang. Silakan tambahkan akun baru di menu Keuangan.');
+      if (data.accounts.length < 2) {
+        setTxError('Minimal butuh 2 dompet aktif untuk melakukan transfer antar akun.');
         return;
       }
       if (!txToAccount) {
-        setTxError('Pilih akun / dompet tujuan transfer.');
+        setTxError('Pilih akun tujuan transfer.');
         return;
       }
       if (currentAcc.name === txToAccount) {
-        setTxError('Akun sumber (asal) dan akun tujuan tidak boleh sama.');
+        setTxError('Akun sumber dan akun tujuan tidak boleh sama.');
         return;
       }
     }
 
-    // Cek kecukupan saldo untuk Pengeluaran & Transfer
     if ((txType === 'expense' || txType === 'transfer') && rawAmount > currentAcc.balance) {
-      setTxError(`Saldo di ${currentAcc.name} tidak mencukupi! Saldo saat ini: Rp ${currentAcc.balance.toLocaleString('id-ID')}, sedangkan ${txType === 'transfer' ? 'nominal transfer' : 'transaksi'} sebesar Rp ${rawAmount.toLocaleString('id-ID')}.`);
+      setTxError(
+        `Saldo ${currentAcc.name} tidak mencukupi (tersedia Rp ${currentAcc.balance.toLocaleString('id-ID')}, butuh Rp ${rawAmount.toLocaleString('id-ID')}).`
+      );
       return;
     }
 
@@ -172,27 +318,68 @@ export const QuickAddModal = () => {
       amount: rawAmount,
       accountName: currentAcc.name,
       toAccountName: txType === 'transfer' ? txToAccount : undefined,
-      category: txType === 'transfer' ? 'Transfer Antar Akun' : (txType === 'income' ? 'Pemasukan' : txCategory),
-      merchant: txMerchant.trim() || (txType === 'transfer' ? `Transfer ke ${txToAccount}` : (txType === 'expense' ? txCategory : 'Pemasukan')),
+      category:
+        txType === 'transfer'
+          ? 'Transfer Antar Akun'
+          : txType === 'income'
+          ? 'Pemasukan'
+          : txCategory,
+      merchant:
+        txMerchant.trim() ||
+        (txType === 'transfer'
+          ? `Transfer ke ${txToAccount}`
+          : txType === 'expense'
+          ? txCategory
+          : 'Pemasukan'),
       note: txNote.trim(),
-      icon: txType === 'income' ? '💰' : (txType === 'transfer' ? '🔄' : '🍜')
+      icon: txType === 'income' ? '💰' : txType === 'transfer' ? '🔄' : '🍜'
     });
 
-    confetti({ particleCount: 40, spread: 60, origin: { y: 0.8 } });
-    setIsQuickAddOpen(false);
+    confetti({ particleCount: 35, spread: 55, origin: { y: 0.8 } });
     setTxAmount('');
     setTxMerchant('');
     setTxNote('');
     setTxError('');
+    handleClose();
+  };
+
+  const handleFuelSubmit = async (e) => {
+    e.preventDefault();
+    if (fuelAmountNum <= 0 || isFuelSubmitting) return;
+
+    setIsFuelSubmitting(true);
+    try {
+      const payload = {
+        date: fuelDate || getLocalDateString(),
+        fuelType,
+        amount: fuelAmountNum,
+        liters: estimatedLiters,
+        pricePerLiter: currentFuelPrice,
+        station: fuelStation.trim() || 'SPBU Pertamina',
+        odometer: fuelOdometer !== '' && !isNaN(Number(fuelOdometer)) ? Number(fuelOdometer) : null,
+        accountName: selectedFuelAccountObj?.name || data.accounts?.[0]?.name || 'Tunai',
+        note: fuelNote.trim()
+      };
+
+      await addFuelLog(payload, fuelSyncTx);
+      confetti({ particleCount: 35, spread: 55, origin: { y: 0.8 } });
+      setFuelAmountStr('');
+      setFuelOdometer('');
+      setFuelNote('');
+      handleClose();
+    } finally {
+      setIsFuelSubmitting(false);
+    }
   };
 
   const handleAssignmentSubmit = (e) => {
     e.preventDefault();
+    setAcademicError('');
     if (!asgTitle.trim()) return;
 
-    const course = activeSemesterCourses.find(c => c.id === asgCourseId) || activeSemesterCourses[0];
+    const course = activeSemesterCourses.find((c) => c.id === asgCourseId) || activeSemesterCourses[0];
     if (!course) {
-      alert(`Belum ada mata kuliah di Semester ${currentSemester}. Tambahkan mata kuliah terlebih dahulu di menu Jadwal Kuliah.`);
+      setAcademicError(`Belum ada mata kuliah di Semester ${currentSemester}. Tambahkan dulu di Jadwal Kuliah.`);
       return;
     }
 
@@ -206,19 +393,20 @@ export const QuickAddModal = () => {
       priority: asgPriority
     });
 
-    confetti({ particleCount: 35, spread: 50, origin: { y: 0.8 } });
-    setIsQuickAddOpen(false);
+    confetti({ particleCount: 30, spread: 50, origin: { y: 0.8 } });
     setAsgTitle('');
     setAsgDesc('');
+    handleClose();
   };
 
   const handleNoteSubmit = (e) => {
     e.preventDefault();
+    setAcademicError('');
     if (!noteTopic.trim()) return;
 
-    const course = activeSemesterCourses.find(c => c.id === noteCourseId) || activeSemesterCourses[0];
+    const course = activeSemesterCourses.find((c) => c.id === noteCourseId) || activeSemesterCourses[0];
     if (!course) {
-      alert(`Belum ada mata kuliah di Semester ${currentSemester}. Tambahkan mata kuliah terlebih dahulu.`);
+      setAcademicError(`Belum ada mata kuliah di Semester ${currentSemester}. Tambahkan dulu di Jadwal Kuliah.`);
       return;
     }
 
@@ -232,577 +420,950 @@ export const QuickAddModal = () => {
       materialUrl: noteUrl.trim()
     });
 
-    setIsQuickAddOpen(false);
     setNoteTopic('');
     setNoteContent('');
+    setNoteUrl('');
+    handleClose();
   };
 
   const handleAttendanceSubmit = (e) => {
     e.preventDefault();
+    setAcademicError('');
     if (!attCourseId) {
-      alert(`Belum ada mata kuliah di Semester ${currentSemester}.`);
+      setAcademicError(`Belum ada mata kuliah di Semester ${currentSemester}.`);
       return;
     }
     updateAttendance(attCourseId, Number(attMeeting), attStatus);
-    setIsQuickAddOpen(false);
+    handleClose();
   };
 
+  // Contextual Sticky Footer CTA Label & Disabled State
+  const getPrimaryCta = () => {
+    if (quickAddType === 'fuel') {
+      return {
+        label: isFuelSubmitting
+          ? 'Menyimpan...'
+          : fuelAmountNum > 0
+          ? `Simpan BBM Rp ${fuelAmountNum.toLocaleString('id-ID')}`
+          : 'Simpan Isi BBM',
+        disabled: fuelAmountNum <= 0 || isFuelSubmitting,
+        tone: 'fuel'
+      };
+    }
+    if (quickAddType === 'transaction') {
+      const amt = parseRupiahNumber(txAmount) || 0;
+      const prefix =
+        txType === 'expense'
+          ? 'Simpan Pengeluaran'
+          : txType === 'income'
+          ? 'Simpan Pemasukan'
+          : 'Simpan Transfer';
+      return {
+        label: amt > 0 ? `${prefix}` : prefix,
+        disabled: amt <= 0,
+        tone: txType
+      };
+    }
+    if (quickAddType === 'assignment') {
+      return {
+        label: 'Simpan Tugas',
+        disabled: activeSemesterCourses.length === 0 || !asgTitle.trim(),
+        tone: 'default'
+      };
+    }
+    if (quickAddType === 'attendance') {
+      return {
+        label: 'Update Presensi',
+        disabled: activeSemesterCourses.length === 0 || !attCourseId,
+        tone: 'default'
+      };
+    }
+    return {
+      label: 'Simpan Catatan',
+      disabled: activeSemesterCourses.length === 0 || !noteTopic.trim(),
+      tone: 'default'
+    };
+  };
+
+  const ctaInfo = getPrimaryCta();
+  const formattedFuelDateShort =
+    fuelDate === getLocalDateString()
+      ? 'Hari ini'
+      : new Date(fuelDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+
   return (
-    <div className="modal-overlay" onClick={() => setIsQuickAddOpen(false)} style={{ zIndex: 1300 }}>
-      <div className="modal-bottom-sheet" role="dialog" aria-modal="true" aria-label="Tambah Data Cepat" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-handle-bar" />
-
-        {/* Modal Top Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-          <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#0F172A' }}>
-            Tambah Data Cepat
-          </h3>
+    <div
+      className="fn-dialog-overlay"
+      onClick={handleClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="qa-modal-title"
+    >
+      <div
+        className="fn-dialog-shell fn-qa-shell"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* 1. Sticky Header */}
+        <div className="fn-modal-header fn-qa-header">
+          <div className="fn-modal-header-left">
+            <div>
+              <h3 id="qa-modal-title" className="fn-modal-title">
+                Tambah Data Cepat
+              </h3>
+              <p className="fn-modal-subtitle">
+                {activeDomain === 'finance'
+                  ? quickAddType === 'fuel'
+                    ? 'Mode Express SPBU · Sinkron dompet, budget & tangki'
+                    : 'Catat arus kas harian dengan cepat'
+                  : `Semester ${currentSemester} · Kelola tugas, presensi & materi`}
+              </p>
+            </div>
+          </div>
           <button
-            onClick={() => setIsQuickAddOpen(false)}
-            style={{ background: '#F1F5F9', border: 'none', borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#64748B' }}
+            type="button"
+            className="fn-modal-close"
+            onClick={handleClose}
+            aria-label="Tutup"
+            title="Tutup (Esc)"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
-        {/* Mode Selector Tabs */}
-        <div className="subtab-bar" style={{ marginBottom: '18px' }}>
-          <button
-            className={`subtab-btn ${quickAddType === 'transaction' ? 'active' : ''}`}
-            onClick={() => setQuickAddType('transaction')}
-          >
-            <DollarSign size={14} style={{ display: 'inline', marginRight: '4px' }} />
-            Transaksi
-          </button>
-          <button
-            className={`subtab-btn ${quickAddType === 'assignment' ? 'active' : ''}`}
-            onClick={() => setQuickAddType('assignment')}
-          >
-            <CheckSquare size={14} style={{ display: 'inline', marginRight: '4px' }} />
-            Tugas
-          </button>
-          <button
-            className={`subtab-btn ${quickAddType === 'attendance' ? 'active' : ''}`}
-            onClick={() => setQuickAddType('attendance')}
-          >
-            <BookOpen size={14} style={{ display: 'inline', marginRight: '4px' }} />
-            Presensi
-          </button>
-          <button
-            className={`subtab-btn ${quickAddType === 'note' ? 'active' : ''}`}
-            onClick={() => setQuickAddType('note')}
-          >
-            <FileText size={14} style={{ display: 'inline', marginRight: '4px' }} />
-            Catatan
-          </button>
-        </div>
+        {/* 2. Pinned 2-Tier Mode Switcher (Hick's & Fitts's Law Compliant) */}
+        <div className="fn-qa-nav-wrap">
+          {/* Level 1: Domain Switcher (2 wide thumb-friendly tabs) */}
+          <div className="fn-qa-domain-bar" role="tablist" aria-label="Kategori Input">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeDomain === 'finance'}
+              className={`fn-qa-domain-btn ${activeDomain === 'finance' ? 'active' : ''}`}
+              onClick={() => handleDomainSwitch('finance')}
+            >
+              <Wallet size={14} />
+              <span>Keuangan</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeDomain === 'academic'}
+              className={`fn-qa-domain-btn ${activeDomain === 'academic' ? 'active' : ''}`}
+              onClick={() => handleDomainSwitch('academic')}
+            >
+              <GraduationCap size={15} />
+              <span>Akademik</span>
+            </button>
+          </div>
 
-        {/* 1. Form Transaksi */}
-        {quickAddType === 'transaction' && (
-          <form onSubmit={handleTransactionSubmit}>
-            {/* Type selector (Pengeluaran, Pemasukan, Transfer) */}
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+          {/* Level 2: Sub-Mode Pills */}
+          {activeDomain === 'finance' ? (
+            <div className="fn-qa-submode-grid cols-4">
               <button
                 type="button"
-                className="pill-btn"
-                style={{
-                  flex: 1,
-                  justifyContent: 'center',
-                  background: txType === 'expense' ? '#EF4444' : '#F1F5F9',
-                  color: txType === 'expense' ? '#FFFFFF' : '#475569',
-                  borderColor: 'transparent'
-                }}
+                className={`fn-qa-submode-btn ${
+                  quickAddType === 'transaction' && txType === 'expense' ? 'active expense' : ''
+                }`}
                 onClick={() => {
+                  setQuickAddType('transaction');
                   setTxType('expense');
+                  setTxError('');
                   if (!txCategory) {
                     setTxCategory(data.budget?.categories?.[0]?.name || 'Makanan & minuman');
                   }
                 }}
               >
-                Pengeluaran
+                <ArrowUpRight size={14} />
+                <span>Keluar</span>
               </button>
+
               <button
                 type="button"
-                className="pill-btn"
-                style={{
-                  flex: 1,
-                  justifyContent: 'center',
-                  background: txType === 'income' ? '#10B981' : '#F1F5F9',
-                  color: txType === 'income' ? '#FFFFFF' : '#475569',
-                  borderColor: 'transparent'
-                }}
-                onClick={() => setTxType('income')}
-              >
-                Pemasukan
-              </button>
-              <button
-                type="button"
-                className="pill-btn"
-                style={{
-                  flex: 1,
-                  justifyContent: 'center',
-                  background: txType === 'transfer' ? '#1665D8' : '#F1F5F9',
-                  color: txType === 'transfer' ? '#FFFFFF' : '#475569',
-                  borderColor: 'transparent'
-                }}
+                className={`fn-qa-submode-btn ${
+                  quickAddType === 'transaction' && txType === 'income' ? 'active income' : ''
+                }`}
                 onClick={() => {
+                  setQuickAddType('transaction');
+                  setTxType('income');
+                  setTxError('');
+                }}
+              >
+                <ArrowDownLeft size={14} />
+                <span>Masuk</span>
+              </button>
+
+              <button
+                type="button"
+                className={`fn-qa-submode-btn ${
+                  quickAddType === 'transaction' && txType === 'transfer' ? 'active transfer' : ''
+                }`}
+                onClick={() => {
+                  setQuickAddType('transaction');
                   setTxType('transfer');
                   setTxError('');
                   if (!txToAccount || txToAccount === txAccount) {
-                    const other = (data.accounts || []).find(a => a.name !== txAccount);
+                    const other = (data.accounts || []).find((a) => a.name !== txAccount);
                     if (other) setTxToAccount(other.name);
                   }
                 }}
               >
-                Transfer
+                <ArrowLeftRight size={13} />
+                <span>Transfer</span>
+              </button>
+
+              <button
+                type="button"
+                className={`fn-qa-submode-btn ${quickAddType === 'fuel' ? 'active fuel' : ''}`}
+                onClick={() => {
+                  setQuickAddType('fuel');
+                  setTxError('');
+                }}
+              >
+                <Fuel size={14} />
+                <span>BBM</span>
               </button>
             </div>
-
-            {/* Big Amount Input */}
-            <div className="input-group">
-              <label className="input-label">Nominal Transaksi (Rp)</label>
-              <div style={{ position: 'relative' }}>
-                <span style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', fontWeight: 800, fontSize: '20px', color: '#64748B' }}>
-                  Rp
-                </span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="0"
-                  className="input-field"
-                  style={{ fontSize: '24px', fontWeight: '800', textAlign: 'center', paddingLeft: '45px' }}
-                  value={txAmount}
-                  onChange={(e) => setTxAmount(formatRupiahNumber(e.target.value))}
-                  autoFocus
-                  required
-                />
-              </div>
+          ) : (
+            <div className="fn-qa-submode-grid cols-3">
+              <button
+                type="button"
+                className={`fn-qa-submode-btn ${quickAddType === 'assignment' ? 'active academic' : ''}`}
+                onClick={() => {
+                  setQuickAddType('assignment');
+                  setAcademicError('');
+                }}
+              >
+                <CheckSquare size={14} />
+                <span>Tugas</span>
+              </button>
+              <button
+                type="button"
+                className={`fn-qa-submode-btn ${quickAddType === 'attendance' ? 'active academic' : ''}`}
+                onClick={() => {
+                  setQuickAddType('attendance');
+                  setAcademicError('');
+                }}
+              >
+                <BookOpen size={14} />
+                <span>Presensi</span>
+              </button>
+              <button
+                type="button"
+                className={`fn-qa-submode-btn ${quickAddType === 'note' ? 'active academic' : ''}`}
+                onClick={() => {
+                  setQuickAddType('note');
+                  setAcademicError('');
+                }}
+              >
+                <FileText size={14} />
+                <span>Catatan</span>
+              </button>
             </div>
+          )}
+        </div>
 
-            {/* Account Selector */}
-            {txType === 'transfer' ? (
-              <div style={{ marginBottom: '14px' }}>
-                {(data.accounts || []).length < 2 ? (
-                  <div style={{
-                    background: '#FEF2F2',
-                    border: '1px solid #FCA5A5',
-                    borderRadius: '12px',
-                    padding: '12px',
-                    fontSize: '12px',
-                    color: '#B91C1C',
-                    marginBottom: '10px'
-                  }}>
-                    ⚠️ <strong>Perlu Minimal 2 Akun:</strong> Kamu saat ini hanya memiliki 1 dompet/akun. Tambahkan dompet baru di menu Keuangan untuk transfer saldo.
-                  </div>
-                ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                    <div className="input-group" style={{ marginBottom: 0 }}>
-                      <label className="input-label">Dari Akun (Sumber)</label>
-                      <select
-                        className="input-field"
-                        value={txAccount}
-                        onChange={(e) => {
-                          const newFrom = e.target.value;
-                          setTxAccount(newFrom);
-                          if (txToAccount === newFrom) {
-                            const nextTo = (data.accounts || []).find(a => a.name !== newFrom);
-                            if (nextTo) setTxToAccount(nextTo.name);
-                          }
-                        }}
+        {/* 3. Scrollable Form Body */}
+        <div className="fn-modal-body fn-qa-body">
+          {/* A. EXPRESS SPBU FORM (BBM) */}
+          {quickAddType === 'fuel' && (
+            <form id="qa-active-form" onSubmit={handleFuelSubmit} className="fn-qa-form">
+              {/* Nominal + Quick SPBU Chips + Live Liter Calculation */}
+              <div className="fn-field">
+                <div className="fn-qa-field-head">
+                  <label htmlFor="qa-fuel-amount" className="fn-field-label">
+                    Nominal Isi Bensin
+                  </label>
+                  <span className="fn-qa-liter-pill">
+                    <Fuel size={11} />
+                    <span>
+                      {fuelAmountNum > 0
+                        ? `≈ ${estimatedLiters.toFixed(2)} L ${selectedFuelOpt.name}`
+                        : `Rp ${currentFuelPrice.toLocaleString('id-ID')}/L`}
+                    </span>
+                  </span>
+                </div>
+
+                <div className="fn-input-prefix-wrap">
+                  <span className="fn-input-prefix fn-qa-rp-lg">Rp</span>
+                  <input
+                    id="qa-fuel-amount"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="0"
+                    className="fn-input has-prefix fn-qa-amount-input"
+                    value={fuelAmountStr}
+                    onChange={(e) => setFuelAmountStr(formatRupiahNumber(e.target.value))}
+                    required
+                  />
+                </div>
+
+                {/* 1-Tap SPBU Quick Chips */}
+                <div className="fn-qa-fuel-chips">
+                  {FUEL_QUICK_AMOUNTS.map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className={`fn-bset-quick-chip ${fuelAmountNum === val ? 'active' : ''}`}
+                      onClick={() => setFuelAmountStr(formatRupiahNumber(val))}
+                    >
+                      {val / 1000}rb
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="fn-qa-fulltank-chip"
+                    onClick={handleFullTankEstimate}
+                    title={`Estimasi penuh tangki (${fuelSettings?.tankCapacity || 4.2}L)`}
+                  >
+                    <Sparkles size={12} />
+                    <span>Full Tank</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Jenis BBM (Compact 4-Pill Selector) */}
+              <div className="fn-field">
+                <div className="fn-qa-field-head">
+                  <label className="fn-field-label">Jenis Bahan Bakar</label>
+                  <span className="fn-field-optional">
+                    @ Rp {currentFuelPrice.toLocaleString('id-ID')}/L
+                  </span>
+                </div>
+                <div className="fn-qa-fuel-grid">
+                  {fuelOptions.map((opt) => {
+                    const isSelected = fuelType === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={`fn-qa-fuel-pill ${isSelected ? 'active' : ''}`}
+                        style={isSelected ? { '--fuel-accent': opt.color } : undefined}
+                        onClick={() => setFuelType(opt.id)}
                       >
-                        {data.accounts.map(acc => (
-                          <option key={acc.id} value={acc.name}>
-                            {acc.isPrimary ? '⭐ ' : ''}{acc.name} (Sisa: Rp {acc.balance.toLocaleString('id-ID')})
+                        <span
+                          className="fn-qa-fuel-dot"
+                          style={{ backgroundColor: opt.color }}
+                        />
+                        <div className="fn-qa-fuel-pill-text">
+                          <strong>{opt.name}</strong>
+                          <span>{opt.oktan}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Wallet + Optional Odometer (2 Clean Fields) */}
+              <div className="fn-form-row-2">
+                <div className="fn-field">
+                  <label htmlFor="qa-fuel-wallet" className="fn-field-label">
+                    Bayar Pakai Dompet
+                  </label>
+                  <select
+                    id="qa-fuel-wallet"
+                    className="fn-input"
+                    value={fuelAccount}
+                    onChange={(e) => setFuelAccount(e.target.value)}
+                    disabled={!fuelSyncTx || (data.accounts || []).length === 0}
+                  >
+                    {(data.accounts || []).length === 0 ? (
+                      <option value="">Belum ada dompet</option>
+                    ) : (
+                      (data.accounts || []).map((acc) => (
+                        <option key={acc.id} value={acc.name}>
+                          {acc.name} (Rp {Number(acc.balance || 0).toLocaleString('id-ID')})
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <div className="fn-field">
+                  <label htmlFor="qa-fuel-odo" className="fn-field-label">
+                    <span>Odometer (km)</span>
+                    <span className="fn-field-optional">
+                      {fuelSettings?.currentOdometer > 0
+                        ? `Lalu: ${Number(fuelSettings.currentOdometer).toLocaleString('id-ID')}`
+                        : 'Opsional'}
+                    </span>
+                  </label>
+                  <div className="fn-paybill-date-wrap">
+                    <Gauge size={14} className="fn-paybill-date-ico" />
+                    <input
+                      id="qa-fuel-odo"
+                      type="number"
+                      inputMode="numeric"
+                      className="fn-input fn-paybill-date-input"
+                      placeholder={
+                        fuelSettings?.currentOdometer > 0
+                          ? String(fuelSettings.currentOdometer)
+                          : 'cth: 14650'
+                      }
+                      value={fuelOdometer}
+                      onChange={(e) => setFuelOdometer(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Inline Balance Warning (Error Prevention) */}
+              {isFuelBalanceLow && (
+                <div className="fn-paybill-warn-box">
+                  <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: '1px' }} />
+                  <span>
+                    Saldo <strong>{selectedFuelAccountObj.name}</strong> (Rp{' '}
+                    {Number(selectedFuelAccountObj.balance || 0).toLocaleString('id-ID')}) kurang dari nominal BBM. Pilih dompet lain atau tetap lanjutkan.
+                  </span>
+                </div>
+              )}
+
+              {/* Progressive Disclosure: Detail Tambahan (Collapsed by default) */}
+              <div className="fn-qa-details-box">
+                <button
+                  type="button"
+                  className="fn-qa-details-toggle"
+                  onClick={() => setShowFuelAdvanced((prev) => !prev)}
+                  aria-expanded={showFuelAdvanced}
+                >
+                  <div className="fn-qa-details-summary">
+                    <strong>Detail Tambahan</strong>
+                    <span>
+                      {formattedFuelDateShort} · {fuelStation || 'SPBU Pertamina'} ·{' '}
+                      {fuelSyncTx ? 'Potong saldo aktif' : 'Tanpa potong saldo'}
+                    </span>
+                  </div>
+                  <span className="fn-qa-details-chev">
+                    {showFuelAdvanced ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                  </span>
+                </button>
+
+                {showFuelAdvanced && (
+                  <div className="fn-qa-details-content">
+                    <div className="fn-form-row-2">
+                      <div className="fn-field">
+                        <label htmlFor="qa-fuel-date" className="fn-field-label">
+                          Tanggal Isi
+                        </label>
+                        <div className="fn-paybill-date-wrap">
+                          <Calendar size={14} className="fn-paybill-date-ico" />
+                          <input
+                            id="qa-fuel-date"
+                            type="date"
+                            className="fn-input fn-paybill-date-input"
+                            value={fuelDate}
+                            onChange={(e) => setFuelDate(e.target.value)}
+                            required
+                          />
+                        </div>
+                      </div>
+
+                      <div className="fn-field">
+                        <label htmlFor="qa-fuel-station" className="fn-field-label">
+                          Lokasi SPBU
+                        </label>
+                        <div className="fn-paybill-date-wrap">
+                          <MapPin size={14} className="fn-paybill-date-ico" />
+                          <input
+                            id="qa-fuel-station"
+                            type="text"
+                            className="fn-input fn-paybill-date-input"
+                            placeholder="SPBU Pertamina"
+                            value={fuelStation}
+                            onChange={(e) => setFuelStation(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="fn-field">
+                      <label htmlFor="qa-fuel-note" className="fn-field-label">
+                        <span>Catatan</span>
+                        <span className="fn-field-optional">Opsional</span>
+                      </label>
+                      <input
+                        id="qa-fuel-note"
+                        type="text"
+                        className="fn-input"
+                        placeholder="cth: Isi sebelum kuliah pagi / perjalanan luar kota"
+                        value={fuelNote}
+                        onChange={(e) => setFuelNote(e.target.value)}
+                      />
+                    </div>
+
+                    <div
+                      className="fn-toggle-card fn-paybill-toggle"
+                      role="switch"
+                      aria-checked={fuelSyncTx}
+                      tabIndex={0}
+                      onClick={() => {
+                        if ((data.accounts || []).length === 0) return;
+                        setFuelSyncTx((prev) => !prev);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          if ((data.accounts || []).length === 0) return;
+                          setFuelSyncTx((prev) => !prev);
+                        }
+                      }}
+                    >
+                      <div className="fn-toggle-text">
+                        <strong>Potong Saldo &amp; Catat ke Riwayat</strong>
+                        <span>Otomatis masuk pengeluaran kategori Transport &amp; Bensin</span>
+                      </div>
+                      <div className={`fn-switch ${fuelSyncTx ? 'on' : ''}`}>
+                        <div className="fn-switch-thumb" />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </form>
+          )}
+
+          {/* B. TRANSACTION FORM (Keluar / Masuk / Transfer) */}
+          {quickAddType === 'transaction' && (
+            <form id="qa-active-form" onSubmit={handleTransactionSubmit} className="fn-qa-form">
+              <div className="fn-field">
+                <label htmlFor="qa-tx-amount" className="fn-field-label">
+                  Nominal Transaksi
+                </label>
+                <div className="fn-input-prefix-wrap">
+                  <span className="fn-input-prefix fn-qa-rp-lg">Rp</span>
+                  <input
+                    id="qa-tx-amount"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="0"
+                    className="fn-input has-prefix fn-qa-amount-input"
+                    value={txAmount}
+                    onChange={(e) => setTxAmount(formatRupiahNumber(e.target.value))}
+                    required
+                  />
+                </div>
+              </div>
+
+              {txType === 'transfer' ? (
+                <div className="fn-qa-transfer-block">
+                  {(data.accounts || []).length < 2 ? (
+                    <div className="fn-qa-error-box">
+                      <AlertTriangle size={14} />
+                      <span>
+                        <strong>Perlu minimal 2 dompet:</strong> Tambahkan dompet baru di menu Keuangan untuk transfer saldo.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="fn-form-row-2">
+                      <div className="fn-field">
+                        <label className="fn-field-label">Dari Dompet</label>
+                        <select
+                          className="fn-input"
+                          value={txAccount}
+                          onChange={(e) => {
+                            const newFrom = e.target.value;
+                            setTxAccount(newFrom);
+                            if (txToAccount === newFrom) {
+                              const nextTo = (data.accounts || []).find((a) => a.name !== newFrom);
+                              if (nextTo) setTxToAccount(nextTo.name);
+                            }
+                          }}
+                        >
+                          {data.accounts.map((acc) => (
+                            <option key={acc.id} value={acc.name}>
+                              {acc.name} (Rp {acc.balance.toLocaleString('id-ID')})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="fn-field">
+                        <label className="fn-field-label">Ke Dompet</label>
+                        <select
+                          className="fn-input"
+                          value={txToAccount}
+                          onChange={(e) => setTxToAccount(e.target.value)}
+                        >
+                          {data.accounts
+                            .filter((acc) => acc.name !== txAccount)
+                            .map((acc) => (
+                              <option key={acc.id} value={acc.name}>
+                                {acc.name} (Rp {acc.balance.toLocaleString('id-ID')})
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="fn-qa-info-strip">
+                    <Info size={13} style={{ flexShrink: 0 }} />
+                    <span>Transfer memindahkan saldo antar dompet tanpa mempengaruhi budget kategori.</span>
+                  </div>
+                </div>
+              ) : (
+                <div className={txType === 'expense' ? 'fn-form-row-2' : ''}>
+                  <div className="fn-field">
+                    <label className="fn-field-label">Dompet / Akun</label>
+                    <select
+                      className="fn-input"
+                      value={txAccount}
+                      onChange={(e) => setTxAccount(e.target.value)}
+                    >
+                      {(data.accounts || []).map((acc) => (
+                        <option key={acc.id} value={acc.name}>
+                          {acc.name}{acc.isPrimary ? ' (Utama)' : ''} · Rp {acc.balance.toLocaleString('id-ID')}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {txType === 'expense' && (
+                    <div className="fn-field">
+                      <label className="fn-field-label">Kategori</label>
+                      <select
+                        className="fn-input"
+                        value={txCategory}
+                        onChange={(e) => setTxCategory(e.target.value)}
+                      >
+                        {(data.budget?.categories || []).map((cat) => (
+                          <option key={cat.id} value={cat.name}>
+                            {cat.name}
                           </option>
                         ))}
                       </select>
                     </div>
+                  )}
+                </div>
+              )}
 
-                    <div className="input-group" style={{ marginBottom: 0 }}>
-                      <label className="input-label">Ke Akun (Tujuan)</label>
-                      <select
-                        className="input-field"
-                        value={txToAccount}
-                        onChange={(e) => setTxToAccount(e.target.value)}
-                      >
-                        {data.accounts
-                          .filter(acc => acc.name !== txAccount)
-                          .map(acc => (
-                            <option key={acc.id} value={acc.name}>
-                              {acc.isPrimary ? '⭐ ' : ''}{acc.name} (Sisa: Rp {acc.balance.toLocaleString('id-ID')})
-                            </option>
-                          ))}
-                      </select>
-                    </div>
+              <div className="fn-form-row-2">
+                <div className="fn-field">
+                  <label className="fn-field-label">
+                    {txType === 'expense'
+                      ? 'Nama / Merchant'
+                      : txType === 'income'
+                      ? 'Sumber Pemasukan'
+                      : 'Keterangan Transfer'}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={
+                      txType === 'expense'
+                        ? 'cth: Kantin, Kopi, Alfamart'
+                        : txType === 'income'
+                        ? 'cth: Kiriman Ortu, Gaji'
+                        : 'cth: Tarik Tunai, Top up'
+                    }
+                    className="fn-input"
+                    value={txMerchant}
+                    onChange={(e) => setTxMerchant(e.target.value)}
+                  />
+                </div>
+
+                <div className="fn-field">
+                  <label className="fn-field-label">Tanggal</label>
+                  <div className="fn-paybill-date-wrap">
+                    <Calendar size={14} className="fn-paybill-date-ico" />
+                    <input
+                      type="date"
+                      required
+                      className="fn-input fn-paybill-date-input"
+                      value={txDate}
+                      onChange={(e) => setTxDate(e.target.value)}
+                    />
                   </div>
-                )}
-
-                <div style={{
-                  background: '#EFF6FF',
-                  border: '1px solid #DBEAFE',
-                  borderRadius: '10px',
-                  padding: '8px 12px',
-                  fontSize: '11px',
-                  color: '#1E40AF',
-                  marginTop: '10px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}>
-                  <span>ℹ️</span>
-                  <span>Transfer memindahkan uang antar akun tanpa mempengaruhi budget kategori ataupun limit belanja harian (suges).</span>
                 </div>
               </div>
-            ) : (
-              <div className="input-group">
-                <label className="input-label">Pilih Dompet / Akun</label>
-                <select
-                  className="input-field"
-                  value={txAccount}
-                  onChange={(e) => setTxAccount(e.target.value)}
-                >
-                  {data.accounts.map(acc => (
-                    <option key={acc.id} value={acc.name}>
-                      {acc.isPrimary ? '⭐ ' : ''}{acc.name}{acc.isPrimary ? ' (Utama)' : ''} (Sisa: Rp {acc.balance.toLocaleString('id-ID')})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
 
-            {/* Category Selector (for expense) */}
-            {txType === 'expense' && (
-              <div className="input-group">
-                <label className="input-label">Kategori Pengeluaran</label>
-                <select
-                  className="input-field"
-                  value={txCategory}
-                  onChange={(e) => setTxCategory(e.target.value)}
-                >
-                  {(data.budget?.categories || []).map(cat => (
-                    <option key={cat.id} value={cat.name}>
-                      {cat.icon} {cat.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {/* Nama Pengeluaran / Transaksi */}
-            <div className="input-group">
-              <label className="input-label">
-                {txType === 'expense' ? 'Nama Pengeluaran / Transaksi' : txType === 'income' ? 'Sumber Pemasukan' : 'Keperluan / Keterangan Transfer'}
-              </label>
-              <input
-                type="text"
-                placeholder={
-                  txType === 'expense'
-                    ? 'cth: Cilok, Kantin Rektorat, Kopi, Alfamart'
-                    : txType === 'income'
-                    ? 'cth: Kiriman Ortu, Gaji, Beasiswa, Freelance'
-                    : 'cth: Tarik Tunai, Top up E-Wallet, Pindah Tabungan'
-                }
-                className="input-field"
-                value={txMerchant}
-                onChange={(e) => setTxMerchant(e.target.value)}
-              />
-            </div>
-
-            {/* Catatan */}
-            <div className="input-group">
-              <label className="input-label">Catatan Tambahan (Opsional)</label>
-              <input
-                type="text"
-                placeholder={txType === 'transfer' ? 'cth: Biaya admin 0, untuk jajan pekan depan' : 'cth: Makan siang komplit + es teh'}
-                className="input-field"
-                value={txNote}
-                onChange={(e) => setTxNote(e.target.value)}
-              />
-            </div>
-
-            {/* Tanggal Transaksi */}
-            <div className="input-group">
-              <label className="input-label">Tanggal Transaksi</label>
-              <input
-                type="date"
-                required
-                className="input-field"
-                value={txDate}
-                onChange={(e) => setTxDate(e.target.value)}
-              />
-            </div>
-
-            {txError && (
-              <div style={{
-                background: '#FEF2F2',
-                border: '1px solid #F87171',
-                borderRadius: '12px',
-                padding: '10px 14px',
-                fontSize: '12px',
-                color: '#B91C1C',
-                lineHeight: '1.4',
-                marginTop: '8px',
-                marginBottom: '8px',
-                fontWeight: 600
-              }}>
-                ⚠️ {txError}
-              </div>
-            )}
-
-            <button type="submit" className="btn-primary" style={{ marginTop: '12px' }}>
-              <Check size={18} /> Simpan Transaksi
-            </button>
-          </form>
-        )}
-
-        {/* 2. Form Tugas Kuliah */}
-        {quickAddType === 'assignment' && (
-          <form onSubmit={handleAssignmentSubmit}>
-            <div className="input-group">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <label className="input-label" style={{ marginBottom: 0 }}>Mata Kuliah</label>
-                <span style={{ fontSize: '11px', color: '#1665D8', fontWeight: 700, background: '#EFF6FF', padding: '2px 8px', borderRadius: '6px' }}>
-                  Semester {currentSemester} (Aktif)
-                </span>
-              </div>
-              <select
-                className="input-field"
-                value={asgCourseId}
-                onChange={(e) => setAsgCourseId(e.target.value)}
-                disabled={activeSemesterCourses.length === 0}
-                required
-              >
-                {activeSemesterCourses.length === 0 ? (
-                  <option value="">Belum ada matkul di Semester {currentSemester}</option>
-                ) : (
-                  activeSemesterCourses.map(crs => (
-                    <option key={crs.id} value={crs.id}>
-                      {crs.name} ({crs.code || 'MK'})
-                    </option>
-                  ))
-                )}
-              </select>
-              {activeSemesterCourses.length === 0 && (
-                <span style={{ fontSize: '11px', color: '#EF4444', marginTop: '4px', display: 'block', fontWeight: 600 }}>
-                  ⚠️ Tambahkan matakuliah Semester {currentSemester} terlebih dahulu di menu Jadwal Kuliah.
-                </span>
-              )}
-            </div>
-
-            <div className="input-group">
-              <label className="input-label">Judul Tugas / Proyek</label>
-              <input
-                type="text"
-                placeholder="cth: Laporan Praktikum Modul 3"
-                className="input-field"
-                value={asgTitle}
-                onChange={(e) => setAsgTitle(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="input-group">
-              <label className="input-label">Keterangan / Instruksi Dosen</label>
-              <textarea
-                placeholder="cth: Dikumpulkan via Google Classroom format PDF maks 5MB"
-                className="input-field"
-                style={{ height: '70px', resize: 'none' }}
-                value={asgDesc}
-                onChange={(e) => setAsgDesc(e.target.value)}
-              />
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-              <div className="input-group">
-                <label className="input-label">Tenggat (Deadline)</label>
+              <div className="fn-field">
+                <label className="fn-field-label">
+                  <span>Catatan</span>
+                  <span className="fn-field-optional">Opsional</span>
+                </label>
                 <input
-                  type="datetime-local"
-                  className="input-field"
-                  value={asgDeadline}
-                  onChange={(e) => setAsgDeadline(e.target.value)}
+                  type="text"
+                  placeholder={
+                    txType === 'transfer'
+                      ? 'cth: Biaya admin 0'
+                      : 'cth: Makan siang komplit + es teh'
+                  }
+                  className="fn-input"
+                  value={txNote}
+                  onChange={(e) => setTxNote(e.target.value)}
+                />
+              </div>
+
+              {txError && (
+                <div className="fn-qa-error-box">
+                  <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                  <span>{txError}</span>
+                </div>
+              )}
+            </form>
+          )}
+
+          {/* C. ASSIGNMENT FORM */}
+          {quickAddType === 'assignment' && (
+            <form id="qa-active-form" onSubmit={handleAssignmentSubmit} className="fn-qa-form">
+              <div className="fn-field">
+                <label className="fn-field-label">
+                  <span>Mata Kuliah</span>
+                  <span className="fn-qa-sem-tag">Semester {currentSemester}</span>
+                </label>
+                <select
+                  className="fn-input"
+                  value={asgCourseId}
+                  onChange={(e) => setAsgCourseId(e.target.value)}
+                  disabled={activeSemesterCourses.length === 0}
+                  required
+                >
+                  {activeSemesterCourses.length === 0 ? (
+                    <option value="">Belum ada matkul di Semester {currentSemester}</option>
+                  ) : (
+                    activeSemesterCourses.map((crs) => (
+                      <option key={crs.id} value={crs.id}>
+                        {crs.name} ({crs.code || 'MK'})
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+
+              <div className="fn-field">
+                <label className="fn-field-label">Judul Tugas / Proyek</label>
+                <input
+                  type="text"
+                  placeholder="cth: Laporan Praktikum Modul 3"
+                  className="fn-input"
+                  value={asgTitle}
+                  onChange={(e) => setAsgTitle(e.target.value)}
                   required
                 />
               </div>
 
-              <div className="input-group">
-                <label className="input-label">Prioritas</label>
+              <div className="fn-form-row-2">
+                <div className="fn-field">
+                  <label className="fn-field-label">Tenggat (Deadline)</label>
+                  <input
+                    type="datetime-local"
+                    className="fn-input"
+                    value={asgDeadline}
+                    onChange={(e) => setAsgDeadline(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="fn-field">
+                  <label className="fn-field-label">Prioritas</label>
+                  <select
+                    className="fn-input"
+                    value={asgPriority}
+                    onChange={(e) => setAsgPriority(e.target.value)}
+                  >
+                    <option value="high">Tinggi (Mendesak)</option>
+                    <option value="medium">Sedang</option>
+                    <option value="low">Santai</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="fn-field">
+                <label className="fn-field-label">
+                  <span>Instruksi / Keterangan</span>
+                  <span className="fn-field-optional">Opsional</span>
+                </label>
+                <textarea
+                  placeholder="cth: Dikumpulkan via Google Classroom format PDF maks 5MB"
+                  className="fn-input fn-qa-textarea"
+                  value={asgDesc}
+                  onChange={(e) => setAsgDesc(e.target.value)}
+                />
+              </div>
+
+              {academicError && (
+                <div className="fn-qa-error-box">
+                  <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                  <span>{academicError}</span>
+                </div>
+              )}
+            </form>
+          )}
+
+          {/* D. ATTENDANCE FORM */}
+          {quickAddType === 'attendance' && (
+            <form id="qa-active-form" onSubmit={handleAttendanceSubmit} className="fn-qa-form">
+              <div className="fn-field">
+                <label className="fn-field-label">
+                  <span>Pilih Mata Kuliah</span>
+                  <span className="fn-qa-sem-tag">Semester {currentSemester}</span>
+                </label>
                 <select
-                  className="input-field"
-                  value={asgPriority}
-                  onChange={(e) => setAsgPriority(e.target.value)}
+                  className="fn-input"
+                  value={attCourseId}
+                  onChange={(e) => setAttCourseId(e.target.value)}
+                  disabled={activeSemesterCourses.length === 0}
+                  required
                 >
-                  <option value="high">🔴 Tinggi (Mendesak)</option>
-                  <option value="medium">🟡 Sedang</option>
-                  <option value="low">🔵 Santai</option>
+                  {activeSemesterCourses.length === 0 ? (
+                    <option value="">Belum ada matkul di Semester {currentSemester}</option>
+                  ) : (
+                    activeSemesterCourses.map((crs) => (
+                      <option key={crs.id} value={crs.id}>
+                        {crs.name} ({crs.code || 'MK'})
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
-            </div>
 
-            <button type="submit" className="btn-primary" style={{ marginTop: '12px' }}>
-              <Check size={18} /> Simpan Pengingat Tugas
-            </button>
-          </form>
-        )}
-
-        {/* 3. Form Presensi Kuliah */}
-        {quickAddType === 'attendance' && (
-          <form onSubmit={handleAttendanceSubmit}>
-            <div className="input-group">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <label className="input-label" style={{ marginBottom: 0 }}>Pilih Mata Kuliah</label>
-                <span style={{ fontSize: '11px', color: '#1665D8', fontWeight: 700, background: '#EFF6FF', padding: '2px 8px', borderRadius: '6px' }}>
-                  Semester {currentSemester} (Aktif)
-                </span>
-              </div>
-              <select
-                className="input-field"
-                value={attCourseId}
-                onChange={(e) => setAttCourseId(e.target.value)}
-                disabled={activeSemesterCourses.length === 0}
-                required
-              >
-                {activeSemesterCourses.length === 0 ? (
-                  <option value="">Belum ada matkul di Semester {currentSemester}</option>
-                ) : (
-                  activeSemesterCourses.map(crs => (
-                    <option key={crs.id} value={crs.id}>
-                      {crs.name} ({crs.code || 'MK'})
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-
-            <div className="input-group">
-              <label className="input-label">Pertemuan Ke-</label>
-              <input
-                type="number"
-                min="1"
-                max="16"
-                className="input-field"
-                value={attMeeting}
-                onChange={(e) => setAttMeeting(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="input-group">
-              <label className="input-label">Status Kehadiran</label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
-                {[
-                  { key: 'present', label: 'Hadir', color: '#10B981' },
-                  { key: 'permission', label: 'Izin', color: '#3B82F6' },
-                  { key: 'sick', label: 'Sakit', color: '#F59E0B' },
-                  { key: 'absent', label: 'Alpa', color: '#EF4444' }
-                ].map(item => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    style={{
-                      padding: '10px 4px',
-                      borderRadius: '12px',
-                      border: '1px solid #CBD5E1',
-                      background: attStatus === item.key ? item.color : '#F8FAFC',
-                      color: attStatus === item.key ? '#FFFFFF' : '#475569',
-                      fontWeight: 700,
-                      fontSize: '12px',
-                      cursor: 'pointer'
-                    }}
-                    onClick={() => setAttStatus(item.key)}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <button type="submit" className="btn-primary" style={{ marginTop: '14px' }}>
-              <Check size={18} /> Update Presensi
-            </button>
-          </form>
-        )}
-
-        {/* 4. Form Catatan Kuliah */}
-        {quickAddType === 'note' && (
-          <form onSubmit={handleNoteSubmit}>
-            <div className="input-group">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <label className="input-label" style={{ marginBottom: 0 }}>Mata Kuliah</label>
-                <span style={{ fontSize: '11px', color: '#1665D8', fontWeight: 700, background: '#EFF6FF', padding: '2px 8px', borderRadius: '6px' }}>
-                  Semester {currentSemester} (Aktif)
-                </span>
-              </div>
-              <select
-                className="input-field"
-                value={noteCourseId}
-                onChange={(e) => setNoteCourseId(e.target.value)}
-                disabled={activeSemesterCourses.length === 0}
-                required
-              >
-                {activeSemesterCourses.length === 0 ? (
-                  <option value="">Belum ada matkul di Semester {currentSemester}</option>
-                ) : (
-                  activeSemesterCourses.map(crs => (
-                    <option key={crs.id} value={crs.id}>
-                      {crs.name} ({crs.code || 'MK'})
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 3fr', gap: '10px' }}>
-              <div className="input-group">
-                <label className="input-label">Minggu ke</label>
+              <div className="fn-field">
+                <label className="fn-field-label">Pertemuan Ke- (1–16)</label>
                 <input
                   type="number"
                   min="1"
                   max="16"
-                  className="input-field"
-                  value={noteWeek}
-                  onChange={(e) => setNoteWeek(e.target.value)}
-                />
-              </div>
-              <div className="input-group">
-                <label className="input-label">Topik Pembahasan</label>
-                <input
-                  type="text"
-                  placeholder="cth: Relational Normalization"
-                  className="input-field"
-                  value={noteTopic}
-                  onChange={(e) => setNoteTopic(e.target.value)}
+                  className="fn-input"
+                  value={attMeeting}
+                  onChange={(e) => setAttMeeting(e.target.value)}
                   required
                 />
               </div>
-            </div>
 
-            <div className="input-group">
-              <label className="input-label">Ringkasan Materi Kuliah</label>
-              <textarea
-                placeholder="Catat poin-poin penting penjelasan dosen di sini..."
-                className="input-field"
-                style={{ height: '90px', resize: 'none' }}
-                value={noteContent}
-                onChange={(e) => setNoteContent(e.target.value)}
-              />
-            </div>
+              <div className="fn-field">
+                <label className="fn-field-label">Status Kehadiran</label>
+                <div className="fn-qa-att-grid">
+                  {[
+                    { key: 'present', label: 'Hadir', color: '#10B981' },
+                    { key: 'permission', label: 'Izin', color: '#3B82F6' },
+                    { key: 'sick', label: 'Sakit', color: '#F59E0B' },
+                    { key: 'absent', label: 'Alpa', color: '#EF4444' }
+                  ].map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      className={`fn-qa-att-btn ${attStatus === item.key ? 'active' : ''}`}
+                      style={
+                        attStatus === item.key
+                          ? { background: item.color, borderColor: item.color, color: '#FFFFFF' }
+                          : undefined
+                      }
+                      onClick={() => setAttStatus(item.key)}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-            <div className="input-group">
-              <label className="input-label">Link File / Drive Materi (Opsional)</label>
-              <input
-                type="url"
-                placeholder="https://drive.google.com/..."
-                className="input-field"
-                value={noteUrl}
-                onChange={(e) => setNoteUrl(e.target.value)}
-              />
-            </div>
+              {academicError && (
+                <div className="fn-qa-error-box">
+                  <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                  <span>{academicError}</span>
+                </div>
+              )}
+            </form>
+          )}
 
-            <button type="submit" className="btn-primary" style={{ marginTop: '12px' }}>
-              <Check size={18} /> Simpan Catatan
-            </button>
-          </form>
-        )}
+          {/* E. COURSE NOTE FORM */}
+          {quickAddType === 'note' && (
+            <form id="qa-active-form" onSubmit={handleNoteSubmit} className="fn-qa-form">
+              <div className="fn-field">
+                <label className="fn-field-label">
+                  <span>Mata Kuliah</span>
+                  <span className="fn-qa-sem-tag">Semester {currentSemester}</span>
+                </label>
+                <select
+                  className="fn-input"
+                  value={noteCourseId}
+                  onChange={(e) => setNoteCourseId(e.target.value)}
+                  disabled={activeSemesterCourses.length === 0}
+                  required
+                >
+                  {activeSemesterCourses.length === 0 ? (
+                    <option value="">Belum ada matkul di Semester {currentSemester}</option>
+                  ) : (
+                    activeSemesterCourses.map((crs) => (
+                      <option key={crs.id} value={crs.id}>
+                        {crs.name} ({crs.code || 'MK'})
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+
+              <div className="fn-qa-note-row">
+                <div className="fn-field">
+                  <label className="fn-field-label">Minggu</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="16"
+                    className="fn-input"
+                    value={noteWeek}
+                    onChange={(e) => setNoteWeek(e.target.value)}
+                  />
+                </div>
+                <div className="fn-field">
+                  <label className="fn-field-label">Topik Pembahasan</label>
+                  <input
+                    type="text"
+                    placeholder="cth: Relational Normalization"
+                    className="fn-input"
+                    value={noteTopic}
+                    onChange={(e) => setNoteTopic(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="fn-field">
+                <label className="fn-field-label">Ringkasan Materi</label>
+                <textarea
+                  placeholder="Catat poin penting penjelasan dosen di sini..."
+                  className="fn-input fn-qa-textarea tall"
+                  value={noteContent}
+                  onChange={(e) => setNoteContent(e.target.value)}
+                />
+              </div>
+
+              <div className="fn-field">
+                <label className="fn-field-label">
+                  <span>Link File / Drive</span>
+                  <span className="fn-field-optional">Opsional</span>
+                </label>
+                <input
+                  type="url"
+                  placeholder="https://drive.google.com/..."
+                  className="fn-input"
+                  value={noteUrl}
+                  onChange={(e) => setNoteUrl(e.target.value)}
+                />
+              </div>
+
+              {academicError && (
+                <div className="fn-qa-error-box">
+                  <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                  <span>{academicError}</span>
+                </div>
+              )}
+            </form>
+          )}
+        </div>
+
+        {/* 4. Sticky Thumb-Zone Footer */}
+        <div className="fn-modal-footer">
+          <button type="button" className="fn-outline-btn" onClick={handleClose}>
+            Batal
+          </button>
+          <button
+            type="submit"
+            form="qa-active-form"
+            className={`fn-primary-btn fn-qa-submit-btn tone-${ctaInfo.tone}`}
+            disabled={ctaInfo.disabled}
+          >
+            <Check size={15} />
+            <span>{ctaInfo.label}</span>
+          </button>
+        </div>
       </div>
     </div>
   );

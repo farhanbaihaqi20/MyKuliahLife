@@ -1,25 +1,45 @@
-import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Plus, Settings, Activity, Clock, Sparkles, MapPin } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  ArrowLeft,
+  Plus,
+  Settings,
+  Activity,
+  Clock,
+  MapPin,
+  RefreshCw,
+  Fuel,
+  Zap
+} from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { maskMoney } from '../../utils/formatters';
 import MotorTankVisual from './MotorTankVisual';
 import FuelLogModal from './FuelLogModal';
 import FuelHistoryList from './FuelHistoryList';
 import FuelEfficiencyCard from './FuelEfficiencyCard';
 import FuelSettingsModal from './FuelSettingsModal';
 
-export const FuelDashboard = ({ onBack }) => {
-  const { fuelLogs, fuelSettings, fetchFuelPrices } = useApp();
+const FUEL_META = {
+  pertalite: { name: 'Pertalite', ron: 'RON 90', color: '#10B981' },
+  pertamax_90: { name: 'Pertamax', ron: 'RON 92', color: '#0284C7' },
+  pertamax_green: { name: 'Green 95', ron: 'RON 95', color: '#0D9488' },
+  pertamax_turbo: { name: 'Turbo', ron: 'RON 98', color: '#DC2626' }
+};
 
-  const [activeTab, setActiveTab] = useState('efficiency'); // 'efficiency' | 'history'
+export const FuelDashboard = ({ onBack }) => {
+  const { fuelLogs = [], fuelSettings = {}, fetchFuelPrices, isBalanceVisible = true } = useApp();
+
+  const [mobileTab, setMobileTab] = useState('efficiency'); // 'efficiency' | 'history'
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
   const [selectedFuelTypeForModal, setSelectedFuelTypeForModal] = useState('pertalite');
   const [editingLog, setEditingLog] = useState(null);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+  const [settingsInitialTab, setSettingsInitialTab] = useState('motor');
+  const [isRefreshingPrice, setIsRefreshingPrice] = useState(false);
 
-  // Auto-fetch fuel prices on mount if lastPriceSync is null or older than 24 hours
+  // Auto-fetch fuel prices on mount if lastPriceSync is null
   useEffect(() => {
     if (!fuelSettings?.lastPriceSync) {
-      fetchFuelPrices(fuelSettings?.provinceSlug || 'jawa-timur').catch(() => { });
+      fetchFuelPrices(fuelSettings?.provinceSlug || 'jawa-timur').catch(() => {});
     }
   }, []);
 
@@ -37,9 +57,67 @@ export const FuelDashboard = ({ onBack }) => {
     { id: 'pertamax_turbo', name: 'Turbo', ron: 'RON 98', price: prices.pertamax_turbo, color: '#DC2626' }
   ];
 
-  const handleOpenLogModal = (fuelTypeId = 'pertalite') => {
+  // Unified real-time telemetry (eliminates hardcoded 42 km/L contradiction)
+  const telemetry = useMemo(() => {
+    const totalSpent = fuelLogs.reduce((s, l) => s + (Number(l.amount) || 0), 0);
+    const totalLiters = fuelLogs.reduce((s, l) => s + (Number(l.liters) || 0), 0);
+
+    const sortedByDateDesc = [...fuelLogs].sort(
+      (a, b) => new Date(b.date || 0) - new Date(a.date || 0)
+    );
+    const latestLog = sortedByDateDesc[0] || null;
+
+    const validOdoLogs = [...fuelLogs]
+      .filter((l) => l.odometer !== null && l.odometer !== undefined && Number(l.odometer) > 0)
+      .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+    let totalDist = 0;
+    let totalEffLiters = 0;
+    for (let i = 1; i < validOdoLogs.length; i++) {
+      const dist = Number(validOdoLogs[i].odometer) - Number(validOdoLogs[i - 1].odometer);
+      const liters = Number(validOdoLogs[i].liters) || 0;
+      if (dist > 0 && liters > 0) {
+        totalDist += dist;
+        totalEffLiters += liters;
+      }
+    }
+
+    const isRealEfficiency = totalDist > 0 && totalEffLiters > 0;
+    const avgEfficiency = isRealEfficiency
+      ? Number((totalDist / totalEffLiters).toFixed(1))
+      : 42;
+
+    const latestFuelPrice = latestLog?.pricePerLiter
+      ? Number(latestLog.pricePerLiter)
+      : prices[latestLog?.fuelType || 'pertalite'] || 10000;
+
+    const costPerKm =
+      isRealEfficiency && avgEfficiency > 0
+        ? Math.round(latestFuelPrice / avgEfficiency)
+        : null;
+
+    const effRatingLabel = !isRealEfficiency
+      ? 'Estimasi standar'
+      : avgEfficiency >= 42
+      ? 'Sangat Irit'
+      : avgEfficiency >= 32
+      ? 'Normal'
+      : 'Agak Boros';
+
+    return {
+      totalSpent,
+      totalLiters,
+      latestLog,
+      avgEfficiency,
+      isRealEfficiency,
+      costPerKm,
+      effRatingLabel
+    };
+  }, [fuelLogs, prices]);
+
+  const handleOpenLogModal = (fuelTypeId = null) => {
     setEditingLog(null);
-    setSelectedFuelTypeForModal(fuelTypeId);
+    setSelectedFuelTypeForModal(fuelTypeId || telemetry.latestLog?.fuelType || 'pertalite');
     setIsLogModalOpen(true);
   };
 
@@ -48,171 +126,327 @@ export const FuelDashboard = ({ onBack }) => {
     setIsLogModalOpen(true);
   };
 
+  const handleOpenSettings = (tab = 'motor') => {
+    setSettingsInitialTab(tab);
+    setIsSettingsModalOpen(true);
+  };
+
+  const handleRefreshPrices = async () => {
+    if (isRefreshingPrice) return;
+    setIsRefreshingPrice(true);
+    try {
+      await fetchFuelPrices(fuelSettings?.provinceSlug || 'jawa-timur');
+    } catch {
+      // silent fallback
+    } finally {
+      setIsRefreshingPrice(false);
+    }
+  };
+
+  const latestMeta = telemetry.latestLog
+    ? FUEL_META[telemetry.latestLog.fuelType] || FUEL_META.pertalite
+    : FUEL_META.pertalite;
+
+  const latestDateFormatted = telemetry.latestLog?.date
+    ? new Date(telemetry.latestLog.date).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric'
+      })
+    : '';
+
   return (
-    <div className="fuel-dashboard-container animate-fade-in">
-      {/* Top Header */}
-      <div className="fuel-topbar">
+    <div className="fn-fuel-root animate-fade-in">
+      {/* Mobile-Only Compact Topbar (< 1024px) */}
+      <div className="fn-fuel-mobile-topbar">
         <button
+          type="button"
           className="btn-fuel-back"
           onClick={onBack}
           aria-label="Kembali ke menu lainnya"
           title="Kembali"
         >
-          <ArrowLeft size={19} />
+          <ArrowLeft size={18} />
         </button>
 
-        <div className="fuel-topbar-title">
-          <h2>BBM & Kendaraan</h2>
+        <div className="fn-fuel-mobile-title-wrap">
+          <h2>BBM &amp; Kendaraan</h2>
           <button
             type="button"
-            className="fuel-topbar-capsule"
-            onClick={() => setIsSettingsModalOpen(true)}
-            title="Klik untuk ubah provinsi atau perbarui harga Pertamina"
+            className="fn-fuel-loc-pill"
+            onClick={() => handleOpenSettings('prices')}
           >
-            <span className="fuel-capsule-loc">
-              <MapPin size={11} className="fuel-pin-icon" />
-              <span>{fuelSettings?.provinceName || 'Jawa Timur'}</span>
-            </span>
-            <span className="fuel-capsule-divider" />
-            <span className="fuel-capsule-pertamina">
-              <img
-                src="/assets/icons/pertamina-emblem.svg"
-                alt="Pertamina"
-                className="fuel-pertamina-logo"
-              />
-              <span>Harga Sesuai Pertamina</span>
-            </span>
+            <MapPin size={11} />
+            <span>{fuelSettings?.provinceName || 'Jawa Timur'}</span>
           </button>
         </div>
 
         <button
+          type="button"
           className="btn-fuel-icon-action"
-          onClick={() => setIsSettingsModalOpen(true)}
+          onClick={() => handleOpenSettings('motor')}
           aria-label="Pengaturan motor dan bensin"
           title="Pengaturan Motor & Harga"
         >
-          <Settings size={18} />
+          <Settings size={17} />
         </button>
       </div>
 
-      <div className="fuel-desktop-grid">
-        <div className="fuel-desktop-col-left">
-      {/* Main Motor & Liquid Tank Visual (Mendukung Matic, Sport depan, Bebek) */}
-      <MotorTankVisual
-        tankLevel={fuelSettings?.currentTankLevel ?? 65}
-        tankCapacity={fuelSettings?.tankCapacity || 4.2}
-        motorName={fuelSettings?.motorName || 'Motor Saya'}
-        motorType={fuelSettings?.motorType || 'Matic'}
-        avgEfficiency={42}
-        onEditCapacity={() => setIsSettingsModalOpen(true)}
-      />
+      {/* Desktop Contextual Header (>= 1024px) */}
+      <div className="fn-desktop-header fn-fuel-desktop-head">
+        <div className="fn-desktop-header-text">
+          <h2>BBM &amp; Kendaraan</h2>
+          <p>
+            {fuelSettings?.motorName || 'Motor Saya'} ({fuelSettings?.motorType || 'Matic'}) · Wilayah{' '}
+            {fuelSettings?.provinceName || 'Jawa Timur'}
+          </p>
+        </div>
+        <div className="fn-desktop-header-actions">
+          <button
+            type="button"
+            className="fn-outline-btn"
+            onClick={() => handleOpenSettings('motor')}
+          >
+            <Settings size={14} />
+            <span>Pengaturan Motor</span>
+          </button>
+          <button
+            type="button"
+            className="fn-primary-btn"
+            onClick={() => handleOpenLogModal()}
+          >
+            <Plus size={15} />
+            <span>Catat Isi Bensin</span>
+          </button>
+        </div>
+      </div>
 
-      {/* LIVE HARGA PERTAMINA (2x2 GRID PREMIER) */}
-      <div className="live-price-strip-card">
-        <div className="live-price-header-row">
-          <div className="live-price-title-group">
+      {/* ROW 1: EXECUTIVE VEHICLE STAGE (Motor Showcase + Obsidian-Ink Pulse & Latest Refill) */}
+      <div className="fn-fuel-hero-grid">
+        {/* Left: Sculpted Motorcycle & Liquid Tank Visual */}
+        <MotorTankVisual
+          tankLevel={fuelSettings?.currentTankLevel ?? 65}
+          tankCapacity={fuelSettings?.tankCapacity || 4.2}
+          motorName={fuelSettings?.motorName || 'Motor Saya'}
+          motorType={fuelSettings?.motorType || 'Matic'}
+          avgEfficiency={telemetry.avgEfficiency}
+          isRealEfficiency={telemetry.isRealEfficiency}
+          currentOdometer={fuelSettings?.currentOdometer || 0}
+          onEditCapacity={() => handleOpenSettings('motor')}
+        />
+
+        {/* Mobile Quick Primary CTA right below Motor Visual */}
+        <div className="fn-fuel-mobile-cta-wrap">
+          <button
+            type="button"
+            className="fn-primary-btn fn-fuel-mobile-cta"
+            onClick={() => handleOpenLogModal()}
+          >
+            <Plus size={16} />
+            <span>Catat Isi Bensin</span>
+          </button>
+        </div>
+
+        {/* Right: Obsidian-Ink Fuel Pulse + Latest Refill Card */}
+        <div className="fn-fuel-kpi-stack">
+          <div className="fn-fuel-pulse-card">
+            <div className="fn-fuel-pulse-top">
+              <div className="fn-fuel-pulse-tag">
+                <span className="fn-fuel-pulse-dot" />
+                <span>Total Pengeluaran BBM</span>
+              </div>
+              <span className="fn-fuel-pulse-pill">
+                {fuelLogs.length} pengisian · {telemetry.totalLiters.toFixed(1)} L
+              </span>
+            </div>
+
+            <div className="fn-fuel-pulse-amount">
+              {maskMoney(telemetry.totalSpent, isBalanceVisible)}
+            </div>
+
+            <div className="fn-fuel-pulse-metrics">
+              <div className="fn-fuel-pulse-col">
+                <span className="fn-fuel-pulse-lbl">Efisiensi Motor</span>
+                <div className="fn-fuel-pulse-val-row">
+                  <strong>
+                    {telemetry.isRealEfficiency ? `${telemetry.avgEfficiency} km/L` : '—'}
+                  </strong>
+                  <span className="fn-fuel-pulse-badge">{telemetry.effRatingLabel}</span>
+                </div>
+              </div>
+              <div className="fn-fuel-pulse-div" />
+              <div className="fn-fuel-pulse-col align-right">
+                <span className="fn-fuel-pulse-lbl">Estimasi Biaya / km</span>
+                <div className="fn-fuel-pulse-val-row align-right">
+                  <strong>
+                    {telemetry.costPerKm
+                      ? isBalanceVisible
+                        ? `Rp ${telemetry.costPerKm.toLocaleString('id-ID')}/km`
+                        : 'Rp •••/km'
+                      : '—'}
+                  </strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Latest Refill Quick-Action Card (Recognition over Recall) */}
+          <div className="fn-fuel-latest-card">
+            {telemetry.latestLog ? (
+              <>
+                <div className="fn-fuel-latest-top">
+                  <span className="fn-fuel-latest-eyebrow">Pengisian Terakhir</span>
+                  <span
+                    className="fn-fuel-latest-chip"
+                    style={{
+                      color: latestMeta.color,
+                      backgroundColor: `${latestMeta.color}16`
+                    }}
+                  >
+                    {latestMeta.name} · {latestMeta.ron}
+                  </span>
+                </div>
+
+                <div className="fn-fuel-latest-body">
+                  <div className="fn-fuel-latest-main">
+                    <strong>{maskMoney(telemetry.latestLog.amount, isBalanceVisible)}</strong>
+                    <span>+{Number(telemetry.latestLog.liters || 0).toFixed(2)} Liter</span>
+                  </div>
+                  <div className="fn-fuel-latest-meta">
+                    {latestDateFormatted}
+                    {telemetry.latestLog.station ? ` · ${telemetry.latestLog.station}` : ''}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="fn-outline-btn fn-fuel-repeat-btn"
+                  onClick={() => handleOpenLogModal(telemetry.latestLog.fuelType)}
+                >
+                  <Zap size={13} />
+                  <span>Isi {latestMeta.name} Lagi</span>
+                </button>
+              </>
+            ) : (
+              <div className="fn-fuel-latest-empty">
+                <div className="fn-fuel-latest-empty-ico">
+                  <Fuel size={18} />
+                </div>
+                <div>
+                  <strong>Belum Ada Pengisian Tercatat</strong>
+                  <p>Catat isi bensin pertamamu untuk mulai melacak efisiensi km/L.</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ROW 2: FULL-WIDTH LIVE HARGA PERTAMINA STRIP */}
+      <section className="fn-fuel-prices-card">
+        <div className="fn-fuel-prices-head">
+          <div className="fn-fuel-prices-title-wrap">
             <span className="live-pulse-dot" />
             <img
               src="/assets/icons/pertamina-emblem.svg"
               alt="Pertamina"
               className="fuel-pertamina-card-logo"
             />
-            <h3 className="live-price-heading">Live Harga Pertamina</h3>
+            <div>
+              <h3>Live Harga Pertamina</h3>
+              <p>Ketuk jenis BBM untuk langsung mencatat pengisian</p>
+            </div>
           </div>
-          <span className="live-price-sub-badge">
-            📍 {fuelSettings?.provinceName || 'Jawa Timur'}
-          </span>
-        </div>
-        <p className="live-price-subtitle">
-          Ketuk jenis BBM untuk catat pengisian
-        </p>
 
-        <div className="live-price-grid-2x2">
+          <div className="fn-fuel-prices-actions">
+            <button
+              type="button"
+              className="fn-fuel-prov-btn"
+              onClick={() => handleOpenSettings('prices')}
+              title="Ubah provinsi wilayah harga"
+            >
+              <MapPin size={12} />
+              <span>{fuelSettings?.provinceName || 'Jawa Timur'}</span>
+            </button>
+            <button
+              type="button"
+              className="fn-fuel-refresh-btn"
+              onClick={handleRefreshPrices}
+              disabled={isRefreshingPrice}
+              title="Perbarui harga resmi Pertamina"
+              aria-label="Perbarui harga BBM"
+            >
+              <RefreshCw size={13} className={isRefreshingPrice ? 'animate-spin' : ''} />
+              <span>{isRefreshingPrice ? 'Sinkron...' : 'Perbarui'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="fn-fuel-prices-grid">
           {livePrices.map((item) => (
             <button
               key={item.id}
               type="button"
-              className="live-price-card-item"
+              className="fn-fuel-price-tile"
+              style={{ '--fuel-accent': item.color }}
               onClick={() => handleOpenLogModal(item.id)}
-              style={{
-                borderLeftColor: item.color
-              }}
-              title={`Klik untuk catat ${item.name}`}
+              title={`Catat pengisian ${item.name}`}
             >
-              <div className="price-card-top-row">
-                <span className="price-card-fuel-name">{item.name}</span>
+              <div className="fn-fuel-price-tile-top">
+                <span className="fn-fuel-price-name">{item.name}</span>
                 <span
-                  className="price-card-ron-pill"
-                  style={{
-                    color: item.color,
-                    backgroundColor: `${item.color}18`
-                  }}
+                  className="fn-fuel-price-ron"
+                  style={{ color: item.color, backgroundColor: `${item.color}16` }}
                 >
                   {item.ron}
                 </span>
               </div>
-              <div className="price-card-bottom-row">
-                <span className="price-card-amount">
+              <div className="fn-fuel-price-tile-bot">
+                <span className="fn-fuel-price-amt">
                   <small>Rp</small> {Number(item.price).toLocaleString('id-ID')}
-                  <span className="price-card-per-liter">/L</span>
+                  <span className="unit">/L</span>
                 </span>
-                <span className="price-card-action-chip" style={{ color: item.color }}>
+                <span className="fn-fuel-price-cta" style={{ color: item.color }}>
                   + Isi
                 </span>
               </div>
             </button>
           ))}
         </div>
-      </div>
-        </div>
+      </section>
 
-        <div className="fuel-desktop-col-right">
-      {/* Main Action Bar (Full-Width Button, Tanpa Tombol Setting Redundan) */}
-      <div className="fuel-cta-bar single-cta">
+      {/* ROW 3: ANALYTICS & HISTORY (Tabbed on Mobile, Side-by-Side 2-Col on Desktop) */}
+      <div className="fn-fuel-mobile-tabs">
         <button
           type="button"
-          className="btn-cta-log-fuel full-width"
-          onClick={() => handleOpenLogModal('pertalite')}
+          className={`fn-fuel-mtab-btn ${mobileTab === 'efficiency' ? 'active' : ''}`}
+          onClick={() => setMobileTab('efficiency')}
         >
-          <Plus size={19} strokeWidth={2.8} />
-          <span>Catat Isi Bensin</span>
-        </button>
-      </div>
-
-      {/* Subtab Navigation (Efisiensi vs Histori) */}
-      <div className="fuel-subtab-nav">
-        <button
-          type="button"
-          className={`fuel-subtab-btn ${activeTab === 'efficiency' ? 'active' : ''}`}
-          onClick={() => setActiveTab('efficiency')}
-        >
-          <Activity size={15} />
+          <Activity size={14} />
           <span>Analisis Efisiensi</span>
         </button>
         <button
           type="button"
-          className={`fuel-subtab-btn ${activeTab === 'history' ? 'active' : ''}`}
-          onClick={() => setActiveTab('history')}
+          className={`fn-fuel-mtab-btn ${mobileTab === 'history' ? 'active' : ''}`}
+          onClick={() => setMobileTab('history')}
         >
-          <Clock size={15} />
+          <Clock size={14} />
           <span>Riwayat ({fuelLogs.length})</span>
         </button>
       </div>
 
-      {/* Subtab Content */}
-      <div className="fuel-subtab-content">
-        {activeTab === 'efficiency' ? (
+      <div className="fn-fuel-workspace">
+        <div className={`fn-fuel-ws-col ${mobileTab === 'efficiency' ? 'mobile-show' : 'mobile-hide'}`}>
           <FuelEfficiencyCard fuelLogs={fuelLogs} fuelSettings={fuelSettings} />
-        ) : (
+        </div>
+        <div className={`fn-fuel-ws-col ${mobileTab === 'history' ? 'mobile-show' : 'mobile-hide'}`}>
           <FuelHistoryList fuelLogs={fuelLogs} onEditLog={handleEditLog} />
-        )}
-      </div>
         </div>
       </div>
 
-      {/* Modals */}
+      {/* Precision Modals */}
       <FuelLogModal
-        key={editingLog ? `edit-${editingLog.id}` : 'new-log'}
+        key={editingLog ? `edit-${editingLog.id}` : `new-${selectedFuelTypeForModal}`}
         isOpen={isLogModalOpen}
         onClose={() => {
           setIsLogModalOpen(false);
@@ -226,6 +460,7 @@ export const FuelDashboard = ({ onBack }) => {
         isOpen={isSettingsModalOpen}
         onClose={() => setIsSettingsModalOpen(false)}
         fuelSettings={fuelSettings}
+        initialTab={settingsInitialTab}
       />
     </div>
   );

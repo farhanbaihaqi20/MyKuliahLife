@@ -1,5 +1,5 @@
 import React from 'react';
-import { Fuel, Gauge, AlertTriangle, Zap, Edit3 } from 'lucide-react';
+import { Fuel, Gauge, AlertTriangle, Zap, Sliders, Route } from 'lucide-react';
 
 /**
  * MotorTankVisual
@@ -12,11 +12,14 @@ export const MotorTankVisual = ({
   motorName = 'Motor Saya',
   motorType = 'Matic',
   avgEfficiency = 42,
+  currentOdometer = 0,
+  isRealEfficiency = false,
   onEditCapacity = null
 }) => {
   const clampedLevel = Math.max(0, Math.min(100, Math.round(Number(tankLevel) || 0)));
   const remainingLiters = ((clampedLevel / 100) * Number(tankCapacity)).toFixed(1);
-  const estimatedRange = Math.round(remainingLiters * (Number(avgEfficiency) || 40));
+  const effectiveEff = Number(avgEfficiency) > 0 ? Number(avgEfficiency) : 42;
+  const estimatedRange = Math.round(Number(remainingLiters) * effectiveEff);
 
   // Normalisasi motorType: 'Matic' | 'Sport' | 'Bebek'
   const normalizedType = (() => {
@@ -66,7 +69,7 @@ export const MotorTankVisual = ({
   const theme = getThemeColor();
 
   return (
-    <div className="motor-visual-card">
+    <div className="motor-visual-card fn-fuel-motor-card">
       {/* Background ambient glow */}
       <div
         className="motor-visual-glow"
@@ -74,9 +77,22 @@ export const MotorTankVisual = ({
       />
 
       {/* Header Info Motor */}
-      <div className="motor-visual-header">
+      <div className="motor-visual-header fn-fuel-motor-head">
         <div className="motor-title-wrap">
-          <span className="motor-type-pill">{normalizedType}</span>
+          <div className="fn-fuel-motor-badges">
+            <span className="motor-type-pill">{normalizedType}</span>
+            {onEditCapacity && (
+              <button
+                type="button"
+                className="fn-fuel-calib-btn"
+                onClick={onEditCapacity}
+                title="Atur profil motor & kalibrasi tangki"
+              >
+                <Sliders size={11} />
+                <span>Kalibrasi</span>
+              </button>
+            )}
+          </div>
           <h3 className="motor-name-title">{motorName}</h3>
         </div>
         <div
@@ -374,46 +390,67 @@ export const MotorTankVisual = ({
         </div>
       </div>
 
-      {/* Detail Sisa Bensin & Estimasi Jarak Tempuh (Adjustable Tank Access) */}
-      <div className="motor-stats-row">
-        <div
-          className="motor-stat-box clickable-stat-box"
+      {/* 3-Metric Vehicle Telemetry Strip (Tabular-Nums & Dynamic Efficiency) */}
+      <div className="fn-fuel-telemetry-grid">
+        <button
+          type="button"
+          className="fn-fuel-tele-item clickable"
           onClick={onEditCapacity}
-          title="Klik untuk ubah kapasitas tangki motor"
-          role="button"
-          tabIndex={0}
+          title="Klik untuk kalibrasi level atau kapasitas tangki"
         >
-          <div className="stat-icon-wrap" style={{ color: theme.primary }}>
-            <Fuel size={16} />
+          <div className="fn-fuel-tele-label">
+            <Fuel size={12} style={{ color: theme.primary }} />
+            <span>Sisa BBM</span>
           </div>
-          <div className="stat-content">
-            <div className="flex items-center gap-1">
-              <span className="stat-title">Sisa Bahan Bakar</span>
-              <Edit3 size={11} className="text-slate-400 opacity-60" />
-            </div>
-            <div className="stat-val-group">
-              <span className="stat-val">{remainingLiters}</span>
-              <span className="stat-unit">/ {tankCapacity} Liter</span>
-            </div>
+          <div className="fn-fuel-tele-val">
+            <strong>{remainingLiters}</strong>
+            <small>/ {tankCapacity} L</small>
+          </div>
+        </button>
+
+        <div
+          className="fn-fuel-tele-item"
+          title={
+            isRealEfficiency
+              ? `Dihitung dari rata-rata motormu (${effectiveEff} km/L)`
+              : `Estimasi standar (${effectiveEff} km/L)`
+          }
+        >
+          <div className="fn-fuel-tele-label">
+            <Route size={12} style={{ color: '#1665D8' }} />
+            <span>Jangkauan</span>
+          </div>
+          <div className="fn-fuel-tele-val">
+            <strong>~{estimatedRange}</strong>
+            <small>km</small>
           </div>
         </div>
 
-        <div className="motor-stat-box">
-          <div className="stat-icon-wrap" style={{ color: '#0284C7' }}>
-            <Gauge size={16} />
+        <button
+          type="button"
+          className="fn-fuel-tele-item clickable"
+          onClick={onEditCapacity}
+          title="Klik untuk perbarui angka odometer"
+        >
+          <div className="fn-fuel-tele-label">
+            <Gauge size={12} style={{ color: '#475569' }} />
+            <span>Odometer</span>
           </div>
-          <div className="stat-content">
-            <span className="stat-title">Estimasi Jangkauan</span>
-            <div className="stat-val-group">
-              <span className="stat-val">~{estimatedRange}</span>
-              <span className="stat-unit">km</span>
-            </div>
+          <div className="fn-fuel-tele-val">
+            {Number(currentOdometer) > 0 ? (
+              <>
+                <strong>{Number(currentOdometer).toLocaleString('id-ID')}</strong>
+                <small>km</small>
+              </>
+            ) : (
+              <small className="muted">Belum diisi</small>
+            )}
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Status Bar Peringatan Bensin */}
-      <div className={`motor-status-strip status-strip-${theme.type}`}>
+      <div className={`motor-status-strip status-strip-${theme.type} fn-fuel-status-bar`}>
         {clampedLevel < 25 ? (
           <AlertTriangle size={15} className="status-strip-icon animate-bounce-subtle" />
         ) : (

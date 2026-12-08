@@ -112,10 +112,16 @@ export const FuelEfficiencyCard = ({ fuelLogs = [], fuelSettings = {} }) => {
 
   if (!efficiencyData.hasData) {
     return (
-      <div className="eff-card-minimal">
+      <div className="fn-fuel-panel eff-card-minimal">
+        <div className="fn-fuel-panel-head">
+          <div>
+            <h4 className="fn-fuel-panel-title">Analisis Efisiensi</h4>
+            <p className="fn-fuel-panel-sub">Kalkulasi konsumsi km/L &amp; tren berkendara</p>
+          </div>
+        </div>
         <div className="eff-empty-state">
           <div className="eff-empty-icon-wrap">
-            <Route size={28} />
+            <Route size={26} />
           </div>
           <h4 className="eff-empty-title">Analisis Efisiensi Belum Aktif</h4>
           <p className="eff-empty-desc">
@@ -175,18 +181,25 @@ export const FuelEfficiencyCard = ({ fuelLogs = [], fuelSettings = {} }) => {
   const maxCompKm = Math.max(...Object.values(efficiencyData.typeComparison), 50);
 
   return (
-    <div className="eff-card-minimal">
+    <div className="fn-fuel-panel eff-card-minimal">
+      <div className="fn-fuel-panel-head">
+        <div>
+          <h4 className="fn-fuel-panel-title">Analisis Efisiensi</h4>
+          <p className="fn-fuel-panel-sub">Berdasarkan {points.length} interval odometer tercatat</p>
+        </div>
+        <div className="eff-rating-pill" style={{ backgroundColor: rating.bg, color: rating.color }}>
+          <RatingIcon size={12} strokeWidth={2.5} />
+          <span>{rating.label}</span>
+        </div>
+      </div>
+
       {/* 1. Header Utama Minimalist & Elegan */}
       <div className="eff-hero-block">
         <div className="eff-hero-left">
-          <span className="eff-hero-eyebrow">Rata-Rata Efisiensi Bahan Bakar</span>
+          <span className="eff-hero-eyebrow">Rata-Rata Konsumsi</span>
           <div className="eff-hero-num-wrap">
             <span className="eff-hero-number">{efficiencyData.avgEfficiency}</span>
             <span className="eff-hero-unit">km / Liter</span>
-          </div>
-          <div className="eff-rating-pill" style={{ backgroundColor: rating.bg, color: rating.color }}>
-            <RatingIcon size={13} strokeWidth={2.5} />
-            <span>{rating.label}</span>
           </div>
         </div>
 
@@ -194,13 +207,13 @@ export const FuelEfficiencyCard = ({ fuelLogs = [], fuelSettings = {} }) => {
         <div className="eff-hero-right">
           <div className="eff-quick-stat-pill">
             <span className="eff-stat-pill-label">Isi Terakhir</span>
-            <span className="eff-stat-pill-value text-sky-600 dark:text-sky-400">
+            <span className="eff-stat-pill-value">
               {efficiencyData.latestEfficiency} <small>km/L</small>
             </span>
           </div>
           <div className="eff-quick-stat-pill">
-            <span className="eff-stat-pill-label">Total Dianalisis</span>
-            <span className="eff-stat-pill-value text-slate-700 dark:text-slate-200">
+            <span className="eff-stat-pill-label">Total Jarak</span>
+            <span className="eff-stat-pill-value">
               {Number(efficiencyData.totalKm).toLocaleString('id-ID')} <small>km</small>
             </span>
           </div>
