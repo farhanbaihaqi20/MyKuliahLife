@@ -131,9 +131,6 @@ export const DesktopHomeView = () => {
               <Sparkles size={13} />
               <span>Total Saldo Akumulatif</span>
             </span>
-            <span className="desktop-kpi-chip">
-              {syncStatus.mode === 'online' ? 'Cloud Sync' : 'Lokal'}
-            </span>
           </div>
 
           <button
@@ -157,7 +154,7 @@ export const DesktopHomeView = () => {
               onClick={() => setIsAccumulativeModalOpen(true)}
             >
               <Layers size={14} />
-              <span>Rincian {data.accounts.length} Akun</span>
+              <span>{data.accounts.length} Akun</span>
             </button>
             <button
               type="button"

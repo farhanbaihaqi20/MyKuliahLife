@@ -374,10 +374,18 @@ export const ProfileSyncView = () => {
       <section className="pf-hero-card" aria-label="Kartu Mahasiswa Digital">
         <div className="pf-hero-top">
           <div className="pf-hero-kicker-group">
-            <span className="pf-hero-kicker">Kartu Mahasiswa Digital</span>
+            <span className="pf-hero-kicker">
+              <span className="pf-kicker-full">Kartu Mahasiswa Digital</span>
+              <span className="pf-kicker-short">KTM Digital</span>
+            </span>
             <span className={`pf-hero-status-chip ${syncStatus.mode !== 'online' || isGuestMode ? 'is-offline' : ''}`}>
               <span className="pf-status-dot" aria-hidden="true" />
-              <span>{isGuestMode ? 'Mode Tamu Lokal' : syncStatus.mode === 'online' ? 'Cloud Aktif' : 'Offline'}</span>
+              <span className="pf-status-full">
+                {isGuestMode ? 'Mode Tamu Lokal' : syncStatus.mode === 'online' ? 'Cloud Aktif' : 'Offline'}
+              </span>
+              <span className="pf-status-short">
+                {isGuestMode ? 'Lokal' : syncStatus.mode === 'online' ? 'Cloud' : 'Offline'}
+              </span>
             </span>
           </div>
 
@@ -398,7 +406,8 @@ export const ProfileSyncView = () => {
               title="Edit rincian profil dan semester"
             >
               <Edit2 size={13} />
-              <span>Edit Profil</span>
+              <span className="pf-edit-full">Edit Profil</span>
+              <span className="pf-edit-short">Edit</span>
             </button>
           </div>
         </div>
@@ -449,14 +458,14 @@ export const ProfileSyncView = () => {
             <div className="pf-telemetry-item">
               <span className="pf-telemetry-label">Semester</span>
               <span className="pf-telemetry-value">Sem. {activeSemester}</span>
-              <span className="pf-telemetry-sub">{activeSemesterSks} SKS aktif</span>
+              <span className="pf-telemetry-sub">{activeSemesterSks} SKS</span>
             </div>
             <div className="pf-telemetry-item">
-              <span className="pf-telemetry-label">IPK Kumulatif</span>
+              <span className="pf-telemetry-label">IPK</span>
               <span className="pf-telemetry-value">{cumulativeGpa.toFixed(2)}</span>
               <span className="pf-telemetry-sub is-emerald">{gpaPredicate.label}</span>
             </div>
-            <div className="pf-telemetry-item">
+            <div className="pf-telemetry-item pf-telemetry-saldo">
               <span className="pf-telemetry-label">Total Saldo</span>
               <span className="pf-telemetry-value">{maskMoney(totalBalance, isBalanceVisible)}</span>
               <span className="pf-telemetry-sub">{(data.accounts || []).length} dompet</span>

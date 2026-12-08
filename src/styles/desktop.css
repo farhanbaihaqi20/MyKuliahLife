@@ -788,6 +788,7 @@
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.45px;
+    white-space: nowrap;
   }
 
   .desktop-kpi-tag.is-gold {
@@ -933,6 +934,7 @@
     font-family: inherit;
     font-size: 12px;
     font-weight: 700;
+    white-space: nowrap;
     cursor: pointer;
     transition: background 0.15s ease, transform 0.15s ease;
   }
