@@ -5,6 +5,7 @@ import { BottomNav } from './components/common/BottomNav';
 import { QuickAddModal } from './components/common/QuickAddModal';
 import { OnboardingModal } from './components/common/OnboardingModal';
 import { CycleDatePickerModal } from './components/common/CycleDatePickerModal';
+import { PullToRefresh } from './components/common/PullToRefresh';
 import { HomeView } from './views/HomeView';
 import { AcademicView } from './views/AcademicView';
 import { FinanceView } from './views/FinanceView';
@@ -26,7 +27,7 @@ import './styles/profile-redesign.css';
 import './styles/debt-redesign.css';
 
 const MainScreen = () => {
-  const { activeTab, setActiveTab, extrasSubtab } = useApp();
+  const { activeTab, setActiveTab, extrasSubtab, exitPromptVisible } = useApp();
   const isDesktop = useIsDesktop();
 
   const getPageTitle = () => {
@@ -64,54 +65,63 @@ const MainScreen = () => {
 
   return (
     <div className="mobile-device-frame">
-      {/* If Home, show rich fintech Header. If other tabs, show clean subpage header */}
-      {activeTab === 'home' ? (
-        <Header />
-      ) : showGenericHeader ? (
-        <div
-          className="app-subpage-header"
-          style={{
-            background: '#1665D8',
-            color: 'white',
-            padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 18px 14px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-            boxShadow: 'var(--shadow-sm)',
-            width: '100%',
-            boxSizing: 'border-box'
-          }}
-        >
-          <button
-            onClick={() => setActiveTab('home')}
+      <PullToRefresh>
+        {/* If Home, show rich fintech Header. If other tabs, show clean subpage header */}
+        {activeTab === 'home' ? (
+          <Header />
+        ) : showGenericHeader ? (
+          <div
+            className="app-subpage-header"
             style={{
-              background: 'rgba(255,255,255,0.18)',
-              border: 'none',
-              borderRadius: '50%',
-              width: '34px',
-              height: '34px',
+              background: '#1665D8',
+              color: 'white',
+              padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 18px 14px',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              color: 'white',
-              cursor: 'pointer',
-              flexShrink: 0
+              gap: '12px',
+              boxShadow: 'var(--shadow-sm)',
+              width: '100%',
+              boxSizing: 'border-box'
             }}
-            title="Kembali ke Beranda"
           >
-            <ArrowLeft size={18} />
-          </button>
-          <h2 style={{ fontSize: '16.5px', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, flex: 1 }}>{getPageTitle()}</h2>
-        </div>
-      ) : null}
+            <button
+              onClick={() => setActiveTab('home')}
+              style={{
+                background: 'rgba(255,255,255,0.18)',
+                border: 'none',
+                borderRadius: '50%',
+                width: '34px',
+                height: '34px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'white',
+                cursor: 'pointer',
+                flexShrink: 0
+              }}
+              title="Kembali ke Beranda"
+            >
+              <ArrowLeft size={18} />
+            </button>
+            <h2 style={{ fontSize: '16.5px', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, flex: 1 }}>{getPageTitle()}</h2>
+          </div>
+        ) : null}
 
-      {/* View router */}
-      {activeTab === 'home' && <HomeView />}
-      {activeTab === 'academic' && <AcademicView />}
-      {activeTab === 'finance' && <FinanceView />}
-      {activeTab === 'grades' && <GradesView />}
-      {activeTab === 'profile' && <ProfileSyncView />}
-      {activeTab === 'extras' && <ExtrasView />}
+        {/* View router */}
+        {activeTab === 'home' && <HomeView />}
+        {activeTab === 'academic' && <AcademicView />}
+        {activeTab === 'finance' && <FinanceView />}
+        {activeTab === 'grades' && <GradesView />}
+        {activeTab === 'profile' && <ProfileSyncView />}
+        {activeTab === 'extras' && <ExtrasView />}
+      </PullToRefresh>
+
+      {/* Native Double-Back Exit Toast */}
+      {exitPromptVisible && (
+        <div className="pwa-exit-toast" role="status" aria-live="polite">
+          Tekan kembali sekali lagi untuk keluar
+        </div>
+      )}
 
       {/* Floating Bottom Navigation */}
       <BottomNav />

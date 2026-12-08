@@ -9,7 +9,7 @@
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="MyKuliahLife" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png" />
@@ -21,9 +21,88 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <title>MyKuliahLife - Student Financial & Academic OS</title>
+    <style>
+      /* Instant 0ms Native Pre-React Splash Screen (eliminates blank white flash on PWA launch / refresh) */
+      html {
+        margin: 0;
+        padding: 0;
+        background: #F8FAFC;
+        overscroll-behavior-y: contain;
+      }
+      body {
+        margin: 0;
+        padding: 0;
+        background: #F8FAFC;
+      }
+      .pre-splash {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #F8FAFC;
+        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        text-align: center;
+        padding: 24px;
+      }
+      .pre-splash-logo {
+        width: 76px;
+        height: 76px;
+        border-radius: 22px;
+        margin-bottom: 18px;
+        object-fit: contain;
+        filter: drop-shadow(0 12px 24px rgba(29, 78, 216, 0.32));
+      }
+      .pre-splash-title {
+        font-size: 21px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        color: #0F172A;
+        margin: 0;
+      }
+      .pre-splash-sub {
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+        color: #94A3B8;
+        margin: 4px 0 24px;
+      }
+      .pre-splash-track {
+        width: 140px;
+        height: 3.5px;
+        background: #E2E8F0;
+        border-radius: 9999px;
+        overflow: hidden;
+        position: relative;
+      }
+      .pre-splash-bar {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 45%;
+        border-radius: 9999px;
+        background: linear-gradient(90deg, #3B82F6 0%, #1D4ED8 100%);
+        animation: preSplashSlide 1.3s infinite ease-in-out;
+      }
+      @keyframes preSplashSlide {
+        0% { left: -45%; }
+        100% { left: 100%; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="pre-splash" aria-label="Memuat MyKuliahLife">
+        <img src="/logo.png" alt="MyKuliahLife" class="pre-splash-logo" />
+        <div class="pre-splash-title">MyKuliahLife</div>
+        <div class="pre-splash-sub">Student Financial &amp; Academic OS</div>
+        <div class="pre-splash-track">
+          <div class="pre-splash-bar"></div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

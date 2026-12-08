@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { loadLocalData, saveLocalData, syncWithCloud } from '../services/db';
 import { isSupabaseConfigured, supabase } from '../services/supabase';
 import { authService, profileService, dataSyncService, cloudService, storageService, generateUUID } from '../services/supabaseService';
@@ -6,6 +6,15 @@ import { INITIAL_DATA, CLEAN_DATA, normalizeBudgetCategories, normalizeCategoryN
 import { getFinancialCycle } from '../utils/dateCycle';
 import { sanitizeSlug, sanitizeImageUrl } from '../utils/security';
 import { getLocalDateString, getRelativeDateInfo } from '../utils/formatters';
+import {
+  DEFAULT_NAV_STATE,
+  sanitizeNavState,
+  isSameNavState,
+  hasAuthCallbackParams,
+  loadInitialNavState,
+  saveNavState,
+  clearNavState
+} from '../utils/navigationState';
 
 const FUEL_API_BASE = 'https://nasgunawann.github.io/bensin-api/v1/provinsi';
 const FUEL_PRODUCT_MAP = {
@@ -241,10 +250,13 @@ export const AppProvider = ({ children }) => {
       return CLEAN_DATA;
     }
   });
-  const [activeTab, setActiveTab] = useState('home'); // 'home' | 'academic' | 'finance' | 'grades' | 'profile' | 'extras'
-  const [financeSubtab, setFinanceSubtab] = useState('accounts'); // 'accounts' | 'budget' | 'history' | 'report' | 'bills' | 'targets'
-  const [academicTab, setAcademicTab] = useState('schedule'); // 'schedule' | 'assignments' | 'attendance' | 'notes'
-  const [extrasSubtab, setExtrasSubtab] = useState('menu'); // 'menu' | 'fuel'
+  const initialNav = useMemo(() => loadInitialNavState(), []);
+  const [activeTab, setActiveTabRaw] = useState(initialNav.activeTab); // 'home' | 'academic' | 'finance' | 'grades' | 'profile' | 'extras'
+  const [financeSubtab, setFinanceSubtabRaw] = useState(initialNav.financeSubtab); // 'accounts' | 'budget' | 'history' | 'report' | 'bills' | 'targets'
+  const [academicTab, setAcademicTabRaw] = useState(initialNav.academicTab); // 'schedule' | 'assignments' | 'attendance' | 'notes'
+  const [extrasSubtab, setExtrasSubtabRaw] = useState(initialNav.extrasSubtab); // 'menu' | 'fuel' | 'debt' | 'health'
+  const [exitPromptVisible, setExitPromptVisible] = useState(false);
+
   const [isBalanceVisible, setIsBalanceVisible] = useState(true);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [quickAddType, setQuickAddType] = useState('transaction');
@@ -253,17 +265,183 @@ export const AppProvider = ({ children }) => {
   const [isResetPasswordModalOpen, setIsResetPasswordModalOpen] = useState(false);
   const [isCycleModalOpen, setIsCycleModalOpen] = useState(false);
 
-  // Global navigation helper that synchronizes active tab and subtab
-  const navigateTo = (mainTab, subTab = null) => {
-    setActiveTab(mainTab);
-    if (mainTab === 'finance' && subTab) {
-      setFinanceSubtab(subTab);
-    } else if (mainTab === 'academic' && subTab) {
-      setAcademicTab(subTab);
-    } else if (mainTab === 'extras' && subTab) {
-      setExtrasSubtab(subTab);
+  // Refs for native back-button history stack & modal-first close handling
+  const navRef = useRef(initialNav);
+  const modalsRef = useRef({ isQuickAddOpen: false, isCycleModalOpen: false });
+  const lastBackPressRef = useRef(0);
+  const exitToastTimerRef = useRef(null);
+  const historyBootstrappedRef = useRef(false);
+
+  useEffect(() => {
+    modalsRef.current = { isQuickAddOpen, isCycleModalOpen };
+  }, [isQuickAddOpen, isCycleModalOpen]);
+
+  const applyNavLocally = useCallback((nextRaw) => {
+    const next = sanitizeNavState(nextRaw);
+    navRef.current = next;
+    setActiveTabRaw(next.activeTab);
+    setFinanceSubtabRaw(next.financeSubtab);
+    setAcademicTabRaw(next.academicTab);
+    setExtrasSubtabRaw(next.extrasSubtab);
+    saveNavState(next);
+  }, []);
+
+  const commitNavTransition = useCallback((updater) => {
+    const prev = navRef.current;
+    const candidate = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
+    const next = sanitizeNavState(candidate);
+    if (isSameNavState(prev, next)) return;
+
+    applyNavLocally(next);
+
+    if (typeof window !== 'undefined' && !hasAuthCallbackParams()) {
+      try {
+        window.history.pushState({ __mklNav: true, __mklActive: true, ...next }, '');
+      } catch {
+        // ignore
+      }
     }
-  };
+  }, [applyNavLocally]);
+
+  const setActiveTab = useCallback((tabOrFn) => {
+    commitNavTransition((prev) => {
+      const nextTab = typeof tabOrFn === 'function' ? tabOrFn(prev.activeTab) : tabOrFn;
+      return { ...prev, activeTab: nextTab };
+    });
+  }, [commitNavTransition]);
+
+  const setFinanceSubtab = useCallback((subOrFn) => {
+    commitNavTransition((prev) => {
+      const nextSub = typeof subOrFn === 'function' ? subOrFn(prev.financeSubtab) : subOrFn;
+      return { ...prev, financeSubtab: nextSub };
+    });
+  }, [commitNavTransition]);
+
+  const setAcademicTab = useCallback((subOrFn) => {
+    commitNavTransition((prev) => {
+      const nextSub = typeof subOrFn === 'function' ? subOrFn(prev.academicTab) : subOrFn;
+      return { ...prev, academicTab: nextSub };
+    });
+  }, [commitNavTransition]);
+
+  const setExtrasSubtab = useCallback((subOrFn) => {
+    commitNavTransition((prev) => {
+      const nextSub = typeof subOrFn === 'function' ? subOrFn(prev.extrasSubtab) : subOrFn;
+      return { ...prev, extrasSubtab: nextSub };
+    });
+  }, [commitNavTransition]);
+
+  // Global navigation helper that synchronizes active tab and subtab in a single history entry
+  const navigateTo = useCallback((mainTab, subTab = null) => {
+    commitNavTransition((prev) => {
+      const next = { ...prev, activeTab: mainTab };
+      if (mainTab === 'finance' && subTab) {
+        next.financeSubtab = subTab;
+      } else if (mainTab === 'academic' && subTab) {
+        next.academicTab = subTab;
+      } else if (mainTab === 'extras' && subTab) {
+        next.extrasSubtab = subTab;
+      }
+      return next;
+    });
+  }, [commitNavTransition]);
+
+  // Bootstrap History Sentinel & Native Back Button Handler (popstate)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const bootstrapHistory = () => {
+      if (historyBootstrappedRef.current || hasAuthCallbackParams()) return;
+      historyBootstrappedRef.current = true;
+      const current = navRef.current;
+      saveNavState(current);
+      try {
+        if (!window.history.state?.__mklNav) {
+          // Establish root sentinel entry at home, then push active state on top
+          window.history.replaceState({ __mklNav: true, __mklSentinel: true, ...DEFAULT_NAV_STATE }, '');
+          window.history.pushState({ __mklNav: true, __mklActive: true, ...current }, '');
+        }
+      } catch {
+        // ignore
+      }
+    };
+
+    if (!isAuthLoading) {
+      bootstrapHistory();
+    }
+
+    const handlePopState = (event) => {
+      // 1. Close active global modal first instead of navigating away
+      if (modalsRef.current.isQuickAddOpen) {
+        setIsQuickAddOpen(false);
+        try {
+          window.history.pushState({ __mklNav: true, __mklActive: true, ...navRef.current }, '');
+        } catch {
+          // ignore
+        }
+        return;
+      }
+
+      if (modalsRef.current.isCycleModalOpen) {
+        setIsCycleModalOpen(false);
+        try {
+          window.history.pushState({ __mklNav: true, __mklActive: true, ...navRef.current }, '');
+        } catch {
+          // ignore
+        }
+        return;
+      }
+
+      const incoming = event.state;
+
+      // 2. Hit root sentinel
+      if (!incoming || incoming.__mklSentinel) {
+        if (navRef.current.activeTab !== 'home') {
+          applyNavLocally(DEFAULT_NAV_STATE);
+          try {
+            window.history.pushState({ __mklNav: true, __mklActive: true, ...DEFAULT_NAV_STATE }, '');
+          } catch {
+            // ignore
+          }
+          return;
+        }
+
+        // Already at Beranda (home): Double-Back to Exit Guard
+        const now = Date.now();
+        if (now - lastBackPressRef.current < 2200) {
+          setExitPromptVisible(false);
+          if (exitToastTimerRef.current) clearTimeout(exitToastTimerRef.current);
+          window.history.back();
+          return;
+        }
+
+        lastBackPressRef.current = now;
+        setExitPromptVisible(true);
+        if (exitToastTimerRef.current) clearTimeout(exitToastTimerRef.current);
+        exitToastTimerRef.current = setTimeout(() => {
+          setExitPromptVisible(false);
+        }, 2200);
+
+        try {
+          window.history.pushState({ __mklNav: true, __mklActive: true, ...navRef.current }, '');
+        } catch {
+          // ignore
+        }
+        return;
+      }
+
+      // 3. Normal back/forward navigation to previous in-app screen
+      if (incoming.__mklNav) {
+        applyNavLocally(incoming);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      if (exitToastTimerRef.current) clearTimeout(exitToastTimerRef.current);
+    };
+  }, [isAuthLoading, applyNavLocally]);
 
   // Active semester vs viewed semester
   const activeSemester = data.activeSemester || data.profile?.semester || 1;
@@ -632,7 +810,8 @@ export const AppProvider = ({ children }) => {
     setUser(null);
     setIsGuestMode(false);
     setData(CLEAN_DATA);
-    setActiveTab('home');
+    clearNavState();
+    applyNavLocally(DEFAULT_NAV_STATE);
   };
 
   const enterGuestMode = () => {
@@ -3518,6 +3697,7 @@ export const AppProvider = ({ children }) => {
         academicTab,
         setAcademicTab,
         navigateTo,
+        exitPromptVisible,
         isBalanceVisible,
         setIsBalanceVisible,
         isQuickAddOpen,
