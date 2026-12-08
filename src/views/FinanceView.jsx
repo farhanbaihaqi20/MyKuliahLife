@@ -95,6 +95,19 @@ export const FinanceView = () => {
     });
   }, [totalBudget, remainingBudget, cycleExpenses, percentUsed, dailyAllowance, financialCycle]);
 
+  // Precomputed spend per category in the active financial cycle (reused by Budget cards & Settings modal)
+  const spentByCategory = useMemo(() => {
+    const map = {};
+    (data.transactions || []).forEach((t) => {
+      if (t.type !== 'expense') return;
+      if (!financialCycle.isDateInCycle(t.date)) return;
+      const key = (t.category || '').toLowerCase();
+      if (!key) return;
+      map[key] = (map[key] || 0) + (Number(t.amount) || 0);
+    });
+    return map;
+  }, [data.transactions, financialCycle]);
+
   // Edit transaction modal state
   const [editingTransaction, setEditingTransaction] = useState(null);
 
@@ -572,7 +585,7 @@ export const FinanceView = () => {
               </button>
               <button type="button" className="fn-primary-btn" onClick={() => setIsBudgetSettingsOpen(true)}>
                 <Sliders size={14} />
-                <span>Atur Plafon</span>
+                <span>Atur Alokasi</span>
               </button>
             </>
           )}
@@ -698,37 +711,41 @@ export const FinanceView = () => {
 
           {/* Kategori Budget */}
           <div>
-            <div className="section-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+            <div className="section-header-row fn-budget-sec-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <h3 className="section-title" style={{ margin: 0 }}>Kategori Budget</h3>
                 <span className="budget-count-chip">{data.budget.categories.length}</span>
               </div>
               <button
                 type="button"
-                className="budget-manage-btn"
+                className="budget-manage-btn fn-budget-manage-btn"
                 onClick={() => setIsBudgetSettingsOpen(true)}
                 title="Atur persentase & alokasi budget"
               >
-                <Sliders size={12} strokeWidth={2} />
-                <span>Atur Alokasi (%)</span>
+                <Sliders size={13} strokeWidth={2.2} />
+                <span>Atur Alokasi</span>
               </button>
             </div>
 
-            <div className="budget-categories-list">
+            <div className="budget-categories-list fn-budget-cat-grid">
               {data.budget.categories.map(cat => {
-                const spentInCat = data.transactions
-                  .filter(t => t.type === 'expense' && t.category?.toLowerCase() === cat.name?.toLowerCase() && financialCycle.isDateInCycle(t.date))
-                  .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+                const spentInCat = spentByCategory[(cat.name || '').toLowerCase()] || 0;
 
                 const catBudget = Number(cat.budget) || 0;
                 const catPercent = catBudget > 0 ? Math.round((spentInCat / catBudget) * 100) : 0;
+                const allocShare =
+                  cat.percentage !== undefined && cat.percentage !== null
+                    ? Number(cat.percentage)
+                    : totalBudget > 0
+                    ? Math.round((catBudget / totalBudget) * 100)
+                    : 0;
                 const catRemaining = Math.max(0, catBudget - spentInCat);
                 const isOver = spentInCat > catBudget;
 
                 return (
                   <div
                     key={cat.id}
-                    className="budget-category-card"
+                    className={`budget-category-card fn-budget-cat-card ${isOver ? 'is-over' : ''}`}
                     onClick={() => setSelectedCategoryDetail(cat)}
                     role="button"
                     tabIndex={0}
@@ -743,11 +760,16 @@ export const FinanceView = () => {
                     <div className="budget-cat-header-row">
                       <div className="budget-cat-identity">
                         <div className="budget-cat-icon-box has-3d-icon">
-                          <CategoryIcon category={cat.name} icon={cat.icon} size={36} />
+                          <CategoryIcon category={cat.name} icon={cat.icon} size={34} />
                         </div>
-                        <span className="budget-cat-name" title={cat.name}>
-                          {cat.name}
-                        </span>
+                        <div className="fn-budget-cat-title-stack">
+                          <span className="budget-cat-name" title={cat.name}>
+                            {cat.name}
+                          </span>
+                          <span className="fn-budget-cat-share">
+                            Alokasi {allocShare}% dari plafon
+                          </span>
+                        </div>
                       </div>
 
                       <div className="budget-cat-status-wrap">
@@ -770,6 +792,7 @@ export const FinanceView = () => {
                             openQuickTx('expense', cat.name);
                           }}
                           title={`Catat pengeluaran di ${cat.name}`}
+                          aria-label={`Catat pengeluaran di ${cat.name}`}
                         >
                           <Plus size={13} />
                         </button>
@@ -778,11 +801,12 @@ export const FinanceView = () => {
                     </div>
 
                     {/* Middle Row: Progress Bar */}
-                    <div className="budget-cat-progress-track">
+                    <div className="budget-cat-progress-track fn-budget-cat-track">
                       <div
                         className="budget-cat-progress-bar"
                         style={{
                           width: `${Math.min(100, catBudget > 0 ? catPercent : 0)}%`,
+                          minWidth: spentInCat > 0 ? '6px' : '0px',
                           background: isOver
                             ? '#EF4444'
                             : catPercent > 80
@@ -792,28 +816,30 @@ export const FinanceView = () => {
                       />
                     </div>
 
-                    {/* Bottom Row: Clear, dense financial figures */}
-                    <div className="budget-cat-footer-row">
+                    {/* Bottom Row: Clear, tabular financial figures */}
+                    <div className="budget-cat-footer-row fn-budget-cat-footer">
                       <div className="budget-cat-figure-col">
-                        <span className="figure-label">Terpakai:</span>
+                        <span className="figure-label">Terpakai</span>
                         <span className="figure-value spent">{maskMoney(spentInCat, isBalanceVisible)}</span>
                       </div>
 
                       <div className="budget-cat-figure-col align-right">
                         {isOver ? (
                           <>
-                            <span className="figure-label over">Lebih:</span>
+                            <span className="figure-label over">Lebih</span>
                             <span className="figure-value over">
                               +{maskMoney(spentInCat - catBudget, isBalanceVisible)}
                             </span>
                           </>
                         ) : (
                           <>
-                            <span className="figure-label">Sisa:</span>
+                            <span className="figure-label">Sisa</span>
                             <span className="figure-value remaining">
                               {maskMoney(catRemaining, isBalanceVisible)}
                             </span>
-                            <span className="figure-subtotal">/ {maskMoney(catBudget, isBalanceVisible)}</span>
+                            <span className="figure-subtotal fn-budget-subtotal">
+                              / {maskMoney(catBudget, isBalanceVisible)}
+                            </span>
                           </>
                         )}
                       </div>
@@ -2099,6 +2125,8 @@ export const FinanceView = () => {
         onClose={() => setIsBudgetSettingsOpen(false)}
         totalBudget={totalBudget}
         categories={data.budget.categories}
+        spentByCategory={spentByCategory}
+        cycleDays={financialCycle.totalDays || 30}
         onSave={(newTotal, updatedCategories) => {
           updateBudget(newTotal, updatedCategories);
         }}
