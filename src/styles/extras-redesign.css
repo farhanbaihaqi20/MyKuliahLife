@@ -1,0 +1,748 @@
+/* ==========================================================================
+   EXTRAS HUB (MENU LAINNYA) — PRECISION EDITORIAL DESIGN SYSTEM
+   Clean Light + Royal Blue Personal OS (#1665D8)
+   Zero card-in-card nesting, live operational telemetry, clear active vs roadmap hierarchy.
+   ========================================================================== */
+
+.ex-hub-root {
+  width: 100%;
+  max-width: 100%;
+  padding: 14px 16px 88px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-sizing: border-box;
+}
+
+/* --- Editorial Page Header --- */
+.ex-hub-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ex-hub-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ex-hub-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #1665D8;
+}
+
+.ex-hub-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+/* Hide redundant big H1 on mobile since MobileHeader already shows "Menu Lainnya" */
+@media (max-width: 1023px) {
+  .ex-hub-title.is-desktop-title {
+    display: none;
+  }
+}
+
+.ex-hub-subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: #64748B;
+  line-height: 1.45;
+}
+
+.ex-hub-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ex-hub-count-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.ex-hub-count-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #10B981;
+}
+
+.ex-hub-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  background: #1665D8;
+  color: #FFFFFF;
+  border: none;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 8px -2px rgba(22, 101, 216, 0.38);
+  transition: background 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.ex-hub-quick-btn:hover {
+  background: #1353B5;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px -4px rgba(22, 101, 216, 0.42);
+}
+
+.ex-hub-quick-btn:active {
+  transform: scale(0.98);
+}
+
+/* --- Section Headings --- */
+.ex-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ex-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.ex-section-label {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #64748B;
+}
+
+.ex-section-meta {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #94A3B8;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Active Modules Grid (Mobile: Full-width operational stack; Desktop: 3-col precision grid) --- */
+.ex-active-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.ex-module-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+  box-sizing: border-box;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+  transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.ex-module-card:hover {
+  border-color: #93C5FD;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px -12px rgba(22, 101, 216, 0.2);
+}
+
+.ex-module-card:active {
+  transform: scale(0.992);
+}
+
+.ex-module-card:focus-visible {
+  outline: 2px solid #1665D8;
+  outline-offset: 2px;
+}
+
+.ex-module-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ex-module-icon-plate {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 6px;
+  box-sizing: border-box;
+  border: 1px solid rgba(15, 23, 42, 0.05);
+}
+
+.ex-module-icon-plate.tone-debt {
+  background: linear-gradient(145deg, #ECFDF5 0%, #EFF6FF 100%);
+}
+
+.ex-module-icon-plate.tone-fuel {
+  background: linear-gradient(145deg, #EFF6FF 0%, #E0F2FE 100%);
+}
+
+.ex-module-icon-plate.tone-health {
+  background: linear-gradient(145deg, #F0FDFA 0%, #ECFDF5 100%);
+}
+
+.ex-module-icon-plate img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ex-module-top-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ex-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ex-status-pill.is-emerald {
+  background: #ECFDF5;
+  color: #047857;
+  border: 1px solid #A7F3D0;
+}
+
+.ex-status-pill.is-blue {
+  background: #EFF6FF;
+  color: #1665D8;
+  border: 1px solid #BFDBFE;
+}
+
+.ex-status-pill.is-amber {
+  background: #FFFBEB;
+  color: #B45309;
+  border: 1px solid #FDE68A;
+}
+
+.ex-status-pill.is-rose {
+  background: #FEF2F2;
+  color: #B91C1C;
+  border: 1px solid #FECACA;
+}
+
+.ex-status-pill.is-slate {
+  background: #F1F5F9;
+  color: #475569;
+  border: 1px solid #E2E8F0;
+}
+
+.ex-module-arrow {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #94A3B8;
+  background: #F8FAFC;
+  border: 1px solid #F1F5F9;
+  transition: color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+
+.ex-module-card:hover .ex-module-arrow {
+  color: #1665D8;
+  background: #EFF6FF;
+  border-color: #DBEAFE;
+  transform: translate(1px, -1px);
+}
+
+.ex-module-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ex-module-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+.ex-module-desc {
+  margin: 0;
+  font-size: 12.5px;
+  color: #64748B;
+  line-height: 1.48;
+}
+
+/* Live Telemetry Strip inside Active Module Card */
+.ex-module-telemetry {
+  padding-top: 12px;
+  border-top: 1px solid #F1F5F9;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ex-telemetry-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ex-metric-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ex-metric-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #94A3B8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ex-metric-value {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0F172A;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ex-metric-value.is-emerald {
+  color: #059669;
+}
+
+.ex-metric-value.is-rose {
+  color: #DC2626;
+}
+
+.ex-metric-value.is-blue {
+  color: #1665D8;
+}
+
+.ex-metric-value.is-amber {
+  color: #D97706;
+}
+
+/* Slim tank/progress bar inside telemetry */
+.ex-mini-bar-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  overflow: hidden;
+}
+
+.ex-mini-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+/* --- Roadmap / Upcoming Modules (Clearly Demoted, Anti-Slop) --- */
+.ex-roadmap-list {
+  display: flex;
+  flex-direction: column;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.ex-roadmap-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #F1F5F9;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.ex-roadmap-item:last-child {
+  border-bottom: none;
+}
+
+.ex-roadmap-item:hover {
+  background: #F8FAFC;
+}
+
+.ex-roadmap-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.ex-roadmap-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: saturate(0.75);
+  opacity: 0.88;
+  transition: filter 0.16s ease, opacity 0.16s ease;
+}
+
+.ex-roadmap-item:hover .ex-roadmap-icon img {
+  filter: saturate(1);
+  opacity: 1;
+}
+
+.ex-roadmap-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ex-roadmap-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.ex-roadmap-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #334155;
+  line-height: 1.25;
+}
+
+.ex-soon-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #64748B;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.ex-roadmap-desc {
+  margin: 0;
+  font-size: 12px;
+  color: #64748B;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ex-roadmap-info-icon {
+  color: #94A3B8;
+  flex-shrink: 0;
+  transition: color 0.15s ease;
+}
+
+.ex-roadmap-item:hover .ex-roadmap-info-icon {
+  color: #1665D8;
+}
+
+/* --- Upcoming Precision Dialog Details --- */
+.ex-preview-showcase {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+}
+
+.ex-preview-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  padding: 6px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.ex-preview-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ex-preview-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ex-preview-name {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.015em;
+}
+
+.ex-preview-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #EFF6FF;
+  color: #1665D8;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ex-preview-desc {
+  margin: 0;
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.55;
+}
+
+.ex-preview-highlights {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+}
+
+.ex-preview-highlights-title {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748B;
+}
+
+.ex-preview-bullet {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #334155;
+  line-height: 1.4;
+}
+
+.ex-preview-bullet svg {
+  color: #1665D8;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.ex-preview-cta {
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: 12px;
+  background: #1665D8;
+  color: #FFFFFF;
+  border: none;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, transform 0.14s ease;
+}
+
+.ex-preview-cta:hover {
+  background: #1353B5;
+}
+
+.ex-preview-cta:active {
+  transform: scale(0.99);
+}
+
+/* ==========================================================================
+   DESKTOP WORKSPACE (>= 1024px)
+   ========================================================================== */
+@media (min-width: 1024px) {
+  .ex-hub-root {
+    padding: 0 0 28px;
+    gap: 24px;
+  }
+
+  .ex-hub-title {
+    font-size: 22px;
+  }
+
+  .ex-active-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    align-items: stretch;
+  }
+
+  .ex-module-card {
+    padding: 20px;
+    gap: 16px;
+  }
+
+  .ex-module-icon-plate {
+    width: 52px;
+    height: 52px;
+  }
+
+  .ex-roadmap-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  .ex-roadmap-item {
+    background: #F8FAFC;
+    border: 1px dashed #CBD5E1;
+    border-radius: 15px;
+    padding: 14px 16px;
+    align-items: flex-start;
+  }
+
+  .ex-roadmap-item:last-child {
+    border-bottom: 1px dashed #CBD5E1;
+  }
+
+  .ex-roadmap-item:hover {
+    background: #FFFFFF;
+    border-style: solid;
+    border-color: #93C5FD;
+    box-shadow: 0 6px 18px -10px rgba(22, 101, 216, 0.16);
+  }
+}
+
+/* ==========================================================================
+   DARK MODE SUPPORT
+   ========================================================================== */
+.dark .ex-hub-title,
+.dark .ex-module-title,
+.dark .ex-metric-value,
+.dark .ex-preview-name {
+  color: #F8FAFC;
+}
+
+.dark .ex-hub-subtitle,
+.dark .ex-module-desc,
+.dark .ex-roadmap-desc,
+.dark .ex-preview-desc {
+  color: #94A3B8;
+}
+
+.dark .ex-hub-count-pill,
+.dark .ex-module-card,
+.dark .ex-roadmap-list,
+.dark .ex-preview-highlights {
+  background: #1E293B;
+  border-color: #334155;
+}
+
+.dark .ex-module-telemetry {
+  border-top-color: #334155;
+}
+
+.dark .ex-module-arrow,
+.dark .ex-roadmap-icon,
+.dark .ex-preview-showcase {
+  background: #0F172A;
+  border-color: #334155;
+}
+
+.dark .ex-roadmap-item {
+  border-bottom-color: #334155;
+}
+
+.dark .ex-roadmap-title,
+.dark .ex-preview-bullet {
+  color: #E2E8F0;
+}
+
+.dark .ex-mini-bar-track,
+.dark .ex-soon-chip {
+  background: #0F172A;
+  color: #94A3B8;
+}
+
+@media (min-width: 1024px) {
+  .dark .ex-roadmap-list {
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .dark .ex-roadmap-item {
+    background: #1E293B;
+    border-color: #334155;
+  }
+}
