@@ -1898,181 +1898,91 @@
 }
 
 /* --------------------------------------------------------------------------
-   11. SUB-BRAND WORKSPACE SWITCH TRANSITION (MyKuliahLife <-> SehatKu)
-   Ultra-fast (~340ms), GPU-composited, pointer-events: none (zero lag/block)
+   11. NATIVE OS WORKSPACE TRANSITION (MyKuliahLife <-> SehatKu)
+   Uses Browser View Transitions API for true GPU crossfade + subtle spatial depth.
+   No flashy overlays, no popups, zero blink, ultra-crisp 220ms timing.
    -------------------------------------------------------------------------- */
-.app-stage-enter-sehatku {
-  width: 100%;
-  animation: appStageIntoSehatKu 330ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+:root[data-app-switch='to-sehatku']::view-transition-old(root) {
+  animation: vtMklOut 210ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
 }
 
-.app-stage-enter-mkl {
-  width: 100%;
-  animation: appStageBackToMkl 290ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+:root[data-app-switch='to-sehatku']::view-transition-new(root) {
+  animation: vtSehatKuIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-@keyframes appStageIntoSehatKu {
-  0% {
-    opacity: 0.35;
-    transform: scale(0.976) translateY(10px);
-  }
-  100% {
+:root[data-app-switch='to-mkl']::view-transition-old(root) {
+  animation: vtSehatKuOut 200ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+:root[data-app-switch='to-mkl']::view-transition-new(root) {
+  animation: vtMklIn 230ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes vtMklOut {
+  from {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.984);
   }
 }
 
-@keyframes appStageBackToMkl {
-  0% {
-    opacity: 0.45;
-    transform: scale(1.018);
+@keyframes vtSehatKuIn {
+  from {
+    opacity: 0;
+    transform: scale(1.016);
   }
-  100% {
+  to {
     opacity: 1;
     transform: scale(1);
   }
 }
 
-.app-switch-veil {
-  position: fixed;
-  inset: 0;
-  z-index: 999;
-  pointer-events: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.app-switch-veil.is-to-sehatku {
-  background: radial-gradient(circle at 50% 48%, rgba(20, 184, 166, 0.24) 0%, rgba(240, 253, 250, 0.65) 55%, rgba(244, 247, 246, 0) 100%);
-  animation: appVeilFade 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.app-switch-veil.is-to-mkl {
-  background: radial-gradient(circle at 50% 48%, rgba(22, 101, 216, 0.2) 0%, rgba(235, 243, 255, 0.6) 55%, rgba(246, 248, 251, 0) 100%);
-  animation: appVeilFade 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.app-switch-ring {
-  position: absolute;
-  width: 140px;
-  height: 140px;
-  border-radius: 50%;
-  border: 2px solid rgba(13, 148, 136, 0.42);
-  animation: appPulseRing 360ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.app-switch-veil.is-to-mkl .app-switch-ring {
-  border-color: rgba(22, 101, 216, 0.36);
-  animation: appPulseRingReverse 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.app-switch-pill {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding: 9px 18px 9px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(203, 236, 230, 0.9);
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
-  animation: appSwitchPillPop 350ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.app-switch-veil.is-to-mkl .app-switch-pill {
-  border-color: rgba(191, 219, 254, 0.95);
-}
-
-.app-switch-icon.is-sehatku {
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  background: linear-gradient(145deg, #14B8A6 0%, #0F766E 100%);
-  color: #FFFFFF;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 10px rgba(13, 148, 136, 0.32);
-}
-
-.app-switch-logo {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  object-fit: contain;
-}
-
-.app-switch-label {
-  font-family: 'Outfit', 'Plus Jakarta Sans', -apple-system, sans-serif;
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: #0F172A;
-}
-
-@keyframes appVeilFade {
-  0% { opacity: 1; }
-  55% { opacity: 0.72; }
-  100% { opacity: 0; }
-}
-
-@keyframes appPulseRing {
-  0% {
-    opacity: 0.9;
-    transform: scale(0.55);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(3.2);
-  }
-}
-
-@keyframes appPulseRingReverse {
-  0% {
-    opacity: 0.65;
-    transform: scale(2.4);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(0.7);
-  }
-}
-
-@keyframes appSwitchPillPop {
-  0% {
-    opacity: 0;
-    transform: scale(0.84) translateY(6px);
-  }
-  28% {
+@keyframes vtSehatKuOut {
+  from {
     opacity: 1;
-    transform: scale(1.03) translateY(0);
+    transform: scale(1);
   }
-  68% {
-    opacity: 0.95;
-    transform: scale(1) translateY(0);
-  }
-  100% {
+  to {
     opacity: 0;
-    transform: scale(0.96) translateY(-6px);
+    transform: scale(1.014);
+  }
+}
+
+@keyframes vtMklIn {
+  from {
+    opacity: 0;
+    transform: scale(0.986);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Subtle fallback for browsers without View Transitions API */
+.app-fallback-enter {
+  width: 100%;
+  animation: appFallbackGlide 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes appFallbackGlide {
+  from {
+    opacity: 0.78;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-stage-enter-sehatku,
-  .app-stage-enter-mkl,
-  .app-switch-veil,
-  .app-switch-ring,
-  .app-switch-pill {
+  :root[data-app-switch]::view-transition-old(root),
+  :root[data-app-switch]::view-transition-new(root),
+  .app-fallback-enter {
     animation: none !important;
-    display: none;
-  }
-  .app-stage-enter-sehatku,
-  .app-stage-enter-mkl {
-    display: block;
   }
 }

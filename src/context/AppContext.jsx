@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { flushSync } from 'react-dom';
 import { loadLocalData, saveLocalData, syncWithCloud } from '../services/db';
 import { isSupabaseConfigured, supabase } from '../services/supabase';
 import { authService, profileService, dataSyncService, cloudService, storageService, generateUUID } from '../services/supabaseService';
@@ -332,7 +333,39 @@ export const AppProvider = ({ children }) => {
     const next = sanitizeNavState(candidate);
     if (isSameNavState(prev, next)) return;
 
-    applyNavLocally(next);
+    const wasSehatKu = prev.activeTab === 'extras' && prev.extrasSubtab === 'health';
+    const willBeSehatKu = next.activeTab === 'extras' && next.extrasSubtab === 'health';
+    const isWorkspaceSwitch = wasSehatKu !== willBeSehatKu;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (
+      isWorkspaceSwitch &&
+      !prefersReducedMotion &&
+      typeof document !== 'undefined' &&
+      typeof document.startViewTransition === 'function'
+    ) {
+      document.documentElement.dataset.appSwitch = willBeSehatKu ? 'to-sehatku' : 'to-mkl';
+      try {
+        const vt = document.startViewTransition(() => {
+          flushSync(() => {
+            applyNavLocally(next);
+          });
+        });
+        vt.finished
+          .catch(() => {})
+          .finally(() => {
+            delete document.documentElement.dataset.appSwitch;
+          });
+      } catch {
+        delete document.documentElement.dataset.appSwitch;
+        applyNavLocally(next);
+      }
+    } else {
+      applyNavLocally(next);
+    }
 
     if (typeof window !== 'undefined' && !hasAuthCallbackParams()) {
       try {
