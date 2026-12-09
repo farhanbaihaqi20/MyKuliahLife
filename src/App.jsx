@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Header } from './components/common/Header';
 import { BottomNav } from './components/common/BottomNav';
@@ -14,7 +14,7 @@ import { ProfileSyncView } from './views/ProfileSyncView';
 import { AuthView } from './views/AuthView';
 import { ExtrasView } from './views/ExtrasView';
 import { ResetPasswordView } from './views/ResetPasswordView';
-import { ArrowLeft, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, HeartPulse } from 'lucide-react';
 import { useIsDesktop } from './hooks/useIsDesktop';
 import { DesktopShell } from './components/desktop/DesktopShell';
 import { DesktopHomeView } from './components/desktop/DesktopHomeView';
@@ -29,15 +29,65 @@ import './styles/debt-redesign.css';
 import './styles/grades-redesign.css';
 import './styles/sehatku-standalone.css';
 
+const AppSwitchVeil = ({ switchFx }) => {
+  if (!switchFx) return null;
+  const isToSehatKu = switchFx.dir === 'to-sehatku';
+  return (
+    <div
+      key={switchFx.key}
+      className={`app-switch-veil ${isToSehatKu ? 'is-to-sehatku' : 'is-to-mkl'}`}
+      aria-hidden="true"
+    >
+      <div className="app-switch-ring" />
+      <div className="app-switch-pill">
+        {isToSehatKu ? (
+          <>
+            <span className="app-switch-icon is-sehatku">
+              <HeartPulse size={18} strokeWidth={2.5} />
+            </span>
+            <span className="app-switch-label">SehatKu</span>
+          </>
+        ) : (
+          <>
+            <img src="/logo.png" alt="" className="app-switch-logo" />
+            <span className="app-switch-label">MyKuliahLife</span>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
 const MainScreen = () => {
   const { activeTab, setActiveTab, extrasSubtab, navigateTo, exitPromptVisible } = useApp();
   const isDesktop = useIsDesktop();
   const isSehatKuStandalone = activeTab === 'extras' && extrasSubtab === 'health';
 
+  const prevStandaloneRef = useRef(isSehatKuStandalone);
+  const [switchFx, setSwitchFx] = useState(null);
+
+  useEffect(() => {
+    if (prevStandaloneRef.current === isSehatKuStandalone) return undefined;
+    prevStandaloneRef.current = isSehatKuStandalone;
+
+    setSwitchFx({
+      dir: isSehatKuStandalone ? 'to-sehatku' : 'to-mkl',
+      key: Date.now()
+    });
+
+    const timer = setTimeout(() => {
+      setSwitchFx(null);
+    }, 390);
+    return () => clearTimeout(timer);
+  }, [isSehatKuStandalone]);
+
   if (isSehatKuStandalone) {
     return (
       <>
-        <SehatKuApp onExitToMkl={() => navigateTo('home')} />
+        <div className={switchFx?.dir === 'to-sehatku' ? 'app-stage-enter-sehatku' : ''}>
+          <SehatKuApp onExitToMkl={() => navigateTo('home')} />
+        </div>
+        <AppSwitchVeil switchFx={switchFx} />
         {exitPromptVisible && (
           <div className="pwa-exit-toast" role="status" aria-live="polite">
             Tekan kembali sekali lagi untuk keluar
@@ -62,14 +112,18 @@ const MainScreen = () => {
   if (isDesktop) {
     return (
       <>
-        <DesktopShell>
-          {activeTab === 'home' && <DesktopHomeView />}
-          {activeTab === 'academic' && <AcademicView />}
-          {activeTab === 'finance' && <FinanceView />}
-          {activeTab === 'grades' && <GradesView />}
-          {activeTab === 'profile' && <ProfileSyncView />}
-          {activeTab === 'extras' && <ExtrasView />}
-        </DesktopShell>
+        <div className={switchFx?.dir === 'to-mkl' ? 'app-stage-enter-mkl' : ''}>
+          <DesktopShell>
+            {activeTab === 'home' && <DesktopHomeView />}
+            {activeTab === 'academic' && <AcademicView />}
+            {activeTab === 'finance' && <FinanceView />}
+            {activeTab === 'grades' && <GradesView />}
+            {activeTab === 'profile' && <ProfileSyncView />}
+            {activeTab === 'extras' && <ExtrasView />}
+          </DesktopShell>
+        </div>
+
+        <AppSwitchVeil switchFx={switchFx} />
 
         {/* Global Modals (Centered Dialogs on Desktop) */}
         <QuickAddModal />
@@ -82,8 +136,9 @@ const MainScreen = () => {
   const showGenericHeader = activeTab !== 'home' && !(activeTab === 'extras' && extrasSubtab !== 'menu');
 
   return (
-    <div className="mobile-device-frame">
-      <PullToRefresh>
+    <>
+      <div className={`mobile-device-frame ${switchFx?.dir === 'to-mkl' ? 'app-stage-enter-mkl' : ''}`}>
+        <PullToRefresh>
         {/* If Home, show rich fintech Header. If other tabs, show clean subpage header */}
         {activeTab === 'home' ? (
           <Header />
@@ -152,7 +207,9 @@ const MainScreen = () => {
 
       {/* First-Time / Reset Onboarding Setup Wizard */}
       <OnboardingModal />
-    </div>
+      </div>
+      <AppSwitchVeil switchFx={switchFx} />
+    </>
   );
 };
 
