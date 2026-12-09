@@ -53,13 +53,19 @@ export const MedicationFormModal = ({ isOpen, onClose, initialData = null }) => 
       setCostStr(initialData.cost ? formatRupiahNumber(initialData.cost) : '');
       setAccountName(initialData.accountName || data.accounts?.[0]?.name || '');
     } else {
+      const smartInit = recommendSchedule({
+        frequency: 1,
+        medications: data.medications || [],
+        excludeMedId: null,
+        currentTimes: []
+      });
       setName('');
       setDosage('');
       setForm('tablet');
       setInstructions('');
-      setScheduleTimes([]);
+      setScheduleTimes(smartInit.times || ['08:00']);
       setFrequency(1);
-      setRecommendReason('');
+      setRecommendReason(smartInit.reason || 'Jadwal otomatis disiapkan');
       setNewTime('08:00');
       setStartDate(getLocalDateString());
       setEndDate('');
@@ -71,7 +77,7 @@ export const MedicationFormModal = ({ isOpen, onClose, initialData = null }) => 
       setAccountName(data.accounts?.find(a => a.isPrimary)?.name || data.accounts?.[0]?.name || '');
     }
     setErrorMsg('');
-  }, [initialData, isOpen, data.accounts]);
+  }, [initialData, isOpen, data.accounts, data.medications]);
 
   if (!isOpen) return null;
 

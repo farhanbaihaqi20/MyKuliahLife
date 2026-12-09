@@ -1,4 +1,11 @@
-import { INITIAL_DATA, CLEAN_DATA, normalizeBudgetCategories, normalizeCategoryName } from '../constants/initialData';
+import {
+  INITIAL_DATA,
+  CLEAN_DATA,
+  DEFAULT_DAILY_HABITS,
+  DEFAULT_WELLNESS_PREFERENCES,
+  normalizeBudgetCategories,
+  normalizeCategoryName
+} from '../constants/initialData';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { profileService, dataSyncService, cloudService } from './supabaseService';
 import { getLocalDateString } from '../utils/formatters';
@@ -100,6 +107,14 @@ export const loadLocalData = (userId = null) => {
         sleepLogs: Array.isArray(parsed.sleepLogs) ? parsed.sleepLogs : [],
         bmiLogs: Array.isArray(parsed.bmiLogs) ? parsed.bmiLogs : [],
         moodLogs: Array.isArray(parsed.moodLogs) ? parsed.moodLogs : [],
+        dailyHabits: Array.isArray(parsed.dailyHabits) && parsed.dailyHabits.length > 0 ? parsed.dailyHabits : DEFAULT_DAILY_HABITS,
+        habitLogs: Array.isArray(parsed.habitLogs) ? parsed.habitLogs : [],
+        symptomLogs: Array.isArray(parsed.symptomLogs) ? parsed.symptomLogs : [],
+        focusBreathLogs: Array.isArray(parsed.focusBreathLogs) ? parsed.focusBreathLogs : [],
+        wellnessPreferences: {
+          ...DEFAULT_WELLNESS_PREFERENCES,
+          ...(typeof parsed.wellnessPreferences === 'object' && parsed.wellnessPreferences !== null ? parsed.wellnessPreferences : {})
+        },
         profile: {
           ...CLEAN_DATA.profile,
           ...(typeof parsed.profile === 'object' && parsed.profile !== null ? parsed.profile : {})
@@ -158,7 +173,12 @@ export const syncWithCloud = async (localData, userId = null) => {
       waterIntakeLogs: localData.waterIntakeLogs || [],
       sleepLogs: localData.sleepLogs || [],
       bmiLogs: localData.bmiLogs || [],
-      moodLogs: localData.moodLogs || []
+      moodLogs: localData.moodLogs || [],
+      dailyHabits: localData.dailyHabits || DEFAULT_DAILY_HABITS,
+      habitLogs: localData.habitLogs || [],
+      symptomLogs: localData.symptomLogs || [],
+      focusBreathLogs: localData.focusBreathLogs || [],
+      wellnessPreferences: localData.wellnessPreferences || DEFAULT_WELLNESS_PREFERENCES
     });
 
     return { success: true, mode: 'cloud', message: 'Data berhasil disinkronkan ke Supabase Cloud!' };

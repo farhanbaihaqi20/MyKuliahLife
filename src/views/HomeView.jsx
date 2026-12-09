@@ -19,7 +19,10 @@ import {
   ChevronRight,
   AlertCircle,
   MapPin,
-  Plus
+  Plus,
+  HeartPulse,
+  Droplets,
+  ArrowRight
 } from 'lucide-react';
 
 export const HomeView = () => {
@@ -35,8 +38,21 @@ export const HomeView = () => {
     dailyAllowance,
     financialCycle,
     activeSemester,
-    isBalanceVisible
+    isBalanceVisible,
+    todayWaterIntake = 0,
+    waterIntakeTarget = 2000,
+    addWaterIntake,
+    todayVitality,
+    todayMood
   } = useApp();
+
+  const [homeWaterFeedback, setHomeWaterFeedback] = React.useState(false);
+  const homeWaterPct = Math.min(100, Math.round((todayWaterIntake / (waterIntakeTarget || 2000)) * 100));
+  const handleHomeQuickWater = () => {
+    addWaterIntake(250);
+    setHomeWaterFeedback(true);
+    setTimeout(() => setHomeWaterFeedback(false), 1600);
+  };
 
   // Current active semester courses
   const currentSemesterNum = activeSemester || data.activeSemester || data.profile?.semester || 1;
@@ -166,7 +182,7 @@ export const HomeView = () => {
         <button
           type="button"
           className="quick-action-item"
-          onClick={() => navigateTo('extras')}
+          onClick={() => navigateTo('extras', 'menu')}
           title="Buka Menu Fitur Lainnya"
         >
           <div className="action-icon-box">
@@ -178,6 +194,52 @@ export const HomeView = () => {
 
       {/* 2. Smart Daily Budget Mascot Tip Card */}
       <SmartBudgetTipCard />
+
+      {/* 2B. SehatKu Zero-Friction Daily Strip (1-Tap +250ml & Standalone Launcher) */}
+      <section className="mkl-sehatku-strip" aria-label="Ringkasan Cepat SehatKu">
+        <div className="mkl-sehatku-strip-top">
+          <div
+            className="mkl-sehatku-brand-row"
+            role="button"
+            tabIndex={0}
+            onClick={() => navigateTo('extras', 'health')}
+            onKeyDown={(e) => e.key === 'Enter' && navigateTo('extras', 'health')}
+          >
+            <div className="mkl-sehatku-badge-icon">
+              <HeartPulse size={19} strokeWidth={2.4} />
+            </div>
+            <div>
+              <div className="mkl-sehatku-title">
+                <span>SehatKu</span>
+                <span className="mkl-sehatku-pill-tag">Skor {todayVitality?.score ?? 0}</span>
+              </div>
+              <div className="mkl-sehatku-sub">
+                💧 {todayWaterIntake.toLocaleString('id-ID')}/{waterIntakeTarget.toLocaleString('id-ID')} ml ({homeWaterPct}%)
+                {todayMood ? ` · Mood ${['', '😢', '😕', '😐', '😊', '🤩'][todayMood.mood] || '😊'}` : ' · Belum check-in'}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mkl-sehatku-actions">
+          <button
+            type="button"
+            className="mkl-sehatku-water-btn"
+            onClick={handleHomeQuickWater}
+          >
+            <Droplets size={14} />
+            <span>{homeWaterFeedback ? '✓ +250 ml tercatat!' : '+250 ml Air'}</span>
+          </button>
+          <button
+            type="button"
+            className="mkl-sehatku-open-btn"
+            onClick={() => navigateTo('extras', 'health')}
+          >
+            <span>Buka SehatKu</span>
+            <ArrowRight size={14} />
+          </button>
+        </div>
+      </section>
 
       {/* 3. Jadwal Kuliah Hari Ini */}
       <div className="card-standard">

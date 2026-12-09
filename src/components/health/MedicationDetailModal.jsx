@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { X, Pencil, Trash2, CheckCircle2, XCircle, Clock } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { X, Pencil, Trash2, CheckCircle2, XCircle, Clock, PackagePlus } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { getLocalDateString } from '../../utils/formatters';
 
@@ -13,7 +13,8 @@ const FORM_EMOJI = {
 };
 
 export const MedicationDetailModal = ({ med, onClose, onEdit }) => {
-  const { deleteMedication } = useApp();
+  const { deleteMedication, refillMedicationStock } = useApp();
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const stats = useMemo(() => {
     if (!med) return { taken: 0, skipped: 0, adherence: 0 };
@@ -40,10 +41,13 @@ export const MedicationDetailModal = ({ med, onClose, onEdit }) => {
     .slice(0, 14);
 
   const handleDelete = () => {
-    if (window.confirm(`Hapus obat "${med.name}" beserta riwayatnya?`)) {
-      deleteMedication(med.id);
-      onClose();
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
     }
+    deleteMedication(med.id);
+    setConfirmDelete(false);
+    onClose();
   };
 
   return (
@@ -126,16 +130,45 @@ export const MedicationDetailModal = ({ med, onClose, onEdit }) => {
             </div>
           )}
 
-          <div className="health-modal-actions">
-            <button type="button" className="health-btn-danger" onClick={handleDelete}>
-              <Trash2 size={14} />
-              <span>Hapus</span>
-            </button>
-            <button type="button" className="health-btn-submit" onClick={() => onEdit?.(med)}>
-              <Pencil size={14} />
-              <span>Edit</span>
-            </button>
-          </div>
+          {confirmDelete ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '10px 12px', borderRadius: 12, background: '#FFF1F2', border: '1px solid #FECDD3' }}>
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: '#BE123C' }}>
+                Hapus "{med.name}" beserta riwayatnya?
+              </span>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button type="button" className="health-btn-cancel" style={{ padding: '6px 10px' }} onClick={() => setConfirmDelete(false)}>
+                  Batal
+                </button>
+                <button type="button" className="health-btn-danger" style={{ padding: '6px 10px' }} onClick={handleDelete}>
+                  Ya, Hapus
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="health-modal-actions">
+              <button type="button" className="health-btn-danger" onClick={handleDelete}>
+                <Trash2 size={14} />
+                <span>Hapus</span>
+              </button>
+              {med.stockRemaining !== null && med.stockRemaining !== undefined && (
+                <button
+                  type="button"
+                  className="health-btn-cancel"
+                  onClick={() => {
+                    refillMedicationStock(med.id, 10);
+                    onClose();
+                  }}
+                >
+                  <PackagePlus size={14} />
+                  <span>+10 Stok</span>
+                </button>
+              )}
+              <button type="button" className="health-btn-submit" onClick={() => onEdit?.(med)}>
+                <Pencil size={14} />
+                <span>Edit</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

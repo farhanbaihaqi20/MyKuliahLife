@@ -51,6 +51,8 @@ export const DesktopHomeView = () => {
     fuelSettings,
     todayWaterIntake,
     waterIntakeTarget,
+    todayVitality,
+    addWaterIntake,
     todayDoseSchedule,
     syncStatus
   } = useApp();
@@ -408,20 +410,45 @@ export const DesktopHomeView = () => {
                 <ChevronRight size={15} className="desktop-utility-chevron" />
               </button>
 
-              <button
-                type="button"
+              <div
                 className="desktop-utility-card"
+                role="button"
+                tabIndex={0}
                 onClick={() => navigateTo('extras', 'health')}
+                onKeyDown={(e) => e.key === 'Enter' && navigateTo('extras', 'health')}
+                style={{ cursor: 'pointer', borderColor: '#BFEAE3', background: 'linear-gradient(135deg, #FFFFFF 0%, #F0FDFA 100%)' }}
               >
                 <img src={iconHealth} alt="SehatKu" className="desktop-utility-img" />
                 <div className="desktop-utility-info">
-                  <span className="desktop-utility-title">SehatKu & Wellness</span>
+                  <span className="desktop-utility-title">
+                    SehatKu <span style={{ fontSize: 10, fontWeight: 800, padding: '1px 6px', borderRadius: 999, background: '#CCFBF1', color: '#0F766E', marginLeft: 4 }}>Skor {todayVitality?.score ?? 0}</span>
+                  </span>
                   <span className="desktop-utility-metric">
-                    Air {waterPct}%{totalDoses > 0 ? ` · Obat ${takenDoses}/${totalDoses}` : ''}
+                    Air {waterPct}%{totalDoses > 0 ? ` · Obat ${takenDoses}/${totalDoses}` : ' · Standalone App'}
                   </span>
                 </div>
-                <ChevronRight size={15} className="desktop-utility-chevron" />
-              </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    addWaterIntake(250);
+                  }}
+                  title="Catat cepat +250 ml air minum"
+                  style={{
+                    border: '1px solid #BAE6FD',
+                    background: '#E0F2FE',
+                    color: '#0369A1',
+                    borderRadius: 8,
+                    padding: '4px 8px',
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    flexShrink: 0
+                  }}
+                >
+                  +250ml
+                </button>
+              </div>
             </div>
           </section>
         </div>

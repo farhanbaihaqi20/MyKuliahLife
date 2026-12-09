@@ -1,3 +1,16 @@
+export const DEFAULT_DAILY_HABITS = [
+  { id: 'hab-move', title: 'Jalan / Olahraga 15 mnt', icon: '🏃', category: 'fisik' },
+  { id: 'hab-eye', title: 'Istirahat Mata 20-20-20', icon: '👀', category: 'fokus' },
+  { id: 'hab-food', title: 'Makan Bergizi & Sayur', icon: '🥗', category: 'nutrisi' },
+  { id: 'hab-sleep', title: 'Tidur Sebelum 23:30', icon: '🌙', category: 'tidur' },
+  { id: 'hab-vit', title: 'Vitamin / Suplemen', icon: '✨', category: 'imun' }
+];
+
+export const DEFAULT_WELLNESS_PREFERENCES = {
+  sleepTargetHours: 7.5,
+  wakeTarget: '06:30'
+};
+
 export const DEFAULT_BUDGET_CATEGORIES = [
   { id: 'cat-1', name: 'Makanan & minuman', icon: '🍜', percentage: 35, color: '#F97316' },
   { id: 'cat-2', name: 'Tagihan & utilitas', icon: '⚡', percentage: 25, color: '#3B82F6' },
@@ -581,7 +594,12 @@ export const INITIAL_DATA = {
   waterIntakeTarget: 2000,
   sleepLogs: [],
   bmiLogs: [],
-  moodLogs: []
+  moodLogs: [],
+  dailyHabits: DEFAULT_DAILY_HABITS,
+  habitLogs: [],
+  symptomLogs: [],
+  focusBreathLogs: [],
+  wellnessPreferences: { ...DEFAULT_WELLNESS_PREFERENCES }
 };
 
 export const CLEAN_DATA = {
@@ -624,6 +642,11 @@ export const CLEAN_DATA = {
   sleepLogs: [],
   bmiLogs: [],
   moodLogs: [],
+  dailyHabits: DEFAULT_DAILY_HABITS,
+  habitLogs: [],
+  symptomLogs: [],
+  focusBreathLogs: [],
+  wellnessPreferences: { ...DEFAULT_WELLNESS_PREFERENCES },
   courses: [],
   assignments: [],
   courseNotes: [],

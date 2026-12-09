@@ -2,7 +2,15 @@ import React, { createContext, useContext, useState, useEffect, useMemo, useRef,
 import { loadLocalData, saveLocalData, syncWithCloud } from '../services/db';
 import { isSupabaseConfigured, supabase } from '../services/supabase';
 import { authService, profileService, dataSyncService, cloudService, storageService, generateUUID } from '../services/supabaseService';
-import { INITIAL_DATA, CLEAN_DATA, normalizeBudgetCategories, normalizeCategoryName } from '../constants/initialData';
+import {
+  INITIAL_DATA,
+  CLEAN_DATA,
+  DEFAULT_DAILY_HABITS,
+  DEFAULT_WELLNESS_PREFERENCES,
+  normalizeBudgetCategories,
+  normalizeCategoryName
+} from '../constants/initialData';
+import { calculateVitalityScore, calculateWellnessStreak } from '../utils/wellnessAnalytics';
 import { getFinancialCycle } from '../utils/dateCycle';
 import { sanitizeSlug, sanitizeImageUrl } from '../utils/security';
 import { getLocalDateString, getRelativeDateInfo } from '../utils/formatters';
@@ -188,18 +196,24 @@ const reconcileUserData = (cloudData, cached, userId) => {
     cloudData.medications = cached?.medications || [];
   }
 
-  // 8. Reconcile SehatKu Wellness
+  // 8. Reconcile SehatKu Wellness (v1 + v2)
   const hasLocalWellness = cached && (
     (cached.waterIntakeLogs && cached.waterIntakeLogs.length > 0) ||
     (cached.sleepLogs && cached.sleepLogs.length > 0) ||
     (cached.bmiLogs && cached.bmiLogs.length > 0) ||
-    (cached.moodLogs && cached.moodLogs.length > 0)
+    (cached.moodLogs && cached.moodLogs.length > 0) ||
+    (cached.habitLogs && cached.habitLogs.length > 0) ||
+    (cached.symptomLogs && cached.symptomLogs.length > 0) ||
+    (cached.focusBreathLogs && cached.focusBreathLogs.length > 0)
   );
-  const cloudHasWellness = cloudData.waterIntakeLogs && (
-    cloudData.waterIntakeLogs.length > 0 ||
+  const cloudHasWellness = (
+    (cloudData.waterIntakeLogs && cloudData.waterIntakeLogs.length > 0) ||
     (cloudData.sleepLogs && cloudData.sleepLogs.length > 0) ||
     (cloudData.bmiLogs && cloudData.bmiLogs.length > 0) ||
-    (cloudData.moodLogs && cloudData.moodLogs.length > 0)
+    (cloudData.moodLogs && cloudData.moodLogs.length > 0) ||
+    (cloudData.habitLogs && cloudData.habitLogs.length > 0) ||
+    (cloudData.symptomLogs && cloudData.symptomLogs.length > 0) ||
+    (cloudData.focusBreathLogs && cloudData.focusBreathLogs.length > 0)
   );
 
   if (!cloudHasWellness && hasLocalWellness) {
@@ -208,13 +222,23 @@ const reconcileUserData = (cloudData, cached, userId) => {
     cloudData.sleepLogs = cached.sleepLogs || [];
     cloudData.bmiLogs = cached.bmiLogs || [];
     cloudData.moodLogs = cached.moodLogs || [];
+    cloudData.dailyHabits = Array.isArray(cached.dailyHabits) && cached.dailyHabits.length > 0 ? cached.dailyHabits : DEFAULT_DAILY_HABITS;
+    cloudData.habitLogs = cached.habitLogs || [];
+    cloudData.symptomLogs = cached.symptomLogs || [];
+    cloudData.focusBreathLogs = cached.focusBreathLogs || [];
+    cloudData.wellnessPreferences = { ...DEFAULT_WELLNESS_PREFERENCES, ...(cached.wellnessPreferences || {}) };
     if (userId) {
       cloudService.syncUserWellness(userId, {
         waterIntakeTarget: cloudData.waterIntakeTarget,
         waterIntakeLogs: cloudData.waterIntakeLogs,
         sleepLogs: cloudData.sleepLogs,
         bmiLogs: cloudData.bmiLogs,
-        moodLogs: cloudData.moodLogs
+        moodLogs: cloudData.moodLogs,
+        dailyHabits: cloudData.dailyHabits,
+        habitLogs: cloudData.habitLogs,
+        symptomLogs: cloudData.symptomLogs,
+        focusBreathLogs: cloudData.focusBreathLogs,
+        wellnessPreferences: cloudData.wellnessPreferences
       }).catch(err => console.warn('Background wellness healing error:', err));
     }
   } else {
@@ -223,6 +247,17 @@ const reconcileUserData = (cloudData, cached, userId) => {
     cloudData.sleepLogs = Array.isArray(cloudData.sleepLogs) ? cloudData.sleepLogs : (cached?.sleepLogs || []);
     cloudData.bmiLogs = Array.isArray(cloudData.bmiLogs) ? cloudData.bmiLogs : (cached?.bmiLogs || []);
     cloudData.moodLogs = Array.isArray(cloudData.moodLogs) ? cloudData.moodLogs : (cached?.moodLogs || []);
+    cloudData.dailyHabits = (Array.isArray(cloudData.dailyHabits) && cloudData.dailyHabits.length > 0)
+      ? cloudData.dailyHabits
+      : ((Array.isArray(cached?.dailyHabits) && cached.dailyHabits.length > 0) ? cached.dailyHabits : DEFAULT_DAILY_HABITS);
+    cloudData.habitLogs = (Array.isArray(cloudData.habitLogs) && cloudData.habitLogs.length > 0) ? cloudData.habitLogs : (cached?.habitLogs || []);
+    cloudData.symptomLogs = (Array.isArray(cloudData.symptomLogs) && cloudData.symptomLogs.length > 0) ? cloudData.symptomLogs : (cached?.symptomLogs || []);
+    cloudData.focusBreathLogs = (Array.isArray(cloudData.focusBreathLogs) && cloudData.focusBreathLogs.length > 0) ? cloudData.focusBreathLogs : (cached?.focusBreathLogs || []);
+    cloudData.wellnessPreferences = {
+      ...DEFAULT_WELLNESS_PREFERENCES,
+      ...(cached?.wellnessPreferences || {}),
+      ...(cloudData.wellnessPreferences || {})
+    };
   }
 
   // Background auto-heal Supabase
@@ -265,12 +300,17 @@ export const AppProvider = ({ children }) => {
   const [isResetPasswordModalOpen, setIsResetPasswordModalOpen] = useState(false);
   const [isCycleModalOpen, setIsCycleModalOpen] = useState(false);
 
-  // Refs for native back-button history stack & modal-first close handling
+  // Refs for native back-button history stack, modal-first close handling & race-free state sync
   const navRef = useRef(initialNav);
+  const dataRef = useRef(data);
   const modalsRef = useRef({ isQuickAddOpen: false, isCycleModalOpen: false });
   const lastBackPressRef = useRef(0);
   const exitToastTimerRef = useRef(null);
   const historyBootstrappedRef = useRef(false);
+
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
 
   useEffect(() => {
     modalsRef.current = { isQuickAddOpen, isCycleModalOpen };
@@ -339,8 +379,8 @@ export const AppProvider = ({ children }) => {
         next.financeSubtab = subTab;
       } else if (mainTab === 'academic' && subTab) {
         next.academicTab = subTab;
-      } else if (mainTab === 'extras' && subTab) {
-        next.extrasSubtab = subTab;
+      } else if (mainTab === 'extras') {
+        next.extrasSubtab = subTab || 'menu';
       }
       return next;
     });
@@ -1356,6 +1396,49 @@ export const AppProvider = ({ children }) => {
     const logs = (data.moodLogs || []).filter(l => l.date === today);
     return logs.length > 0 ? logs[0] : null;
   }, [data.moodLogs]);
+
+  const dailyHabits = useMemo(() => {
+    return Array.isArray(data.dailyHabits) && data.dailyHabits.length > 0
+      ? data.dailyHabits
+      : DEFAULT_DAILY_HABITS;
+  }, [data.dailyHabits]);
+
+  const todayHabitIds = useMemo(() => {
+    const today = getLocalDateString();
+    const found = (data.habitLogs || []).find(l => l.date === today);
+    return Array.isArray(found?.completedIds) ? found.completedIds : [];
+  }, [data.habitLogs]);
+
+  const wellnessPreferences = useMemo(() => ({
+    ...DEFAULT_WELLNESS_PREFERENCES,
+    ...(data.wellnessPreferences || {})
+  }), [data.wellnessPreferences]);
+
+  const todayVitality = useMemo(() => {
+    const takenDoses = todayDoseSchedule.filter(d => d.status === 'taken').length;
+    return calculateVitalityScore({
+      waterMl: todayWaterIntake,
+      waterTarget: data.waterIntakeTarget || 2000,
+      sleepLog: todaySleepLog,
+      sleepTargetHours: wellnessPreferences.sleepTargetHours,
+      moodLog: todayMood,
+      habitCompleted: todayHabitIds.filter(id => dailyHabits.some(h => h.id === id)).length,
+      habitTotal: dailyHabits.length,
+      doseTaken: takenDoses,
+      doseTotal: todayDoseSchedule.length
+    });
+  }, [todayWaterIntake, data.waterIntakeTarget, todaySleepLog, wellnessPreferences.sleepTargetHours, todayMood, todayHabitIds, dailyHabits, todayDoseSchedule]);
+
+  const wellnessStreak = useMemo(() => {
+    return calculateWellnessStreak({
+      waterIntakeLogs: data.waterIntakeLogs || [],
+      waterIntakeTarget: data.waterIntakeTarget || 2000,
+      sleepLogs: data.sleepLogs || [],
+      moodLogs: data.moodLogs || [],
+      habitLogs: data.habitLogs || [],
+      medications: data.medications || []
+    });
+  }, [data.waterIntakeLogs, data.waterIntakeTarget, data.sleepLogs, data.moodLogs, data.habitLogs, data.medications]);
 
   // --- ACCOUNTS CRUD ---
   const addAccount = (acc) => {
@@ -2889,27 +2972,40 @@ export const AppProvider = ({ children }) => {
         const oldLogs = Array.isArray(m.doseLogs) ? m.doseLogs : [];
         const existingIdx = oldLogs.findIndex(l => l.date === todayStr && l.time === time);
         const prevStatus = existingIdx >= 0 ? oldLogs[existingIdx]?.status : null;
-        const entry = {
-          date: todayStr,
-          time,
-          status,
-          takenAt: status === 'taken' ? new Date().toISOString() : null
-        };
-        const logs = [...oldLogs];
-        if (existingIdx >= 0) {
-          logs[existingIdx] = entry;
+
+        let logs = [...oldLogs];
+        if (status === 'pending') {
+          // Undo: remove log entry for this slot
+          if (existingIdx >= 0) logs.splice(existingIdx, 1);
         } else {
-          logs.push(entry);
+          const entry = {
+            date: todayStr,
+            time,
+            status,
+            takenAt: status === 'taken' ? new Date().toISOString() : null
+          };
+          if (existingIdx >= 0) {
+            logs[existingIdx] = entry;
+          } else {
+            logs.push(entry);
+          }
         }
-        // Kurangi stok hanya saat transisi menjadi 'taken'
+
+        // Kelola stok secara akurat saat transisi ke/dari 'taken'
         let stock = m.stockRemaining;
-        if (stock !== null && stock !== undefined && status === 'taken' && prevStatus !== 'taken') {
-          stock = Math.max(0, Number(stock) - 1);
+        if (stock !== null && stock !== undefined) {
+          if (status === 'taken' && prevStatus !== 'taken') {
+            stock = Math.max(0, Number(stock) - 1);
+          } else if (status !== 'taken' && prevStatus === 'taken') {
+            stock = Number(stock) + 1;
+          }
         }
         updatedMed = { ...m, doseLogs: logs, stockRemaining: stock };
         return updatedMed;
       });
-      return { ...prev, medications: nextMeds };
+      const next = { ...prev, medications: nextMeds };
+      dataRef.current = next;
+      return next;
     });
 
     if (user?.id && updatedMed) {
@@ -2919,6 +3015,50 @@ export const AppProvider = ({ children }) => {
       }, user.id).catch(err => console.warn(err));
     }
   };
+
+  const refillMedicationStock = (medId, addAmount = 10) => {
+    const delta = Math.max(1, Number(addAmount) || 0);
+    let nextStock = null;
+    setData(prev => {
+      const nextMeds = (Array.isArray(prev.medications) ? prev.medications : []).map(m => {
+        if (String(m.id) !== String(medId)) return m;
+        nextStock = (Number(m.stockRemaining) || 0) + delta;
+        return { ...m, stockRemaining: nextStock };
+      });
+      const next = { ...prev, medications: nextMeds };
+      dataRef.current = next;
+      return next;
+    });
+    if (user?.id && nextStock !== null) {
+      cloudService.updateMedication(medId, { stockRemaining: nextStock }, user.id).catch(err => console.warn(err));
+    }
+  };
+
+  // Race-condition-free wellness state mutator + cloud sync helper
+  const mutateWellness = useCallback((patchBuilder) => {
+    let syncedPayload = null;
+    setData(prev => {
+      const patch = patchBuilder(prev) || {};
+      const next = { ...prev, ...patch };
+      dataRef.current = next;
+      syncedPayload = {
+        waterIntakeTarget: next.waterIntakeTarget || 2000,
+        waterIntakeLogs: next.waterIntakeLogs || [],
+        sleepLogs: next.sleepLogs || [],
+        bmiLogs: next.bmiLogs || [],
+        moodLogs: next.moodLogs || [],
+        dailyHabits: Array.isArray(next.dailyHabits) && next.dailyHabits.length > 0 ? next.dailyHabits : DEFAULT_DAILY_HABITS,
+        habitLogs: next.habitLogs || [],
+        symptomLogs: next.symptomLogs || [],
+        focusBreathLogs: next.focusBreathLogs || [],
+        wellnessPreferences: next.wellnessPreferences || DEFAULT_WELLNESS_PREFERENCES
+      };
+      return next;
+    });
+    if (user?.id && syncedPayload) {
+      cloudService.syncUserWellness(user.id, syncedPayload);
+    }
+  }, [user?.id]);
 
   // --- SEHATKU (WELLNESS): WATER INTAKE CRUD ---
   const addWaterIntake = (amount, time = null) => {
@@ -2930,55 +3070,21 @@ export const AppProvider = ({ children }) => {
       time: nowTime,
       amount: Number(amount) || 250
     };
-    const nextLogs = [newEntry, ...(Array.isArray(data.waterIntakeLogs) ? data.waterIntakeLogs : [])];
-    setData(prev => ({
-      ...prev,
-      waterIntakeLogs: nextLogs
+    mutateWellness(prev => ({
+      waterIntakeLogs: [newEntry, ...(Array.isArray(prev.waterIntakeLogs) ? prev.waterIntakeLogs : [])]
     }));
-    if (user?.id) {
-      cloudService.syncUserWellness(user.id, {
-        waterIntakeTarget: data.waterIntakeTarget || 2000,
-        waterIntakeLogs: nextLogs,
-        sleepLogs: data.sleepLogs || [],
-        bmiLogs: data.bmiLogs || [],
-        moodLogs: data.moodLogs || []
-      });
-    }
     return newEntry;
   };
 
   const deleteWaterIntake = (id) => {
-    const nextLogs = (Array.isArray(data.waterIntakeLogs) ? data.waterIntakeLogs : []).filter(l => String(l.id) !== String(id));
-    setData(prev => ({
-      ...prev,
-      waterIntakeLogs: nextLogs
+    mutateWellness(prev => ({
+      waterIntakeLogs: (Array.isArray(prev.waterIntakeLogs) ? prev.waterIntakeLogs : []).filter(l => String(l.id) !== String(id))
     }));
-    if (user?.id) {
-      cloudService.syncUserWellness(user.id, {
-        waterIntakeTarget: data.waterIntakeTarget || 2000,
-        waterIntakeLogs: nextLogs,
-        sleepLogs: data.sleepLogs || [],
-        bmiLogs: data.bmiLogs || [],
-        moodLogs: data.moodLogs || []
-      });
-    }
   };
 
   const updateWaterTarget = (targetMl) => {
     const valid = Math.max(500, Math.min(6000, Number(targetMl) || 2000));
-    setData(prev => ({
-      ...prev,
-      waterIntakeTarget: valid
-    }));
-    if (user?.id) {
-      cloudService.syncUserWellness(user.id, {
-        waterIntakeTarget: valid,
-        waterIntakeLogs: data.waterIntakeLogs || [],
-        sleepLogs: data.sleepLogs || [],
-        bmiLogs: data.bmiLogs || [],
-        moodLogs: data.moodLogs || []
-      });
-    }
+    mutateWellness(() => ({ waterIntakeTarget: valid }));
   };
 
   // --- SEHATKU (WELLNESS): SLEEP TRACKER CRUD ---
@@ -3008,39 +3114,17 @@ export const AppProvider = ({ children }) => {
       notes: (notes || '').trim()
     };
 
-    const existing = (Array.isArray(data.sleepLogs) ? data.sleepLogs : []).filter(l => l.date !== targetDate);
-    const nextLogs = [newLog, ...existing];
-    setData(prev => ({
-      ...prev,
-      sleepLogs: nextLogs
-    }));
-    if (user?.id) {
-      cloudService.syncUserWellness(user.id, {
-        waterIntakeTarget: data.waterIntakeTarget || 2000,
-        waterIntakeLogs: data.waterIntakeLogs || [],
-        sleepLogs: nextLogs,
-        bmiLogs: data.bmiLogs || [],
-        moodLogs: data.moodLogs || []
-      });
-    }
+    mutateWellness(prev => {
+      const existing = (Array.isArray(prev.sleepLogs) ? prev.sleepLogs : []).filter(l => l.date !== targetDate);
+      return { sleepLogs: [newLog, ...existing] };
+    });
     return newLog;
   };
 
   const deleteSleepLog = (id) => {
-    const nextLogs = (Array.isArray(data.sleepLogs) ? data.sleepLogs : []).filter(l => String(l.id) !== String(id));
-    setData(prev => ({
-      ...prev,
-      sleepLogs: nextLogs
+    mutateWellness(prev => ({
+      sleepLogs: (Array.isArray(prev.sleepLogs) ? prev.sleepLogs : []).filter(l => String(l.id) !== String(id))
     }));
-    if (user?.id) {
-      cloudService.syncUserWellness(user.id, {
-        waterIntakeTarget: data.waterIntakeTarget || 2000,
-        waterIntakeLogs: data.waterIntakeLogs || [],
-        sleepLogs: nextLogs,
-        bmiLogs: data.bmiLogs || [],
-        moodLogs: data.moodLogs || []
-      });
-    }
   };
 
   // --- SEHATKU (WELLNESS): BMI CALCULATOR CRUD ---
@@ -3068,83 +3152,138 @@ export const AppProvider = ({ children }) => {
       notes: (notes || '').trim()
     };
 
-    const nextLogs = [newLog, ...(Array.isArray(data.bmiLogs) ? data.bmiLogs : [])];
-    setData(prev => ({
-      ...prev,
-      bmiLogs: nextLogs
+    mutateWellness(prev => ({
+      bmiLogs: [newLog, ...(Array.isArray(prev.bmiLogs) ? prev.bmiLogs : [])]
     }));
-    if (user?.id) {
-      cloudService.syncUserWellness(user.id, {
-        waterIntakeTarget: data.waterIntakeTarget || 2000,
-        waterIntakeLogs: data.waterIntakeLogs || [],
-        sleepLogs: data.sleepLogs || [],
-        bmiLogs: nextLogs,
-        moodLogs: data.moodLogs || []
-      });
-    }
     return newLog;
   };
 
   const deleteBmiLog = (id) => {
-    const nextLogs = (Array.isArray(data.bmiLogs) ? data.bmiLogs : []).filter(l => String(l.id) !== String(id));
-    setData(prev => ({
-      ...prev,
-      bmiLogs: nextLogs
+    mutateWellness(prev => ({
+      bmiLogs: (Array.isArray(prev.bmiLogs) ? prev.bmiLogs : []).filter(l => String(l.id) !== String(id))
     }));
-    if (user?.id) {
-      cloudService.syncUserWellness(user.id, {
-        waterIntakeTarget: data.waterIntakeTarget || 2000,
-        waterIntakeLogs: data.waterIntakeLogs || [],
-        sleepLogs: data.sleepLogs || [],
-        bmiLogs: nextLogs,
-        moodLogs: data.moodLogs || []
-      });
-    }
   };
 
   // --- SEHATKU (WELLNESS): MOOD CHECK-IN CRUD ---
-  const setTodayMood = ({ mood, notes = '', date = null }) => {
+  const setTodayMood = ({ mood, notes = '', tags = [], energy = null, date = null }) => {
     const targetDate = date || getLocalDateString();
     const newEntry = {
       id: generateUUID(),
       date: targetDate,
       mood: Number(mood) || 3, // 1: buruk, 2: kurang, 3: biasa, 4: baik, 5: sangat baik
-      notes: (notes || '').trim()
+      notes: (notes || '').trim(),
+      tags: Array.isArray(tags) ? tags : [],
+      energy: energy !== null && energy !== undefined ? Number(energy) : null
     };
 
-    const existing = (Array.isArray(data.moodLogs) ? data.moodLogs : []).filter(m => m.date !== targetDate);
-    const nextLogs = [newEntry, ...existing];
-    setData(prev => ({
-      ...prev,
-      moodLogs: nextLogs
-    }));
-    if (user?.id) {
-      cloudService.syncUserWellness(user.id, {
-        waterIntakeTarget: data.waterIntakeTarget || 2000,
-        waterIntakeLogs: data.waterIntakeLogs || [],
-        sleepLogs: data.sleepLogs || [],
-        bmiLogs: data.bmiLogs || [],
-        moodLogs: nextLogs
-      });
-    }
+    mutateWellness(prev => {
+      const existing = (Array.isArray(prev.moodLogs) ? prev.moodLogs : []).filter(m => m.date !== targetDate);
+      return { moodLogs: [newEntry, ...existing] };
+    });
     return newEntry;
   };
 
   const deleteMoodLog = (id) => {
-    const nextLogs = (Array.isArray(data.moodLogs) ? data.moodLogs : []).filter(m => String(m.id) !== String(id));
-    setData(prev => ({
-      ...prev,
-      moodLogs: nextLogs
+    mutateWellness(prev => ({
+      moodLogs: (Array.isArray(prev.moodLogs) ? prev.moodLogs : []).filter(m => String(m.id) !== String(id))
     }));
-    if (user?.id) {
-      cloudService.syncUserWellness(user.id, {
-        waterIntakeTarget: data.waterIntakeTarget || 2000,
-        waterIntakeLogs: data.waterIntakeLogs || [],
-        sleepLogs: data.sleepLogs || [],
-        bmiLogs: data.bmiLogs || [],
-        moodLogs: nextLogs
-      });
-    }
+  };
+
+  // --- SEHATKU v2: DAILY MICRO-HABITS CRUD ---
+  const toggleHabitCompletion = (habitId, date = null) => {
+    const targetDate = date || getLocalDateString();
+    let isNowCompleted = false;
+    mutateWellness(prev => {
+      const logs = Array.isArray(prev.habitLogs) ? [...prev.habitLogs] : [];
+      const idx = logs.findIndex(l => l.date === targetDate);
+      const currentIds = idx >= 0 && Array.isArray(logs[idx].completedIds) ? [...logs[idx].completedIds] : [];
+      const exists = currentIds.includes(habitId);
+      const nextIds = exists ? currentIds.filter(id => id !== habitId) : [...currentIds, habitId];
+      isNowCompleted = !exists;
+
+      if (idx >= 0) {
+        logs[idx] = { ...logs[idx], completedIds: nextIds };
+      } else {
+        logs.unshift({ date: targetDate, completedIds: nextIds });
+      }
+      return { habitLogs: logs };
+    });
+    return isNowCompleted;
+  };
+
+  const addDailyHabit = ({ title, icon = '🌿', category = 'rutin' }) => {
+    const cleanTitle = String(title || '').trim();
+    if (!cleanTitle) return null;
+    const newHabit = {
+      id: `hab-${generateUUID().slice(0, 8)}`,
+      title: cleanTitle,
+      icon: icon || '🌿',
+      category
+    };
+    mutateWellness(prev => {
+      const base = Array.isArray(prev.dailyHabits) && prev.dailyHabits.length > 0 ? prev.dailyHabits : DEFAULT_DAILY_HABITS;
+      return { dailyHabits: [...base, newHabit] };
+    });
+    return newHabit;
+  };
+
+  const deleteDailyHabit = (habitId) => {
+    mutateWellness(prev => {
+      const base = Array.isArray(prev.dailyHabits) && prev.dailyHabits.length > 0 ? prev.dailyHabits : DEFAULT_DAILY_HABITS;
+      return { dailyHabits: base.filter(h => h.id !== habitId) };
+    });
+  };
+
+  // --- SEHATKU v2: SYMPTOM LOGS CRUD ---
+  const addSymptomLog = ({ symptoms = [], severity = 1, notes = '', date = null }) => {
+    const cleanList = Array.isArray(symptoms) ? symptoms.filter(Boolean) : [];
+    if (cleanList.length === 0) return null;
+    const nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
+    const newEntry = {
+      id: generateUUID(),
+      date: date || getLocalDateString(),
+      time: nowTime,
+      symptoms: cleanList,
+      severity: Math.max(1, Math.min(3, Number(severity) || 1)),
+      notes: String(notes || '').trim()
+    };
+    mutateWellness(prev => ({
+      symptomLogs: [newEntry, ...(Array.isArray(prev.symptomLogs) ? prev.symptomLogs : [])]
+    }));
+    return newEntry;
+  };
+
+  const deleteSymptomLog = (id) => {
+    mutateWellness(prev => ({
+      symptomLogs: (Array.isArray(prev.symptomLogs) ? prev.symptomLogs : []).filter(s => String(s.id) !== String(id))
+    }));
+  };
+
+  // --- SEHATKU v2: BREATHING / FOCUS RESET LOGS ---
+  const addFocusBreathLog = ({ mode = 'box', durationSec = 120 }) => {
+    const nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
+    const entry = {
+      id: generateUUID(),
+      date: getLocalDateString(),
+      time: nowTime,
+      mode,
+      durationSec: Number(durationSec) || 60
+    };
+    mutateWellness(prev => ({
+      focusBreathLogs: [entry, ...(Array.isArray(prev.focusBreathLogs) ? prev.focusBreathLogs : [])].slice(0, 60)
+    }));
+    return entry;
+  };
+
+  // --- SEHATKU v2: WELLNESS PREFERENCES ---
+  const updateWellnessPreferences = (partial) => {
+    mutateWellness(prev => ({
+      wellnessPreferences: {
+        ...DEFAULT_WELLNESS_PREFERENCES,
+        ...(prev.wellnessPreferences || {}),
+        ...(partial || {})
+      }
+    }));
   };
 
   // --- SEMESTER & ACADEMIC TRANSITION ---
@@ -3843,7 +3982,8 @@ export const AppProvider = ({ children }) => {
         editMedication,
         deleteMedication,
         logMedicationDose,
-        // SehatKu (Wellness)
+        refillMedicationStock,
+        // SehatKu (Wellness v1 & v2)
         waterIntakeLogs: data.waterIntakeLogs || [],
         waterIntakeTarget: data.waterIntakeTarget || 2000,
         todayWaterIntake,
@@ -3861,7 +4001,22 @@ export const AppProvider = ({ children }) => {
         moodLogs: data.moodLogs || [],
         todayMood,
         setTodayMood,
-        deleteMoodLog
+        deleteMoodLog,
+        dailyHabits,
+        habitLogs: data.habitLogs || [],
+        todayHabitIds,
+        toggleHabitCompletion,
+        addDailyHabit,
+        deleteDailyHabit,
+        symptomLogs: data.symptomLogs || [],
+        addSymptomLog,
+        deleteSymptomLog,
+        focusBreathLogs: data.focusBreathLogs || [],
+        addFocusBreathLog,
+        wellnessPreferences,
+        updateWellnessPreferences,
+        todayVitality,
+        wellnessStreak
       }}
     >
       {children}

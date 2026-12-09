@@ -20,7 +20,10 @@ import {
   Info,
   Gauge,
   Calendar,
-  MapPin
+  MapPin,
+  HeartPulse,
+  Droplets,
+  ArrowRight
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
@@ -49,7 +52,13 @@ export const QuickAddModal = () => {
     addFuelLog,
     addAssignment,
     addCourseNote,
-    updateAttendance
+    updateAttendance,
+    todayWaterIntake = 0,
+    waterIntakeTarget = 2000,
+    addWaterIntake,
+    todayMood,
+    setTodayMood,
+    navigateTo
   } = useApp();
 
   const currentSemester = Number(activeSemester || data.activeSemester || data.profile?.semester || 1);
@@ -244,7 +253,8 @@ export const QuickAddModal = () => {
   if (!isQuickAddOpen) return null;
 
   const isAcademicDomain = ['assignment', 'attendance', 'note'].includes(quickAddType);
-  const activeDomain = isAcademicDomain ? 'academic' : 'finance';
+  const isWellnessDomain = quickAddType === 'wellness';
+  const activeDomain = isWellnessDomain ? 'wellness' : (isAcademicDomain ? 'academic' : 'finance');
 
   const handleClose = () => {
     if (setQuickAddCategory) setQuickAddCategory(null);
@@ -256,6 +266,8 @@ export const QuickAddModal = () => {
     setAcademicError('');
     if (domain === 'finance') {
       setQuickAddType(lastFinanceMode === 'fuel' ? 'fuel' : 'transaction');
+    } else if (domain === 'wellness') {
+      setQuickAddType('wellness');
     } else {
       setQuickAddType(lastAcademicMode || 'assignment');
     }
@@ -511,7 +523,9 @@ export const QuickAddModal = () => {
                 Tambah Data Cepat
               </h3>
               <p className="fn-modal-subtitle">
-                {activeDomain === 'finance'
+                {activeDomain === 'wellness'
+                  ? 'SehatKu Cepat · Catat hidrasi & mood dalam 1 klik'
+                  : activeDomain === 'finance'
                   ? quickAddType === 'fuel'
                     ? 'Mode Express SPBU · Sinkron dompet, budget & tangki'
                     : 'Catat arus kas harian dengan cepat'
@@ -554,10 +568,20 @@ export const QuickAddModal = () => {
               <GraduationCap size={15} />
               <span>Akademik</span>
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeDomain === 'wellness'}
+              className={`fn-qa-domain-btn ${activeDomain === 'wellness' ? 'active' : ''}`}
+              onClick={() => handleDomainSwitch('wellness')}
+            >
+              <HeartPulse size={15} />
+              <span>SehatKu</span>
+            </button>
           </div>
 
           {/* Level 2: Sub-Mode Pills */}
-          {activeDomain === 'finance' ? (
+          {activeDomain === 'wellness' ? null : activeDomain === 'finance' ? (
             <div className="fn-qa-submode-grid cols-4">
               <button
                 type="button"
@@ -664,6 +688,109 @@ export const QuickAddModal = () => {
 
         {/* 3. Scrollable Form Body */}
         <div className="fn-modal-body fn-qa-body">
+          {/* 0. SEHATKU QUICK LOG PANEL */}
+          {quickAddType === 'wellness' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div style={{ padding: 14, borderRadius: 14, background: '#F0FDFA', border: '1px solid #BFEAE3' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: '#0F766E', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Droplets size={15} /> Hidrasi Hari Ini
+                  </span>
+                  <span style={{ fontSize: 12.5, fontWeight: 800, color: '#0369A1' }}>
+                    {todayWaterIntake.toLocaleString('id-ID')} / {waterIntakeTarget.toLocaleString('id-ID')} ml
+                  </span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                  {[200, 350, 600].map((ml) => (
+                    <button
+                      key={ml}
+                      type="button"
+                      onClick={() => {
+                        addWaterIntake(ml);
+                        handleClose();
+                      }}
+                      style={{
+                        border: '1px solid #BAE6FD',
+                        background: '#FFFFFF',
+                        color: '#0369A1',
+                        borderRadius: 11,
+                        padding: '10px 6px',
+                        fontSize: 12.5,
+                        fontWeight: 800,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      +{ml} ml
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ padding: 14, borderRadius: 14, background: '#FFF7ED', border: '1px solid #FED7AA' }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#C2410C', marginBottom: 10 }}>
+                  Check-in Mood Instan
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>
+                  {[
+                    { v: 1, e: '😢', l: 'Buruk' },
+                    { v: 2, e: '😕', l: 'Lelah' },
+                    { v: 3, e: '😐', l: 'Biasa' },
+                    { v: 4, e: '😊', l: 'Baik' },
+                    { v: 5, e: '🤩', l: 'Prima' }
+                  ].map((m) => (
+                    <button
+                      key={m.v}
+                      type="button"
+                      onClick={() => {
+                        setTodayMood({ mood: m.v, notes: todayMood?.notes || '', tags: todayMood?.tags || [] });
+                        handleClose();
+                      }}
+                      style={{
+                        border: Number(todayMood?.mood) === m.v ? '2px solid #EA580C' : '1px solid #FED7AA',
+                        background: '#FFFFFF',
+                        borderRadius: 12,
+                        padding: '8px 4px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 2,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <span style={{ fontSize: 20 }}>{m.e}</span>
+                      <span style={{ fontSize: 10, fontWeight: 700, color: '#334155' }}>{m.l}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleClose();
+                  navigateTo('extras', 'health');
+                }}
+                style={{
+                  border: 'none',
+                  borderRadius: 12,
+                  padding: '11px 14px',
+                  background: 'linear-gradient(135deg, #0D9488 0%, #0F766E 100%)',
+                  color: '#FFFFFF',
+                  fontSize: 13,
+                  fontWeight: 800,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  cursor: 'pointer'
+                }}
+              >
+                <span>Buka Aplikasi SehatKu Lengkap</span>
+                <ArrowRight size={15} />
+              </button>
+            </div>
+          )}
+
           {/* A. EXPRESS SPBU FORM (BBM) */}
           {quickAddType === 'fuel' && (
             <form id="qa-active-form" onSubmit={handleFuelSubmit} className="fn-qa-form">
@@ -1350,20 +1477,22 @@ export const QuickAddModal = () => {
         </div>
 
         {/* 4. Sticky Thumb-Zone Footer */}
-        <div className="fn-modal-footer">
-          <button type="button" className="fn-outline-btn" onClick={handleClose}>
-            Batal
-          </button>
-          <button
-            type="submit"
-            form="qa-active-form"
-            className={`fn-primary-btn fn-qa-submit-btn tone-${ctaInfo.tone}`}
-            disabled={ctaInfo.disabled}
-          >
-            <Check size={15} />
-            <span>{ctaInfo.label}</span>
-          </button>
-        </div>
+        {quickAddType !== 'wellness' && (
+          <div className="fn-modal-footer">
+            <button type="button" className="fn-outline-btn" onClick={handleClose}>
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="qa-active-form"
+              className={`fn-primary-btn fn-qa-submit-btn tone-${ctaInfo.tone}`}
+              disabled={ctaInfo.disabled}
+            >
+              <Check size={15} />
+              <span>{ctaInfo.label}</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

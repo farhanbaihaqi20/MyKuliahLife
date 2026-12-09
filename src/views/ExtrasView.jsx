@@ -77,8 +77,8 @@ export const ExtrasView = () => {
       id: 'health',
       title: 'SehatKu',
       shortTitle: 'SehatKu',
-      desc: 'Catat riwayat dokter, jadwal & pengingat minum obat harianmu.',
-      micro: activeMedications.length > 0 ? `${activeMedications.length} obat` : 'Kesehatan',
+      desc: 'App wellness standalone: hidrasi, tidur REM, mood, kebiasaan, jeda napas & medis.',
+      micro: activeMedications.length > 0 ? `${activeMedications.length} obat` : 'Standalone App',
       iconImg: iconHealth,
       onClick: () => setExtrasSubtab('health')
     }

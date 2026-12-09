@@ -1,28 +1,28 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Scale, Trash2, CheckCircle2 } from 'lucide-react';
+import { Scale, Trash2, CheckCircle2, Droplets } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { recommendWaterTargetFromWeight } from '../../utils/wellnessAnalytics';
 
 const BMI_CATEGORIES = {
-  underweight: { label: 'Berat Kurang', color: '#3B82F6', badgeClass: 'bmi-underweight', min: 0, max: 18.4 },
-  normal: { label: 'Ideal (Normal)', color: '#10B981', badgeClass: 'bmi-normal', min: 18.5, max: 24.9 },
-  overweight: { label: 'Berat Berlebih', color: '#F59E0B', badgeClass: 'bmi-overweight', min: 25.0, max: 29.9 },
-  obesity: { label: 'Obesitas', color: '#EF4444', badgeClass: 'bmi-obesity', min: 30.0, max: 100 }
+  underweight: { label: 'Berat Kurang', color: '#0284C7', bg: '#E0F2FE' },
+  normal: { label: 'Ideal (Normal)', color: '#059669', bg: '#ECFDF5' },
+  overweight: { label: 'Berat Berlebih', color: '#D97706', bg: '#FEF3C7' },
+  obesity: { label: 'Obesitas', color: '#E11D48', bg: '#FFF1F2' }
 };
 
-export const BmiCalculatorView = ({ onBack }) => {
+export const BmiCalculatorView = ({ onShowToast }) => {
   const {
     bmiLogs = [],
     latestBmi,
     addBmiLog,
-    deleteBmiLog
+    deleteBmiLog,
+    updateWaterTarget
   } = useApp();
 
   const [height, setHeight] = useState(latestBmi?.height || '');
   const [weight, setWeight] = useState(latestBmi?.weight || '');
   const [notes, setNotes] = useState('');
-  const [isSavedRecently, setIsSavedRecently] = useState(false);
 
-  // Live calculation
   const calculation = useMemo(() => {
     const h = Number(height);
     const w = Number(weight);
@@ -37,205 +37,185 @@ export const BmiCalculatorView = ({ onBack }) => {
     else if (bmiVal < 30) catKey = 'overweight';
     else catKey = 'obesity';
 
-    // Ideal weight range based on normal BMI 18.5 - 24.9
     const minIdeal = Math.round(18.5 * heightM * heightM * 10) / 10;
     const maxIdeal = Math.round(24.9 * heightM * heightM * 10) / 10;
+    const gaugePct = Math.max(0, Math.min(100, Math.round(((bmiVal - 15) / 20) * 100)));
+    const recWater = recommendWaterTargetFromWeight(w);
 
-    // Position on a 15 - 35 scale for gauge
-    const gaugePct = Math.max(0, Math.min(100, Math.round(((bmiVal - 15) / (35 - 15)) * 100)));
-
-    return {
-      bmi: bmiVal,
-      category: BMI_CATEGORIES[catKey],
-      minIdeal,
-      maxIdeal,
-      gaugePct
-    };
+    return { bmi: bmiVal, category: BMI_CATEGORIES[catKey], minIdeal, maxIdeal, gaugePct, recWater };
   }, [height, weight]);
 
   const handleSave = (e) => {
     e.preventDefault();
     if (!height || !weight) return;
-    addBmiLog({
-      height,
-      weight,
-      notes
-    });
+    addBmiLog({ height, weight, notes });
     setNotes('');
-    setIsSavedRecently(true);
-    setTimeout(() => setIsSavedRecently(false), 3000);
-  };
-
-  const formatDateShort = (dateStr) => {
-    if (!dateStr) return '-';
-    try {
-      return new Date(dateStr).toLocaleDateString('id-ID', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric'
-      });
-    } catch {
-      return dateStr;
-    }
+    onShowToast?.({ message: `Pengukuran BMI (${calculation?.bmi}) tersimpan` });
   };
 
   return (
-    <div className="wellness-subview animate-fade-in">
-      {/* Header */}
-      <div className="wellness-subview-header">
-        <button
-          type="button"
-          className="health-icon-btn"
-          onClick={onBack}
-          aria-label="Kembali ke Wellness"
-          title="Kembali"
-        >
-          <ArrowLeft size={18} />
-        </button>
-        <div className="wellness-subview-title-group">
-          <h2 className="wellness-subview-title">Kalkulator BMI</h2>
-          <span className="wellness-subview-sub">Indeks massa tubuh & berat badan ideal</span>
-        </div>
-      </div>
-
-      {/* Input Card */}
-      <div className="wellness-hero-card bmi-hero">
-        <form onSubmit={handleSave} className="bmi-form">
-          <div className="bmi-inputs-row">
-            <div className="bmi-input-col">
-              <label className="bmi-input-label">Tinggi Badan</label>
-              <div className="bmi-input-wrapper">
-                <input
-                  type="number"
-                  min="50"
-                  max="250"
-                  step="0.5"
-                  placeholder="170"
-                  value={height}
-                  onChange={(e) => setHeight(e.target.value)}
-                  className="bmi-text-input"
-                  required
-                />
-                <span className="bmi-input-unit">cm</span>
-              </div>
+    <div className="sk-2col-grid animate-fade-in">
+      <section className="sk-card">
+        <div className="sk-card-header">
+          <div className="sk-card-title-group">
+            <div className="sk-cat-icon bmi"><Scale size={18} /></div>
+            <div>
+              <h3 className="sk-card-title">Tubuh & Kalkulator BMI</h3>
+              <span className="sk-card-sub">Indeks massa tubuh, rentang berat ideal & kebutuhan cairan</span>
             </div>
+          </div>
+        </div>
 
-            <div className="bmi-input-col">
-              <label className="bmi-input-label">Berat Badan</label>
-              <div className="bmi-input-wrapper">
-                <input
-                  type="number"
-                  min="20"
-                  max="300"
-                  step="0.5"
-                  placeholder="60"
-                  value={weight}
-                  onChange={(e) => setWeight(e.target.value)}
-                  className="bmi-text-input"
-                  required
-                />
-                <span className="bmi-input-unit">kg</span>
-              </div>
+        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div>
+              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--sk-ink-2)', display: 'block', marginBottom: 6 }}>
+                Tinggi Badan (cm)
+              </label>
+              <input
+                type="number"
+                min="80"
+                max="240"
+                step="0.5"
+                placeholder="170"
+                value={height}
+                onChange={(e) => setHeight(e.target.value)}
+                className="sk-input"
+                required
+              />
+            </div>
+            <div>
+              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--sk-ink-2)', display: 'block', marginBottom: 6 }}>
+                Berat Badan (kg)
+              </label>
+              <input
+                type="number"
+                min="25"
+                max="220"
+                step="0.5"
+                placeholder="62"
+                value={weight}
+                onChange={(e) => setWeight(e.target.value)}
+                className="sk-input"
+                required
+              />
             </div>
           </div>
 
-          {/* Result Preview */}
-          {calculation ? (
-            <div className="bmi-result-card animate-fade-in">
-              <div className="bmi-result-top">
-                <div className="bmi-result-score-block">
-                  <span className="bmi-result-label">Skor BMI</span>
-                  <span className="bmi-result-score">{calculation.bmi}</span>
+          {calculation && (
+            <div style={{ padding: 16, borderRadius: 16, background: 'var(--sk-surface-soft)', border: '1px solid var(--sk-border)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <div>
+                  <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--sk-ink-muted)' }}>SKOR BMI</div>
+                  <div className="sk-num" style={{ fontSize: 34, fontWeight: 800, lineHeight: 1.05 }}>{calculation.bmi}</div>
                 </div>
-                <div className="bmi-result-status-block">
-                  <span className={`bmi-status-badge ${calculation.category.badgeClass}`}>
+                <div style={{ textAlign: 'right' }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: calculation.category.bg, color: calculation.category.color }}>
                     {calculation.category.label}
                   </span>
-                  <span className="bmi-ideal-range-hint">
-                    Ideal: {calculation.minIdeal} - {calculation.maxIdeal} kg
-                  </span>
+                  <div style={{ fontSize: 11.5, color: 'var(--sk-ink-muted)', marginTop: 5 }}>
+                    Ideal: <strong>{calculation.minIdeal}–{calculation.maxIdeal} kg</strong>
+                  </div>
                 </div>
               </div>
 
-              {/* Minimal Bar Gauge */}
-              <div className="bmi-gauge-track">
-                <div className="bmi-gauge-zone under" title="Kurang (< 18.5)" />
-                <div className="bmi-gauge-zone normal" title="Ideal (18.5 - 24.9)" />
-                <div className="bmi-gauge-zone over" title="Berlebih (25 - 29.9)" />
-                <div className="bmi-gauge-zone obese" title="Obesitas (>= 30)" />
+              {/* Clean 4-zone editorial gauge */}
+              <div style={{ position: 'relative', height: 10, borderRadius: 999, overflow: 'visible', display: 'grid', gridTemplateColumns: '18% 32% 25% 25%', gap: 2, marginBottom: 12 }}>
+                <div style={{ background: '#38BDF8', borderRadius: '999px 0 0 999px' }} />
+                <div style={{ background: '#10B981' }} />
+                <div style={{ background: '#F59E0B' }} />
+                <div style={{ background: '#F43F5E', borderRadius: '0 999px 999px 0' }} />
                 <div
-                  className="bmi-gauge-marker"
-                  style={{ left: `${calculation.gaugePct}%` }}
-                />
-              </div>
-
-              {/* Optional note */}
-              <div className="bmi-note-row">
-                <input
-                  type="text"
-                  placeholder="Catatan (opsional, misal: target diet)"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="wellness-note-input"
-                  maxLength={50}
+                  style={{
+                    position: 'absolute',
+                    top: -4,
+                    left: `${calculation.gaugePct}%`,
+                    transform: 'translateX(-50%)',
+                    width: 18,
+                    height: 18,
+                    borderRadius: '50%',
+                    background: '#0F172A',
+                    border: '3px solid #FFFFFF',
+                    boxShadow: '0 2px 6px rgba(15,23,42,0.35)'
+                  }}
                 />
               </div>
 
               <button
-                type="submit"
-                className="bmi-save-btn"
+                type="button"
+                className="sk-btn-secondary"
+                style={{ width: '100%', fontSize: 12 }}
+                onClick={() => {
+                  updateWaterTarget(calculation.recWater);
+                  onShowToast?.({ message: `Target air harian diset ke ${calculation.recWater} ml` });
+                }}
               >
-                {isSavedRecently ? (
-                  <>
-                    <CheckCircle2 size={16} />
-                    <span>Tersimpan di Riwayat!</span>
-                  </>
-                ) : (
-                  <>
-                    <Scale size={15} />
-                    <span>Simpan ke Riwayat</span>
-                  </>
-                )}
+                <Droplets size={14} color="#0284C7" />
+                <span>Terapkan Rekomendasi Air: {calculation.recWater} ml/hari</span>
               </button>
             </div>
-          ) : (
-            <div className="bmi-placeholder-box">
-              <span>Masukkan tinggi & berat badan untuk melihat hasil kalkulasi BMI</span>
-            </div>
           )}
-        </form>
-      </div>
 
-      {/* History */}
-      <div className="wellness-section">
-        <h3 className="wellness-section-title">Riwayat Pengukuran ({bmiLogs.length})</h3>
-        {bmiLogs.length === 0 ? (
-          <div className="wellness-empty-card">
-            <span>Belum ada pengukuran tersimpan. Hitung dan simpan BMI pertamamu!</span>
+          <input
+            type="text"
+            className="sk-input"
+            placeholder="Catatan opsional (misal: cek rutin awal bulan)"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            maxLength={60}
+          />
+
+          <button type="submit" className="sk-btn-primary" disabled={!calculation}>
+            <CheckCircle2 size={15} /> Simpan Pengukuran
+          </button>
+        </form>
+      </section>
+
+      <section className="sk-card">
+        <div className="sk-card-header">
+          <div>
+            <h3 className="sk-card-title">Riwayat Berat & BMI ({bmiLogs.length})</h3>
+            <span className="sk-card-sub">Pantau perubahan berat badan dari waktu ke waktu</span>
           </div>
+        </div>
+
+        {bmiLogs.length === 0 ? (
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--sk-ink-muted)' }}>
+            Belum ada pengukuran tersimpan. Masukkan tinggi dan berat badanmu di samping.
+          </p>
         ) : (
-          <div className="wellness-log-list">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {bmiLogs.slice(0, 10).map((log) => {
               const cat = BMI_CATEGORIES[log.category] || BMI_CATEGORIES.normal;
               return (
-                <div key={log.id} className="wellness-log-item">
-                  <div className="wellness-log-left">
-                    <span className="wellness-log-icon">⚖️</span>
-                    <div className="wellness-log-info">
-                      <div className="bmi-log-title-row">
-                        <span className="wellness-log-main">{log.bmi} BMI</span>
-                        <span className={`bmi-status-badge ${cat.badgeClass}`}>{cat.label}</span>
-                      </div>
-                      <span className="wellness-log-sub">
-                        {formatDateShort(log.date)} · {log.weight} kg · {log.height} cm
-                        {log.notes ? ` · ${log.notes}` : ''}
+                <div
+                  key={log.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '10px 12px',
+                    borderRadius: 13,
+                    background: 'var(--sk-surface-soft)',
+                    border: '1px solid var(--sk-border)'
+                  }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span className="sk-num" style={{ fontSize: 15, fontWeight: 800 }}>{log.bmi} BMI</span>
+                      <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 7px', borderRadius: 999, background: cat.bg, color: cat.color }}>
+                        {cat.label}
                       </span>
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--sk-ink-muted)', marginTop: 2 }}>
+                      {new Date(log.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} · {log.weight} kg · {log.height} cm
+                      {log.notes ? ` · ${log.notes}` : ''}
                     </div>
                   </div>
                   <button
                     type="button"
-                    className="wellness-log-del-btn"
                     onClick={() => deleteBmiLog(log.id)}
+                    style={{ border: 'none', background: 'transparent', color: '#94A3B8', cursor: 'pointer', padding: 4 }}
                     title="Hapus"
                   >
                     <Trash2 size={14} />
@@ -245,7 +225,7 @@ export const BmiCalculatorView = ({ onBack }) => {
             })}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 };

@@ -43,7 +43,7 @@ const toHHMM = (mins) => {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 };
 
-import { getLocalDateString } from './formatters';
+import { getLocalDateString } from './formatters.js';
 
 /**
  * Kumpulkan semua jam terjadwal dari obat AKTIF lain (selain yang sedang diedit).

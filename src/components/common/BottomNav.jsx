@@ -10,46 +10,52 @@ export const BottomNav = () => {
       <nav className="bottom-nav-bar">
         {/* 1. Beranda */}
         <button
+          type="button"
           className={`nav-item-btn ${activeTab === 'home' ? 'active' : ''}`}
           onClick={() => setActiveTab('home')}
         >
-          <Home size={22} />
+          <Home size={20} strokeWidth={activeTab === 'home' ? 2.4 : 1.9} />
           <span>Beranda</span>
         </button>
 
         {/* 2. Akademik */}
         <button
+          type="button"
           className={`nav-item-btn ${activeTab === 'academic' ? 'active' : ''}`}
           onClick={() => setActiveTab('academic')}
         >
-          <GraduationCap size={22} />
+          <GraduationCap size={20} strokeWidth={activeTab === 'academic' ? 2.4 : 1.9} />
           <span>Akademik</span>
         </button>
 
         {/* 3. Floating Quick Add (+) Button */}
         <button
+          type="button"
           className="floating-add-btn"
           onClick={() => setIsQuickAddOpen(true)}
           title="Tambah Transaksi, Tugas, atau Catatan"
+          aria-label="Catat Cepat"
         >
-          <Plus size={28} strokeWidth={2.8} />
+          <Plus size={24} strokeWidth={2.7} />
         </button>
 
         {/* 4. Keuangan / Budget */}
         <button
+          type="button"
           className={`nav-item-btn ${activeTab === 'finance' ? 'active' : ''}`}
           onClick={() => setActiveTab('finance')}
         >
-          <Wallet size={22} />
+          <Wallet size={20} strokeWidth={activeTab === 'finance' ? 2.4 : 1.9} />
           <span>Keuangan</span>
         </button>
 
         {/* 5. Nilai & IPK */}
         <button
+          type="button"
           className={`nav-item-btn ${activeTab === 'grades' ? 'active' : ''}`}
           onClick={() => setActiveTab('grades')}
         >
-          <Award size={22} />
+          <Award size={20} strokeWidth={activeTab === 'grades' ? 2.4 : 1.9} />
           <span>Nilai & IPK</span>
         </button>
       </nav>

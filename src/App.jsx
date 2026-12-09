@@ -18,6 +18,7 @@ import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { useIsDesktop } from './hooks/useIsDesktop';
 import { DesktopShell } from './components/desktop/DesktopShell';
 import { DesktopHomeView } from './components/desktop/DesktopHomeView';
+import { SehatKuApp } from './components/health/SehatKuApp';
 import './styles/app.css';
 import './styles/desktop.css';
 import './styles/finance-redesign.css';
@@ -26,10 +27,26 @@ import './styles/extras-redesign.css';
 import './styles/profile-redesign.css';
 import './styles/debt-redesign.css';
 import './styles/grades-redesign.css';
+import './styles/sehatku-standalone.css';
 
 const MainScreen = () => {
-  const { activeTab, setActiveTab, extrasSubtab, exitPromptVisible } = useApp();
+  const { activeTab, setActiveTab, extrasSubtab, navigateTo, exitPromptVisible } = useApp();
   const isDesktop = useIsDesktop();
+  const isSehatKuStandalone = activeTab === 'extras' && extrasSubtab === 'health';
+
+  if (isSehatKuStandalone) {
+    return (
+      <>
+        <SehatKuApp onExitToMkl={() => navigateTo('home')} />
+        {exitPromptVisible && (
+          <div className="pwa-exit-toast" role="status" aria-live="polite">
+            Tekan kembali sekali lagi untuk keluar
+          </div>
+        )}
+        <OnboardingModal />
+      </>
+    );
+  }
 
   const getPageTitle = () => {
     switch (activeTab) {

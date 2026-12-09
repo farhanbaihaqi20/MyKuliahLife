@@ -42,6 +42,7 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
     activeSemester,
     activeDebtsCount,
     activeMedications,
+    todayVitality,
     localAvatar,
     saveLocalAvatar,
     syncStatus
@@ -83,7 +84,7 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
   const extrasItems = [
     { id: 'debt', label: 'Utang & Piutang', icon: HandCoins, badge: activeDebtsCount > 0 ? activeDebtsCount : null },
     { id: 'fuel', label: 'BBM & Kendaraan', icon: Fuel },
-    { id: 'health', label: 'SehatKu & Wellness', icon: HeartPulse, badge: (activeMedications || []).length > 0 ? activeMedications.length : null },
+    { id: 'health', label: 'SehatKu App', icon: HeartPulse, isSehatKu: true, badge: (activeMedications || []).length > 0 ? `${activeMedications.length} obat` : (todayVitality?.score > 0 ? `${todayVitality.score}` : 'App') },
     { id: 'menu', label: 'Semua Utilitas', icon: LayoutGrid }
   ];
 
@@ -301,7 +302,7 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
                 <button
                   key={item.id}
                   type="button"
-                  className={`desktop-nav-item ${isActive ? 'active' : ''}`}
+                  className={`desktop-nav-item ${isActive ? 'active' : ''} ${item.isSehatKu ? 'is-sehatku-launcher' : ''}`}
                   onClick={() => navigateTo('extras', item.id)}
                   title={item.label}
                 >

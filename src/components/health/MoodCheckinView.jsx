@@ -1,159 +1,191 @@
-import React, { useState } from 'react';
-import { ArrowLeft, Smile, Trash2, CheckCircle2 } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Smile, Trash2, CheckCircle2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { getPastDateStrings } from '../../utils/wellnessAnalytics';
 
 const MOOD_OPTIONS = [
-  { value: 1, emoji: '😢', label: 'Sangat Buruk', sub: 'Burnout / Sedih' },
-  { value: 2, emoji: '😕', label: 'Kurang Baik', sub: 'Lelah / Gelisah' },
-  { value: 3, emoji: '😐', label: 'Biasa Aja', sub: 'Cukup netral' },
-  { value: 4, emoji: '😊', label: 'Baik', sub: 'Semangat & segar' },
-  { value: 5, emoji: '🤩', label: 'Sangat Baik', sub: 'Luar biasa senang' }
+  { value: 1, emoji: '😢', label: 'Buruk' },
+  { value: 2, emoji: '😕', label: 'Lelah' },
+  { value: 3, emoji: '😐', label: 'Biasa' },
+  { value: 4, emoji: '😊', label: 'Baik' },
+  { value: 5, emoji: '🤩', label: 'Prima' }
 ];
 
-export const MoodCheckinView = ({ onBack }) => {
-  const {
-    moodLogs = [],
-    todayMood,
-    setTodayMood,
-    deleteMoodLog
-  } = useApp();
+const CONTEXT_TAGS = ['Tugas/Kuliah', 'Kurang Tidur', 'Produktif', 'Olahraga', 'Kafein', 'Keuangan', 'Sosial', 'Me-time'];
+
+export const MoodCheckinView = ({ onShowToast }) => {
+  const { moodLogs = [], todayMood, setTodayMood, deleteMoodLog } = useApp();
 
   const [selectedMood, setSelectedMood] = useState(todayMood?.mood || 4);
+  const [selectedTags, setSelectedTags] = useState(Array.isArray(todayMood?.tags) ? todayMood.tags : []);
   const [notes, setNotes] = useState(todayMood?.notes || '');
-  const [isSavedRecently, setIsSavedRecently] = useState(false);
+
+  const days14 = useMemo(() => {
+    const map = new Map((moodLogs || []).map((l) => [l.date, l]));
+    return getPastDateStrings(14).map((d) => ({
+      ...d,
+      log: map.get(d.dateStr) || null
+    }));
+  }, [moodLogs]);
+
+  const toggleTag = (tag) => {
+    setSelectedTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    setTodayMood({
-      mood: selectedMood,
-      notes
-    });
-    setIsSavedRecently(true);
-    setTimeout(() => setIsSavedRecently(false), 3000);
-  };
-
-  const formatDateShort = (dateStr) => {
-    if (!dateStr) return '-';
-    try {
-      return new Date(dateStr).toLocaleDateString('id-ID', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short'
-      });
-    } catch {
-      return dateStr;
-    }
+    setTodayMood({ mood: selectedMood, tags: selectedTags, notes });
+    onShowToast?.({ message: 'Refleksi mood hari ini tersimpan' });
   };
 
   return (
-    <div className="wellness-subview animate-fade-in">
-      {/* Header */}
-      <div className="wellness-subview-header">
-        <button
-          type="button"
-          className="health-icon-btn"
-          onClick={onBack}
-          aria-label="Kembali ke Wellness"
-          title="Kembali"
-        >
-          <ArrowLeft size={18} />
-        </button>
-        <div className="wellness-subview-title-group">
-          <h2 className="wellness-subview-title">Mood Harian</h2>
-          <span className="wellness-subview-sub">Refleksi kondisi mental & emosional</span>
+    <div className="sk-2col-grid animate-fade-in">
+      <section className="sk-card">
+        <div className="sk-card-header">
+          <div className="sk-card-title-group">
+            <div className="sk-cat-icon mood"><Smile size={18} /></div>
+            <div>
+              <h3 className="sk-card-title">Check-in Mood & Refleksi</h3>
+              <span className="sk-card-sub">Kenali pemicu stres atau energi positifmu setiap hari</span>
+            </div>
+          </div>
         </div>
-      </div>
 
-      {/* Mood Selector Card */}
-      <div className="wellness-hero-card mood-hero">
-        <form onSubmit={handleSubmit} className="mood-form">
-          <span className="mood-form-title">Bagaimana perasaanmu hari ini?</span>
-
-          <div className="mood-selector-grid">
-            {MOOD_OPTIONS.map((opt) => {
-              const isSelected = selectedMood === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={`mood-option-chip ${isSelected ? 'active' : ''}`}
-                  onClick={() => setSelectedMood(opt.value)}
-                >
-                  <span className="mood-emoji">{opt.emoji}</span>
-                  <span className="mood-label">{opt.label}</span>
-                </button>
-              );
-            })}
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="sk-mood-row" style={{ marginBottom: 0 }}>
+            {MOOD_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                className={`sk-mood-btn ${selectedMood === opt.value ? 'active' : ''}`}
+                onClick={() => setSelectedMood(opt.value)}
+              >
+                <span className="emoji">{opt.emoji}</span>
+                <span className="lbl">{opt.label}</span>
+              </button>
+            ))}
           </div>
 
-          <div className="mood-notes-group">
-            <input
-              type="text"
-              placeholder="Ceritakan sedikit tentang harimu (opsional)"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="wellness-note-input"
-              maxLength={70}
-            />
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sk-ink-2)', marginBottom: 8 }}>
+              Apa yang paling memengaruhi harimu?
+            </div>
+            <div className="sk-tag-wrap">
+              {CONTEXT_TAGS.map((tag) => {
+                const active = selectedTags.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    className={`sk-tag-chip ${active ? 'active' : ''}`}
+                    onClick={() => toggleTag(tag)}
+                  >
+                    {active ? '✓ ' : '+ '}{tag}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <button
-            type="submit"
-            className="mood-submit-btn"
-          >
-            {isSavedRecently ? (
-              <>
-                <CheckCircle2 size={16} />
-                <span>Tersimpan untuk Hari Ini!</span>
-              </>
-            ) : (
-              <>
-                <Smile size={15} />
-                <span>{todayMood ? 'Perbarui Mood Hari Ini' : 'Simpan Mood Hari Ini'}</span>
-              </>
-            )}
+          <input
+            type="text"
+            className="sk-input"
+            placeholder="Catatan refleksi singkat (opsional, maks 100 karakter)"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            maxLength={100}
+          />
+
+          <button type="submit" className="sk-btn-primary">
+            <CheckCircle2 size={15} /> {todayMood ? 'Perbarui Mood Hari Ini' : 'Simpan Mood Hari Ini'}
           </button>
         </form>
-      </div>
+      </section>
 
-      {/* History */}
-      <div className="wellness-section">
-        <h3 className="wellness-section-title">Riwayat Mood ({moodLogs.length})</h3>
-        {moodLogs.length === 0 ? (
-          <div className="wellness-empty-card">
-            <span>Belum ada catatan mood. Mulai catat bagaimana harimu berjalan!</span>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {/* 14-Day Visual Mood Heatmap */}
+        <section className="sk-card">
+          <div className="sk-card-header">
+            <div>
+              <h3 className="sk-card-title">Kalender Mood 14 Hari</h3>
+              <span className="sk-card-sub">Lihat ritme emosional dua minggu terakhir</span>
+            </div>
           </div>
-        ) : (
-          <div className="wellness-log-list">
-            {moodLogs.slice(0, 14).map((log) => {
-              const opt = MOOD_OPTIONS.find(m => m.value === Number(log.mood)) || MOOD_OPTIONS[2];
+          <div className="sk-heatmap-grid">
+            {days14.map((d) => {
+              const info = d.log ? MOOD_OPTIONS.find((m) => m.value === Number(d.log.mood)) : null;
               return (
-                <div key={log.id} className="wellness-log-item">
-                  <div className="wellness-log-left">
-                    <span className="wellness-log-icon">{opt.emoji}</span>
-                    <div className="wellness-log-info">
-                      <div className="mood-log-title-row">
-                        <span className="wellness-log-main">{opt.label}</span>
-                      </div>
-                      <span className="wellness-log-sub">
-                        {formatDateShort(log.date)}
-                        {log.notes ? ` · "${log.notes}"` : ''}
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="wellness-log-del-btn"
-                    onClick={() => deleteMoodLog(log.id)}
-                    title="Hapus"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                <div
+                  key={d.dateStr}
+                  className={`sk-heatmap-cell ${info ? 'has-mood' : ''}`}
+                  title={`${d.dayLabel} ${d.dayNum}: ${info ? info.label : 'Belum dicatat'}`}
+                >
+                  <span style={{ fontSize: 10, fontWeight: 700, color: d.isToday ? 'var(--sk-brand-deep)' : 'var(--sk-ink-muted)' }}>
+                    {d.dayNum}
+                  </span>
+                  <span style={{ fontSize: 18, lineHeight: 1.1 }}>{info ? info.emoji : '·'}</span>
                 </div>
               );
             })}
           </div>
-        )}
+        </section>
+
+        <section className="sk-card">
+          <div className="sk-card-header">
+            <h3 className="sk-card-title">Riwayat Refleksi ({moodLogs.length})</h3>
+          </div>
+          {moodLogs.length === 0 ? (
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--sk-ink-muted)' }}>Belum ada catatan mood tersimpan.</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {moodLogs.slice(0, 10).map((log) => {
+                const info = MOOD_OPTIONS.find((m) => m.value === Number(log.mood)) || MOOD_OPTIONS[2];
+                return (
+                  <div
+                    key={log.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      padding: '10px 12px',
+                      borderRadius: 13,
+                      background: 'var(--sk-surface-soft)',
+                      border: '1px solid var(--sk-border)'
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 13.5, fontWeight: 800 }}>
+                        {info.emoji} {info.label}
+                        <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--sk-ink-muted)', marginLeft: 8 }}>
+                          {new Date(log.date).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' })}
+                        </span>
+                      </div>
+                      {Array.isArray(log.tags) && log.tags.length > 0 && (
+                        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
+                          {log.tags.map((t) => (
+                            <span key={t} style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: 'var(--sk-mood-soft)', color: 'var(--sk-mood-deep)' }}>
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {log.notes && <div style={{ fontSize: 12, color: 'var(--sk-ink-2)', marginTop: 4 }}>"{log.notes}"</div>}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => deleteMoodLog(log.id)}
+                      style={{ border: 'none', background: 'transparent', color: '#94A3B8', cursor: 'pointer', padding: 4 }}
+                      title="Hapus"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

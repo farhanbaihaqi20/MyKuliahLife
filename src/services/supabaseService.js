@@ -840,7 +840,14 @@ export const dataSyncService = {
         waterIntakeTarget: Number(wellnessRes?.data?.water_intake_target) || 2000,
         sleepLogs: Array.isArray(wellnessRes?.data?.sleep_logs) ? wellnessRes.data.sleep_logs : [],
         bmiLogs: Array.isArray(wellnessRes?.data?.bmi_logs) ? wellnessRes.data.bmi_logs : [],
-        moodLogs: Array.isArray(wellnessRes?.data?.mood_logs) ? wellnessRes.data.mood_logs : []
+        moodLogs: Array.isArray(wellnessRes?.data?.mood_logs) ? wellnessRes.data.mood_logs : [],
+        dailyHabits: Array.isArray(wellnessRes?.data?.daily_habits) && wellnessRes.data.daily_habits.length > 0 ? wellnessRes.data.daily_habits : null,
+        habitLogs: Array.isArray(wellnessRes?.data?.habit_logs) ? wellnessRes.data.habit_logs : [],
+        symptomLogs: Array.isArray(wellnessRes?.data?.symptom_logs) ? wellnessRes.data.symptom_logs : [],
+        focusBreathLogs: Array.isArray(wellnessRes?.data?.focus_breath_logs) ? wellnessRes.data.focus_breath_logs : [],
+        wellnessPreferences: (wellnessRes?.data?.wellness_preferences && typeof wellnessRes.data.wellness_preferences === 'object')
+          ? wellnessRes.data.wellness_preferences
+          : {}
       };
     } catch (err) {
       console.error('Failed to load user data from Supabase:', err);
@@ -1847,12 +1854,12 @@ export const cloudService = {
   },
 
   // =========================================================================
-  // SEHATKU: WELLNESS (AIR, TIDUR, BMI, MOOD)
+  // SEHATKU: WELLNESS (AIR, TIDUR, BMI, MOOD + V2 HABITS, GEJALA, BREATHING)
   // =========================================================================
   async syncUserWellness(userId, wellnessData) {
     if (!isSupabaseConfigured() || !supabase || !userId || !wellnessData) return;
     try {
-      const payload = {
+      const basePayload = {
         user_id: userId,
         water_intake_target: Number(wellnessData.waterIntakeTarget) || 2000,
         water_intake_logs: Array.isArray(wellnessData.waterIntakeLogs) ? wellnessData.waterIntakeLogs : [],
@@ -1861,11 +1868,36 @@ export const cloudService = {
         mood_logs: Array.isArray(wellnessData.moodLogs) ? wellnessData.moodLogs : [],
         updated_at: new Date().toISOString()
       };
+
+      const v2Payload = {
+        ...basePayload,
+        daily_habits: Array.isArray(wellnessData.dailyHabits) ? wellnessData.dailyHabits : [],
+        habit_logs: Array.isArray(wellnessData.habitLogs) ? wellnessData.habitLogs : [],
+        symptom_logs: Array.isArray(wellnessData.symptomLogs) ? wellnessData.symptomLogs : [],
+        focus_breath_logs: Array.isArray(wellnessData.focusBreathLogs) ? wellnessData.focusBreathLogs : [],
+        wellness_preferences: (wellnessData.wellnessPreferences && typeof wellnessData.wellnessPreferences === 'object')
+          ? wellnessData.wellnessPreferences
+          : {}
+      };
+
       const { error } = await supabase
         .from('user_wellness')
-        .upsert(payload, { onConflict: 'user_id' });
+        .upsert(v2Payload, { onConflict: 'user_id' });
+
       if (error) {
-        console.warn('Supabase syncUserWellness error:', error);
+        const msg = String(error.message || '');
+        const code = String(error.code || '');
+        // Graceful fallback jika migrasi v2 belum di-push ke Supabase remote
+        if (code === '42703' || code === 'PGRST204' || msg.includes('column') || msg.includes('schema cache')) {
+          const { error: fallbackErr } = await supabase
+            .from('user_wellness')
+            .upsert(basePayload, { onConflict: 'user_id' });
+          if (fallbackErr) {
+            console.warn('Supabase syncUserWellness fallback error:', fallbackErr);
+          }
+        } else {
+          console.warn('Supabase syncUserWellness error:', error);
+        }
       }
     } catch (e) {
       console.warn('Catch syncUserWellness:', e);

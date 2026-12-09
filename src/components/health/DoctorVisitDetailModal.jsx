@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { X, Pencil, Trash2, CalendarClock, Receipt } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { maskMoney } from '../../utils/formatters';
@@ -19,14 +19,18 @@ const formatDateLong = (dateStr) => {
 
 export const DoctorVisitDetailModal = ({ visit, onClose, onEdit }) => {
   const { deleteDoctorVisit, isBalanceVisible } = useApp();
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (!visit) return null;
 
   const handleDelete = () => {
-    if (window.confirm('Hapus riwayat kunjungan ini? Transaksi biaya tertaut juga akan dihapus.')) {
-      deleteDoctorVisit(visit.id);
-      onClose();
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
     }
+    deleteDoctorVisit(visit.id);
+    setConfirmDelete(false);
+    onClose();
   };
 
   return (
@@ -104,16 +108,32 @@ export const DoctorVisitDetailModal = ({ visit, onClose, onEdit }) => {
             </div>
           )}
 
-          <div className="health-modal-actions">
-            <button type="button" className="health-btn-danger" onClick={handleDelete}>
-              <Trash2 size={14} />
-              <span>Hapus</span>
-            </button>
-            <button type="button" className="health-btn-submit" onClick={() => onEdit?.(visit)}>
-              <Pencil size={14} />
-              <span>Edit</span>
-            </button>
-          </div>
+          {confirmDelete ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '10px 12px', borderRadius: 12, background: '#FFF1F2', border: '1px solid #FECDD3' }}>
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: '#BE123C' }}>
+                Hapus riwayat ini beserta biaya tertaut?
+              </span>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button type="button" className="health-btn-cancel" style={{ padding: '6px 10px' }} onClick={() => setConfirmDelete(false)}>
+                  Batal
+                </button>
+                <button type="button" className="health-btn-danger" style={{ padding: '6px 10px' }} onClick={handleDelete}>
+                  Ya, Hapus
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="health-modal-actions">
+              <button type="button" className="health-btn-danger" onClick={handleDelete}>
+                <Trash2 size={14} />
+                <span>Hapus</span>
+              </button>
+              <button type="button" className="health-btn-submit" onClick={() => onEdit?.(visit)}>
+                <Pencil size={14} />
+                <span>Edit</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
