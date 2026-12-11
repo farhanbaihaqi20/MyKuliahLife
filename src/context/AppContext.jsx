@@ -298,12 +298,25 @@ export const AppProvider = ({ children }) => {
   const [quickAddType, setQuickAddType] = useState('transaction');
   const [quickAddCategory, setQuickAddCategory] = useState(null);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
+
+  // Dev-only preview hook (?onboarding=preview) — tree-shaken out in production builds
+  useEffect(() => {
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('onboarding') === 'preview') {
+        setIsGuestMode(true);
+        setIsOnboardingOpen(true);
+        setIsAuthLoading(false);
+      }
+    }
+  }, []);
   const [isResetPasswordModalOpen, setIsResetPasswordModalOpen] = useState(false);
   const [isCycleModalOpen, setIsCycleModalOpen] = useState(false);
 
   // Refs for native back-button history stack, modal-first close handling & race-free state sync
   const navRef = useRef(initialNav);
   const dataRef = useRef(data);
+  const loadedUserIdRef = useRef(null);
   const modalsRef = useRef({ isQuickAddOpen: false, isCycleModalOpen: false });
   const lastBackPressRef = useRef(0);
   const exitToastTimerRef = useRef(null);
@@ -584,6 +597,7 @@ export const AppProvider = ({ children }) => {
             setData(resolvedData);
             saveLocalData(resolvedData, currUser.id);
             setIsOnboardingOpen(false);
+            loadedUserIdRef.current = currUser.id;
           } else {
             // New user without cloud profile
             const cached = loadLocalData(currUser.id);
@@ -593,9 +607,11 @@ export const AppProvider = ({ children }) => {
               }
               setData(cached);
               setIsOnboardingOpen(false);
+              loadedUserIdRef.current = currUser.id;
             } else {
               setData(CLEAN_DATA);
               setIsOnboardingOpen(true);
+              loadedUserIdRef.current = currUser.id;
             }
           }
         } else {
@@ -621,8 +637,20 @@ export const AppProvider = ({ children }) => {
     // Listen to real-time auth changes
     const { data: authListener } = authService.onAuthStateChange(async (event, newSession) => {
       if (!mounted) return;
-      setSession(newSession);
       const newUser = newSession?.user || null;
+      const isFreshSignIn = Boolean(
+        newUser?.id &&
+        (event === 'SIGNED_IN' || event === 'USER_UPDATED') &&
+        loadedUserIdRef.current !== newUser.id
+      );
+
+      // Hold splash screen synchronously before committing session on fresh sign-in/email confirmation
+      // so new users go straight to Welcome Studio without flashing an empty dashboard!
+      if (isFreshSignIn) {
+        setIsAuthLoading(true);
+      }
+
+      setSession(newSession);
       setUser(newUser);
 
       if (event === 'PASSWORD_RECOVERY') {
@@ -639,41 +667,51 @@ export const AppProvider = ({ children }) => {
       }
 
       if (newUser && (event === 'SIGNED_IN' || event === 'USER_UPDATED')) {
-        setSyncStatus({
-          mode: 'online',
-          message: 'Tersinkron Aman ke Cloud',
-          lastSynced: new Date().toLocaleTimeString('id-ID')
-        });
+        try {
+          setSyncStatus({
+            mode: 'online',
+            message: 'Tersinkron Aman ke Cloud',
+            lastSynced: new Date().toLocaleTimeString('id-ID')
+          });
 
-        const rawCloudData = await dataSyncService.loadUserData(newUser.id);
-        const freshUser = await authService.getUser();
+          const rawCloudData = await dataSyncService.loadUserData(newUser.id);
+          const freshUser = await authService.getUser();
 
-        let cloudAvatar = rawCloudData?.profile?.avatarUrl || freshUser?.user_metadata?.avatar_url || newUser.user_metadata?.avatar_url || null;
-        if (!cloudAvatar) {
-          cloudAvatar = await storageService.checkAvatarExists(newUser.id);
-        }
-
-        if (cloudAvatar) {
-          saveLocalAvatar(cloudAvatar);
-        }
-
-        if (rawCloudData) {
-          const cached = loadLocalData(newUser.id);
-          const resolvedData = reconcileUserData(rawCloudData, cached, newUser.id);
-          if (cloudAvatar) {
-            resolvedData.profile = {
-              ...resolvedData.profile,
-              avatarUrl: cloudAvatar
-            };
+          let cloudAvatar = rawCloudData?.profile?.avatarUrl || freshUser?.user_metadata?.avatar_url || newUser.user_metadata?.avatar_url || null;
+          if (!cloudAvatar) {
+            cloudAvatar = await storageService.checkAvatarExists(newUser.id);
           }
-          setData(resolvedData);
-          saveLocalData(resolvedData, newUser.id);
-          setIsOnboardingOpen(false);
-        } else {
-          setData(CLEAN_DATA);
-          setIsOnboardingOpen(true);
+
+          if (cloudAvatar) {
+            saveLocalAvatar(cloudAvatar);
+          }
+
+          if (!mounted) return;
+
+          if (rawCloudData) {
+            const cached = loadLocalData(newUser.id);
+            const resolvedData = reconcileUserData(rawCloudData, cached, newUser.id);
+            if (cloudAvatar) {
+              resolvedData.profile = {
+                ...resolvedData.profile,
+                avatarUrl: cloudAvatar
+              };
+            }
+            setData(resolvedData);
+            saveLocalData(resolvedData, newUser.id);
+            setIsOnboardingOpen(false);
+          } else {
+            setData(CLEAN_DATA);
+            setIsOnboardingOpen(true);
+          }
+          loadedUserIdRef.current = newUser.id;
+        } finally {
+          if (mounted) {
+            setIsAuthLoading(false);
+          }
         }
       } else if (event === 'SIGNED_OUT') {
+        loadedUserIdRef.current = null;
         setSyncStatus({
           mode: 'offline',
           message: 'Telah Keluar Akun',
@@ -682,6 +720,7 @@ export const AppProvider = ({ children }) => {
         setData(CLEAN_DATA);
         setIsGuestMode(false);
         setIsOnboardingOpen(false);
+        setIsAuthLoading(false);
         saveLocalAvatar('');
       }
     });
@@ -858,12 +897,15 @@ export const AppProvider = ({ children }) => {
   const verifySignupOtp = async (email, token) => {
     try {
       const authData = await authService.verifyOtp(email, token, 'signup');
-      if (authData?.session) {
+      if (authData?.session && loadedUserIdRef.current !== authData.user?.id) {
+        // Show splash screen immediately so Dashboard never flashes before onboarding check finishes
+        setIsAuthLoading(true);
         setSession(authData.session);
         setUser(authData.user);
       }
       return { success: true, data: authData };
     } catch (err) {
+      setIsAuthLoading(false);
       return { success: false, error: err.message };
     }
   };
@@ -1237,21 +1279,34 @@ export const AppProvider = ({ children }) => {
   };
 
   const completeOnboarding = async ({ profile, startDayOfMonth, initialAccounts, initialBudget }) => {
-    const sem = Number(profile.semester) || 1;
+    const sem = Math.min(Math.max(Number(profile.semester) || 1, 1), 14);
+    const safeDay = Math.min(Math.max(Number(startDayOfMonth) || 1, 1), 28);
+    const safeBudget = Math.max(100000, Number(initialBudget) || 1500000);
+    const safeTargetGpa = Math.min(Math.max(Number(profile.targetGpa) || 3.80, 1.0), 4.0);
+    const cycleInfo = getFinancialCycle(safeDay, new Date());
+
+    const normalizedProfile = {
+      ...CLEAN_DATA.profile,
+      ...profile,
+      semester: sem,
+      targetGpa: safeTargetGpa,
+      primaryFocus: profile.primaryFocus || 'all'
+    };
+
     const newData = {
       ...CLEAN_DATA,
       activeSemester: sem,
       unlockedSemesters: [sem],
-      profile: {
-        ...CLEAN_DATA.profile,
-        ...profile,
-        semester: sem
-      },
+      profile: normalizedProfile,
       accounts: initialAccounts && initialAccounts.length > 0 ? initialAccounts : CLEAN_DATA.accounts,
       budget: {
         ...CLEAN_DATA.budget,
-        startDayOfMonth: Number(startDayOfMonth) || 1,
-        totalBudget: Number(initialBudget) || 1500000
+        startDayOfMonth: safeDay,
+        periodLabel: cycleInfo.label,
+        startDate: cycleInfo.startDate,
+        endDate: cycleInfo.endDate,
+        totalBudget: safeBudget,
+        categories: normalizeBudgetCategories(CLEAN_DATA.budget.categories, safeBudget)
       }
     };
     setData(newData);
@@ -1261,10 +1316,10 @@ export const AppProvider = ({ children }) => {
     if (user?.id) {
       try {
         await dataSyncService.initializeNewUser(user.id, {
-          profile,
-          startDayOfMonth,
-          initialAccounts,
-          initialBudget
+          profile: normalizedProfile,
+          startDayOfMonth: safeDay,
+          initialAccounts: newData.accounts,
+          initialBudget: safeBudget
         });
       } catch (err) {
         console.warn('Failed cloud user init, kept in local storage:', err);

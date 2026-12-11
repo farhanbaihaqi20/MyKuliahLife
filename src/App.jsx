@@ -28,9 +28,10 @@ import './styles/profile-redesign.css';
 import './styles/debt-redesign.css';
 import './styles/grades-redesign.css';
 import './styles/sehatku-standalone.css';
+import './styles/onboarding-redesign.css';
 
 const MainScreen = () => {
-  const { activeTab, setActiveTab, extrasSubtab, navigateTo, exitPromptVisible } = useApp();
+  const { activeTab, setActiveTab, extrasSubtab, navigateTo, exitPromptVisible, isOnboardingOpen } = useApp();
   const isDesktop = useIsDesktop();
   const isSehatKuStandalone = activeTab === 'extras' && extrasSubtab === 'health';
 
@@ -52,6 +53,11 @@ const MainScreen = () => {
     const timer = setTimeout(() => setFallbackDir(null), 240);
     return () => clearTimeout(timer);
   }, [fallbackDir]);
+
+  // Full-Screen Welcome Studio for New Users / Fresh Setup (zero background focus leak)
+  if (isOnboardingOpen) {
+    return <OnboardingModal />;
+  }
 
   if (isSehatKuStandalone) {
     return (

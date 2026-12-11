@@ -866,6 +866,7 @@ export const dataSyncService = {
         major: profile.major,
         activeSemester: profile.semester,
         unlockedSemesters: [profile.semester],
+        targetGpa: Number(profile.targetGpa) || 3.80,
         startDayOfMonth,
         monthlyBudget: initialBudget
       });

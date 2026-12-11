@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { Eye, EyeOff, Lock, Mail, User, ArrowRight, Sparkles, ShieldCheck, Compass, CheckCircle2, AlertCircle, ArrowLeft, KeyRound } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, User, ArrowRight, Sparkles, ShieldCheck, Compass, CheckCircle2, AlertCircle, ArrowLeft, KeyRound, Wallet, GraduationCap, HeartPulse } from 'lucide-react';
 import GoogleIcon from '../components/auth/GoogleIcon';
 import { validateStrongPassword, formatAuthError, isValidEmail, sanitizeText } from '../utils/security';
 
@@ -354,21 +354,27 @@ export const AuthView = () => {
 
           <div className="auth-showcase-pillars">
             <div className="auth-pillar-card">
-              <div className="auth-pillar-emoji">💳</div>
+              <div className="auth-pillar-icon is-finance">
+                <Wallet size={19} strokeWidth={2.2} />
+              </div>
               <div>
                 <strong>Keuangan &amp; Laporan Cerdas</strong>
                 <span>Multi-dompet, budget harian, laporan grafik, tagihan &amp; target nabung.</span>
               </div>
             </div>
             <div className="auth-pillar-card">
-              <div className="auth-pillar-emoji">🎓</div>
+              <div className="auth-pillar-icon is-academic">
+                <GraduationCap size={19} strokeWidth={2.2} />
+              </div>
               <div>
                 <strong>Akademik &amp; Rekap IPK</strong>
                 <span>Jadwal mingguan, deadline tugas, presensi 75%, catatan, dan tren IPS.</span>
               </div>
             </div>
             <div className="auth-pillar-card">
-              <div className="auth-pillar-emoji">🩺</div>
+              <div className="auth-pillar-icon is-health">
+                <HeartPulse size={19} strokeWidth={2.2} />
+              </div>
               <div>
                 <strong>Utilitas Harian &amp; SehatKu</strong>
                 <span>Utang &amp; piutang, tangki BBM Pertamina live, obat, air, tidur &amp; mood.</span>
