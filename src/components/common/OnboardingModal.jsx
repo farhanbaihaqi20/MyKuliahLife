@@ -516,7 +516,17 @@ export const OnboardingModal = () => {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setShowExtendedSem((prev) => !prev)}
+                      onClick={() => {
+                        setShowExtendedSem((prev) => {
+                          const next = !prev;
+                          if (next && scrollBodyRef.current) {
+                            requestAnimationFrame(() => {
+                              scrollBodyRef.current?.scrollBy({ top: 140, behavior: 'smooth' });
+                            });
+                          }
+                          return next;
+                        });
+                      }}
                       style={{
                         alignSelf: 'flex-start',
                         border: 'none',
