@@ -17,6 +17,7 @@ import {
   Award,
   HandCoins,
   Fuel,
+  Wrench,
   HeartPulse,
   LayoutGrid,
   Plus,
@@ -41,6 +42,7 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
     setQuickAddType,
     activeSemester,
     activeDebtsCount,
+    maintenanceAlertCount,
     activeMedications,
     todayVitality,
     localAvatar,
@@ -84,6 +86,13 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
   const extrasItems = [
     { id: 'debt', label: 'Utang & Piutang', icon: HandCoins, badge: activeDebtsCount > 0 ? activeDebtsCount : null },
     { id: 'fuel', label: 'BBM & Kendaraan', icon: Fuel },
+    {
+      id: 'maintenance',
+      label: 'Servis & Oli',
+      icon: Wrench,
+      badge: maintenanceAlertCount > 0 ? maintenanceAlertCount : null,
+      badgeAlert: maintenanceAlertCount > 0
+    },
     { id: 'health', label: 'SehatKu App', icon: HeartPulse, isSehatKu: true, badge: (activeMedications || []).length > 0 ? `${activeMedications.length} obat` : (todayVitality?.score > 0 ? `${todayVitality.score}` : 'App') },
     { id: 'menu', label: 'Semua Utilitas', icon: LayoutGrid }
   ];
@@ -307,11 +316,14 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
                   title={item.label}
                 >
                   <Icon size={17} className="desktop-nav-icon" />
+                  {collapsed && item.badgeAlert && <span className="desktop-nav-dot-alert" />}
                   {!collapsed && (
                     <>
                       <span className="desktop-nav-text">{item.label}</span>
                       {item.badge !== null && item.badge !== undefined && (
-                        <span className="desktop-nav-badge">{item.badge}</span>
+                        <span className={`desktop-nav-badge ${item.badgeAlert ? 'alert' : ''}`}>
+                          {item.badge}
+                        </span>
                       )}
                     </>
                   )}

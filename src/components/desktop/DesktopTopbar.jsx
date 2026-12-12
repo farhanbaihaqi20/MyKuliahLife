@@ -30,6 +30,7 @@ const EXTRAS_LABELS = {
   menu: 'Semua Utilitas',
   debt: 'Utang & Piutang',
   fuel: 'BBM & Kendaraan',
+  maintenance: 'Servis & Ganti Oli',
   health: 'SehatKu & Wellness'
 };
 

@@ -8,6 +8,7 @@ import {
   MapPin,
   RefreshCw,
   Fuel,
+  Wrench,
   Zap,
   ArrowUpRight
 } from 'lucide-react';
@@ -27,7 +28,14 @@ const FUEL_META = {
 };
 
 export const FuelDashboard = ({ onBack }) => {
-  const { fuelLogs = [], fuelSettings = {}, fetchFuelPrices, isBalanceVisible = true } = useApp();
+  const {
+    fuelLogs = [],
+    fuelSettings = {},
+    fetchFuelPrices,
+    isBalanceVisible = true,
+    setExtrasSubtab,
+    maintenanceAlertCount = 0
+  } = useApp();
 
   const [mobileTab, setMobileTab] = useState('efficiency'); // 'efficiency' | 'history'
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
@@ -182,15 +190,40 @@ export const FuelDashboard = ({ onBack }) => {
           </button>
         </div>
 
-        <button
-          type="button"
-          className="btn-fuel-icon-action"
-          onClick={() => handleOpenSettings('motor')}
-          aria-label="Pengaturan motor dan bensin"
-          title="Pengaturan Motor & Harga"
-        >
-          <Settings size={17} />
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <button
+            type="button"
+            className="btn-fuel-icon-action"
+            onClick={() => setExtrasSubtab('maintenance')}
+            aria-label="Buka Servis & Ganti Oli"
+            title="Servis & Ganti Oli"
+            style={{ position: 'relative' }}
+          >
+            <Wrench size={16} />
+            {maintenanceAlertCount > 0 && (
+              <span
+                style={{
+                  position: 'absolute',
+                  top: 5,
+                  right: 5,
+                  width: 8,
+                  height: 8,
+                  borderRadius: 999,
+                  background: '#EF4444'
+                }}
+              />
+            )}
+          </button>
+          <button
+            type="button"
+            className="btn-fuel-icon-action"
+            onClick={() => handleOpenSettings('motor')}
+            aria-label="Pengaturan motor dan bensin"
+            title="Pengaturan Motor & Harga"
+          >
+            <Settings size={17} />
+          </button>
+        </div>
       </div>
 
       {/* Desktop Contextual Header (>= 1024px) */}
@@ -203,6 +236,34 @@ export const FuelDashboard = ({ onBack }) => {
           </p>
         </div>
         <div className="fn-desktop-header-actions">
+          <button
+            type="button"
+            className="fn-outline-btn"
+            onClick={() => setExtrasSubtab('maintenance')}
+            title="Cek jadwal servis & ganti oli motor"
+          >
+            <Wrench size={14} />
+            <span>Servis &amp; Oli</span>
+            {maintenanceAlertCount > 0 && (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minWidth: 18,
+                  height: 18,
+                  padding: '0 5px',
+                  borderRadius: 999,
+                  background: '#EF4444',
+                  color: '#FFFFFF',
+                  fontSize: 11,
+                  fontWeight: 800
+                }}
+              >
+                {maintenanceAlertCount}
+              </span>
+            )}
+          </button>
           <button
             type="button"
             className="fn-outline-btn"

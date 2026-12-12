@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { ChevronRight, Clock, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import FuelDashboard from '../components/extras/FuelDashboard';
+import MaintenanceDashboard from '../components/extras/MaintenanceDashboard';
 import DebtDashboard from '../components/extras/DebtDashboard';
 import HealthDashboard from '../components/health/HealthDashboard';
 
@@ -18,6 +19,7 @@ export const ExtrasView = () => {
     setExtrasSubtab,
     debts = [],
     fuelSettings = {},
+    maintenanceOverview = null,
     activeMedications = []
   } = useApp();
 
@@ -44,6 +46,10 @@ export const ExtrasView = () => {
 
   if (extrasSubtab === 'fuel') {
     return <FuelDashboard onBack={() => setExtrasSubtab('menu')} />;
+  }
+
+  if (extrasSubtab === 'maintenance') {
+    return <MaintenanceDashboard onBack={() => setExtrasSubtab('menu')} />;
   }
 
   if (extrasSubtab === 'debt') {
@@ -74,6 +80,20 @@ export const ExtrasView = () => {
       onClick: () => setExtrasSubtab('fuel')
     },
     {
+      id: 'maintenance',
+      title: 'Servis & Ganti Oli',
+      shortTitle: 'Servis & Oli',
+      desc: 'Pengingat berkala ganti oli mesin, oli gardan, dan servis motor berbasis KM & waktu.',
+      micro:
+        maintenanceOverview?.alertCount > 0
+          ? `${maintenanceOverview.alertCount} perlu servis`
+          : maintenanceOverview?.healthScore !== null && maintenanceOverview?.healthScore !== undefined
+          ? `Prima ${maintenanceOverview.healthScore}%`
+          : 'Atur Jadwal',
+      iconImg: iconMaintenance,
+      onClick: () => setExtrasSubtab('maintenance')
+    },
+    {
       id: 'health',
       title: 'SehatKu',
       shortTitle: 'SehatKu',
@@ -85,13 +105,6 @@ export const ExtrasView = () => {
   ];
 
   const upcomingFeatures = [
-    {
-      id: 'maintenance',
-      title: 'Servis & Ganti Oli',
-      shortTitle: 'Servis & Oli',
-      desc: 'Pengingat berkala ganti oli mesin, oli gardan, dan servis motor.',
-      iconImg: iconMaintenance
-    },
     {
       id: 'splitbill',
       title: 'Kalkulator Split Bill',

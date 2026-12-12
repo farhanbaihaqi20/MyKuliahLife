@@ -100,6 +100,8 @@ export const loadLocalData = (userId = null) => {
         bills: Array.isArray(parsed.bills) ? parsed.bills : [],
         savingsTargets: Array.isArray(parsed.savingsTargets) ? parsed.savingsTargets : [],
         debts: Array.isArray(parsed.debts) ? parsed.debts : [],
+        maintenanceSchedules: Array.isArray(parsed.maintenanceSchedules) ? parsed.maintenanceSchedules : [],
+        maintenanceLogs: Array.isArray(parsed.maintenanceLogs) ? parsed.maintenanceLogs : [],
         doctorVisits: Array.isArray(parsed.doctorVisits) ? parsed.doctorVisits : [],
         medications: Array.isArray(parsed.medications) ? parsed.medications : [],
         waterIntakeLogs: Array.isArray(parsed.waterIntakeLogs) ? parsed.waterIntakeLogs : [],

@@ -12,6 +12,7 @@ import {
   normalizeCategoryName
 } from '../constants/initialData';
 import { calculateVitalityScore, calculateWellnessStreak } from '../utils/wellnessAnalytics';
+import { computeMaintenanceOverview, buildEffectiveSchedules } from '../utils/maintenanceHelpers';
 import { getFinancialCycle } from '../utils/dateCycle';
 import { sanitizeSlug, sanitizeImageUrl } from '../utils/security';
 import { getLocalDateString, getRelativeDateInfo } from '../utils/formatters';
@@ -164,6 +165,29 @@ const reconcileUserData = (cloudData, cached, userId) => {
   }
   if (!cloudData.fuelSettings && cached.fuelSettings) {
     cloudData.fuelSettings = cached.fuelSettings;
+  }
+
+  // 5b. Reconcile Maintenance (Servis & Oli)
+  if ((!cloudData.maintenanceSchedules || cloudData.maintenanceSchedules.length === 0) && cached?.maintenanceSchedules?.length > 0) {
+    cloudData.maintenanceSchedules = cached.maintenanceSchedules;
+    if (userId) {
+      cached.maintenanceSchedules.forEach(ms => {
+        cloudService.upsertMaintenanceSchedule(userId, ms).catch(err => console.warn('Sync cached maintenance schedule error:', err));
+      });
+    }
+  } else if (!cloudData.maintenanceSchedules) {
+    cloudData.maintenanceSchedules = cached?.maintenanceSchedules || [];
+  }
+
+  if ((!cloudData.maintenanceLogs || cloudData.maintenanceLogs.length === 0) && cached?.maintenanceLogs?.length > 0) {
+    cloudData.maintenanceLogs = cached.maintenanceLogs;
+    if (userId) {
+      cached.maintenanceLogs.forEach(ml => {
+        cloudService.insertMaintenanceLog(userId, ml).catch(err => console.warn('Sync cached maintenance log error:', err));
+      });
+    }
+  } else if (!cloudData.maintenanceLogs) {
+    cloudData.maintenanceLogs = cached?.maintenanceLogs || [];
   }
 
   // 6. Reconcile Debts
@@ -1420,6 +1444,16 @@ export const AppProvider = ({ children }) => {
   const activeDebtsCount = useMemo(() => {
     return (data.debts || []).filter(d => d.status === 'active').length;
   }, [data.debts]);
+
+  const maintenanceOverview = useMemo(() => {
+    return computeMaintenanceOverview(
+      data.maintenanceSchedules || [],
+      data.maintenanceLogs || [],
+      data.fuelSettings || {}
+    );
+  }, [data.maintenanceSchedules, data.maintenanceLogs, data.fuelSettings]);
+
+  const maintenanceAlertCount = maintenanceOverview.alertCount;
 
   // --- SEHATKU (HEALTH) COMPUTED ---
   const activeMedications = useMemo(() => {
@@ -2898,6 +2932,379 @@ export const AppProvider = ({ children }) => {
     }
   };
 
+  // --- SERVIS & GANTI OLI (MAINTENANCE TRACKER) CRUD ---
+  const quickUpdateOdometer = (newOdoValue) => {
+    const num = Number(newOdoValue);
+    if (Number.isNaN(num) || num < 0) return null;
+    return updateFuelSettings({ currentOdometer: Math.round(num) });
+  };
+
+  const saveMaintenanceSchedule = async (scheduleInput) => {
+    const motorType = data.fuelSettings?.motorType || 'Matic';
+    const effectiveList = buildEffectiveSchedules(data.maintenanceSchedules || [], motorType);
+    const existing = effectiveList.find(s => s.componentKey === scheduleInput.componentKey);
+
+    const componentKey =
+      scheduleInput.componentKey ||
+      `custom_${String(scheduleInput.label || 'item')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_|_$/g, '')}_${Date.now().toString(36)}`;
+
+    const savedSchedule = {
+      id: existing?.id || scheduleInput.id || generateUUID(),
+      componentKey,
+      label: (scheduleInput.label || existing?.label || 'Komponen Servis').trim(),
+      category: scheduleInput.category || existing?.category || 'other',
+      intervalKm: Math.max(0, Number(scheduleInput.intervalKm ?? existing?.intervalKm ?? 0)),
+      intervalMonths: Math.max(0, Number(scheduleInput.intervalMonths ?? existing?.intervalMonths ?? 0)),
+      lastServiceKm:
+        scheduleInput.lastServiceKm !== undefined
+          ? scheduleInput.lastServiceKm !== null && scheduleInput.lastServiceKm !== ''
+            ? Number(scheduleInput.lastServiceKm)
+            : null
+          : existing?.lastServiceKm ?? null,
+      lastServiceDate:
+        scheduleInput.lastServiceDate !== undefined
+          ? scheduleInput.lastServiceDate || null
+          : existing?.lastServiceDate || null,
+      lastBrand:
+        scheduleInput.lastBrand !== undefined
+          ? String(scheduleInput.lastBrand || '').trim()
+          : existing?.lastBrand || '',
+      estimatedCost: Math.max(0, Number(scheduleInput.estimatedCost ?? existing?.estimatedCost ?? 0)),
+      tip: scheduleInput.tip !== undefined ? scheduleInput.tip : existing?.tip || '',
+      isActive: scheduleInput.isActive !== undefined ? Boolean(scheduleInput.isActive) : existing ? existing.isActive !== false : true,
+      isCustom: scheduleInput.isCustom !== undefined ? Boolean(scheduleInput.isCustom) : Boolean(existing?.isCustom)
+    };
+
+    setData(prev => {
+      const currList = Array.isArray(prev.maintenanceSchedules) ? prev.maintenanceSchedules : [];
+      const existsIdx = currList.findIndex(s => s.componentKey === componentKey);
+      const nextSchedules =
+        existsIdx >= 0
+          ? currList.map((s, idx) => (idx === existsIdx ? savedSchedule : s))
+          : [...currList, savedSchedule];
+
+      const nextData = {
+        ...prev,
+        maintenanceSchedules: nextSchedules
+      };
+      if (!isAuthLoading) {
+        saveLocalData(nextData, user?.id);
+      }
+      return nextData;
+    });
+
+    if (user?.id) {
+      cloudService.upsertMaintenanceSchedule(user.id, savedSchedule);
+      setSyncStatus({
+        mode: 'online',
+        message: 'Tersinkron Aman ke Cloud',
+        lastSynced: new Date().toLocaleTimeString('id-ID')
+      });
+    }
+
+    return savedSchedule;
+  };
+
+  const deleteMaintenanceSchedule = async (componentKey) => {
+    if (!componentKey) return;
+    setData(prev => {
+      const nextSchedules = (prev.maintenanceSchedules || []).filter(
+        s => s.componentKey !== componentKey
+      );
+      const nextData = {
+        ...prev,
+        maintenanceSchedules: nextSchedules
+      };
+      if (!isAuthLoading) {
+        saveLocalData(nextData, user?.id);
+      }
+      return nextData;
+    });
+
+    if (user?.id) {
+      cloudService.deleteMaintenanceSchedule(user.id, componentKey);
+    }
+  };
+
+  const addMaintenanceLog = async (logData, syncTransaction = true) => {
+    const logId = generateUUID();
+    const dateStr = logData.date || getLocalDateString();
+    const totalCost = Math.max(0, Number(logData.totalCost) || 0);
+    const odometerVal =
+      logData.odometer !== undefined && logData.odometer !== null && logData.odometer !== ''
+        ? Math.max(0, Math.round(Number(logData.odometer)))
+        : null;
+    const items = Array.isArray(logData.items) ? logData.items : [];
+    const workshopName = (logData.workshopName || '').trim() || 'Bengkel Motor';
+    const oilBrand = (logData.oilBrand || '').trim();
+    const note = (logData.note || '').trim();
+    const accountName = logData.accountName || data.accounts?.[0]?.name || 'Tunai';
+
+    let createdTx = null;
+    if (syncTransaction && totalCost > 0) {
+      const itemLabels = items.map(it => it.label).filter(Boolean).join(', ');
+      const odoText = odometerVal !== null ? ` | Odo: ${odometerVal.toLocaleString('id-ID')} km` : '';
+      const brandText = oilBrand ? ` (${oilBrand})` : '';
+      createdTx = await addTransaction({
+        type: 'expense',
+        category: 'Transport & Bensin',
+        amount: totalCost,
+        accountName,
+        merchant: workshopName,
+        note: `🔧 Servis: ${itemLabels || 'Perawatan Motor'}${brandText}${odoText}`,
+        icon: '🔧',
+        date: dateStr
+      });
+    }
+
+    const newLog = {
+      id: logId,
+      date: dateStr,
+      odometer: odometerVal,
+      items,
+      totalCost,
+      workshopName,
+      oilBrand,
+      note,
+      accountName: createdTx ? accountName : null,
+      transactionId: createdTx?.id || null,
+      createdAt: new Date().toISOString()
+    };
+
+    const currSettings = data.fuelSettings || {
+      motorName: 'Motor Saya',
+      motorType: 'Matic',
+      tankCapacity: 4.2,
+      currentTankLevel: 50,
+      currentOdometer: 0,
+      provinceSlug: 'jawa-timur',
+      provinceName: 'Jawa Timur',
+      lastPriceSync: null,
+      fuelPrices: DEFAULT_FUEL_PRICES
+    };
+
+    const shouldBumpOdo = odometerVal !== null && odometerVal > (Number(currSettings.currentOdometer) || 0);
+    const updatedFuelSettings = shouldBumpOdo
+      ? { ...currSettings, currentOdometer: odometerVal }
+      : currSettings;
+
+    const motorType = currSettings.motorType || 'Matic';
+    const effectiveList = buildEffectiveSchedules(data.maintenanceSchedules || [], motorType);
+    const effectiveMap = new Map(effectiveList.map(s => [s.componentKey, s]));
+    const schedulesToUpsert = [];
+
+    setData(prev => {
+      const currSchedules = Array.isArray(prev.maintenanceSchedules) ? [...prev.maintenanceSchedules] : [];
+
+      items.forEach(item => {
+        if (!item?.componentKey) return;
+        const base =
+          currSchedules.find(s => s.componentKey === item.componentKey) ||
+          effectiveMap.get(item.componentKey);
+        if (!base) return;
+
+        const isNewerDate =
+          !base.lastServiceDate || String(dateStr) >= String(base.lastServiceDate);
+        const isNewerKm =
+          odometerVal === null ||
+          base.lastServiceKm === null ||
+          base.lastServiceKm === undefined ||
+          odometerVal >= Number(base.lastServiceKm);
+
+        if (isNewerDate && isNewerKm) {
+          const updatedSched = {
+            ...base,
+            id: base.id || generateUUID(),
+            lastServiceDate: dateStr,
+            lastServiceKm: odometerVal !== null ? odometerVal : base.lastServiceKm,
+            lastBrand:
+              item.brand ||
+              (item.componentKey === 'oil_engine' || item.componentKey === 'oil_gear' ? oilBrand : '') ||
+              base.lastBrand ||
+              '',
+            isActive: true
+          };
+          const idx = currSchedules.findIndex(s => s.componentKey === item.componentKey);
+          if (idx >= 0) {
+            currSchedules[idx] = updatedSched;
+          } else {
+            currSchedules.push(updatedSched);
+          }
+          schedulesToUpsert.push(updatedSched);
+        }
+      });
+
+      const nextData = {
+        ...prev,
+        maintenanceLogs: [newLog, ...(prev.maintenanceLogs || [])],
+        maintenanceSchedules: currSchedules,
+        fuelSettings: updatedFuelSettings
+      };
+      if (!isAuthLoading) {
+        saveLocalData(nextData, user?.id);
+      }
+      return nextData;
+    });
+
+    if (user?.id) {
+      cloudService.insertMaintenanceLog(user.id, newLog);
+      schedulesToUpsert.forEach(s => {
+        cloudService.upsertMaintenanceSchedule(user.id, s);
+      });
+      if (shouldBumpOdo) {
+        cloudService.upsertFuelSettings(user.id, updatedFuelSettings);
+      }
+      setSyncStatus({
+        mode: 'online',
+        message: 'Tersinkron Aman ke Cloud',
+        lastSynced: new Date().toLocaleTimeString('id-ID')
+      });
+    }
+
+    return newLog;
+  };
+
+  const updateMaintenanceLog = async (logId, updatedData, syncTransaction = true) => {
+    const oldLog = (data.maintenanceLogs || []).find(l => l.id === logId);
+    if (!oldLog) return null;
+
+    const dateStr = updatedData.date || oldLog.date || getLocalDateString();
+    const totalCost = Math.max(0, Number(updatedData.totalCost) || 0);
+    const odometerVal =
+      updatedData.odometer !== undefined && updatedData.odometer !== null && updatedData.odometer !== ''
+        ? Math.max(0, Math.round(Number(updatedData.odometer)))
+        : null;
+    const items = Array.isArray(updatedData.items) ? updatedData.items : oldLog.items || [];
+    const workshopName = (updatedData.workshopName || '').trim() || 'Bengkel Motor';
+    const oilBrand = (updatedData.oilBrand || '').trim();
+    const note = (updatedData.note || '').trim();
+    const targetAccountName = updatedData.accountName || oldLog.accountName || data.accounts?.[0]?.name || 'Tunai';
+
+    let nextTxId = oldLog.transactionId || null;
+    let nextAccountName = oldLog.accountName || null;
+
+    const itemLabels = items.map(it => it.label).filter(Boolean).join(', ');
+    const odoText = odometerVal !== null ? ` | Odo: ${odometerVal.toLocaleString('id-ID')} km` : '';
+    const brandText = oilBrand ? ` (${oilBrand})` : '';
+    const txNote = `🔧 Servis: ${itemLabels || 'Perawatan Motor'}${brandText}${odoText}`;
+
+    if (syncTransaction && totalCost > 0) {
+      const existingTx = nextTxId
+        ? (data.transactions || []).find(t => String(t.id) === String(nextTxId))
+        : null;
+
+      if (existingTx) {
+        await editTransaction(existingTx.id, {
+          amount: totalCost,
+          accountName: targetAccountName,
+          merchant: workshopName,
+          note: txNote,
+          date: dateStr
+        });
+        nextTxId = existingTx.id;
+        nextAccountName = targetAccountName;
+      } else {
+        const newTx = await addTransaction({
+          type: 'expense',
+          category: 'Transport & Bensin',
+          amount: totalCost,
+          accountName: targetAccountName,
+          merchant: workshopName,
+          note: txNote,
+          icon: '🔧',
+          date: dateStr
+        });
+        if (newTx?.id) {
+          nextTxId = newTx.id;
+          nextAccountName = targetAccountName;
+        }
+      }
+    } else if (!syncTransaction && nextTxId) {
+      await deleteTransaction(nextTxId, true);
+      nextTxId = null;
+      nextAccountName = null;
+    }
+
+    const savedLog = {
+      ...oldLog,
+      date: dateStr,
+      odometer: odometerVal,
+      items,
+      totalCost,
+      workshopName,
+      oilBrand,
+      note,
+      accountName: nextAccountName,
+      transactionId: nextTxId
+    };
+
+    const currSettings = data.fuelSettings || {};
+    const shouldBumpOdo = odometerVal !== null && odometerVal > (Number(currSettings.currentOdometer) || 0);
+    const updatedFuelSettings = shouldBumpOdo
+      ? { ...currSettings, currentOdometer: odometerVal }
+      : currSettings;
+
+    setData(prev => {
+      const nextLogs = (prev.maintenanceLogs || []).map(l => (l.id === logId ? savedLog : l));
+      const nextData = {
+        ...prev,
+        maintenanceLogs: nextLogs,
+        fuelSettings: updatedFuelSettings
+      };
+      if (!isAuthLoading) {
+        saveLocalData(nextData, user?.id);
+      }
+      return nextData;
+    });
+
+    if (user?.id) {
+      await cloudService.updateMaintenanceLog(user.id, logId, savedLog);
+      if (shouldBumpOdo) {
+        await cloudService.upsertFuelSettings(user.id, updatedFuelSettings);
+      }
+      setSyncStatus({
+        mode: 'online',
+        message: 'Tersinkron Aman ke Cloud',
+        lastSynced: new Date().toLocaleTimeString('id-ID')
+      });
+    }
+
+    return savedLog;
+  };
+
+  const deleteMaintenanceLog = async (logId, deleteLinkedTx = true) => {
+    const targetLog = (data.maintenanceLogs || []).find(l => l.id === logId);
+    const linkedTxId = deleteLinkedTx && targetLog?.transactionId ? targetLog.transactionId : null;
+
+    setData(prev => {
+      const nextLogs = (prev.maintenanceLogs || []).filter(l => l.id !== logId);
+      const nextData = {
+        ...prev,
+        maintenanceLogs: nextLogs
+      };
+      if (!isAuthLoading) {
+        saveLocalData(nextData, user?.id);
+      }
+      return nextData;
+    });
+
+    if (linkedTxId) {
+      await deleteTransaction(linkedTxId, true);
+    }
+
+    if (user?.id) {
+      await cloudService.deleteMaintenanceLog(user.id, logId);
+      setSyncStatus({
+        mode: 'online',
+        message: 'Tersinkron Aman ke Cloud',
+        lastSynced: new Date().toLocaleTimeString('id-ID')
+      });
+    }
+  };
+
   // --- SEHATKU (HEALTH) CRUD ---
   const addDoctorVisit = async (visit) => {
     const visitId = visit.id || generateUUID();
@@ -4057,6 +4464,17 @@ export const AppProvider = ({ children }) => {
         findLinkedTransaction,
         updateFuelSettings,
         fetchFuelPrices,
+        // Servis & Ganti Oli (Maintenance Tracker)
+        maintenanceSchedules: data.maintenanceSchedules || [],
+        maintenanceLogs: data.maintenanceLogs || [],
+        maintenanceOverview,
+        maintenanceAlertCount,
+        addMaintenanceLog,
+        updateMaintenanceLog,
+        deleteMaintenanceLog,
+        saveMaintenanceSchedule,
+        deleteMaintenanceSchedule,
+        quickUpdateOdometer,
         // SehatKu (Health)
         doctorVisits: data.doctorVisits || [],
         medications: data.medications || [],

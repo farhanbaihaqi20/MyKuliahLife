@@ -589,7 +589,9 @@ export const dataSyncService = {
         debtsRes,
         doctorVisitsRes,
         medicationsRes,
-        wellnessRes
+        wellnessRes,
+        maintenanceSchedulesRes,
+        maintenanceLogsRes
       ] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
         supabase.from('accounts').select('*').eq('user_id', userId).order('created_at', { ascending: true }),
@@ -605,7 +607,9 @@ export const dataSyncService = {
         supabase.from('debts').select('*').eq('user_id', userId).order('created_date', { ascending: false }).then(r => r, () => ({ data: [] })),
         supabase.from('doctor_visits').select('*').eq('user_id', userId).order('visit_date', { ascending: false }).then(r => r, () => ({ data: [] })),
         supabase.from('medications').select('*').eq('user_id', userId).order('created_at', { ascending: false }).then(r => r, () => ({ data: [] })),
-        supabase.from('user_wellness').select('*').eq('user_id', userId).maybeSingle().then(r => r, () => ({ data: null }))
+        supabase.from('user_wellness').select('*').eq('user_id', userId).maybeSingle().then(r => r, () => ({ data: null })),
+        supabase.from('maintenance_schedules').select('*').eq('user_id', userId).order('created_at', { ascending: true }).then(r => r, () => ({ data: [] })),
+        supabase.from('maintenance_logs').select('*').eq('user_id', userId).order('date', { ascending: false }).then(r => r, () => ({ data: [] }))
       ]);
 
       if (!profileRes.data) {
@@ -847,7 +851,35 @@ export const dataSyncService = {
         focusBreathLogs: Array.isArray(wellnessRes?.data?.focus_breath_logs) ? wellnessRes.data.focus_breath_logs : [],
         wellnessPreferences: (wellnessRes?.data?.wellness_preferences && typeof wellnessRes.data.wellness_preferences === 'object')
           ? wellnessRes.data.wellness_preferences
-          : {}
+          : {},
+        maintenanceSchedules: (maintenanceSchedulesRes?.data || []).map(ms => ({
+          id: ms.id,
+          componentKey: ms.component_key,
+          label: ms.label,
+          category: ms.category || 'fluid',
+          intervalKm: Number(ms.interval_km) || 0,
+          intervalMonths: Number(ms.interval_months) || 0,
+          lastServiceKm: ms.last_service_km !== null && ms.last_service_km !== undefined ? Number(ms.last_service_km) : null,
+          lastServiceDate: ms.last_service_date || null,
+          lastBrand: ms.last_brand || '',
+          estimatedCost: Number(ms.estimated_cost) || 0,
+          tip: ms.tip || '',
+          isActive: ms.is_active !== false,
+          isCustom: Boolean(ms.is_custom)
+        })),
+        maintenanceLogs: (maintenanceLogsRes?.data || []).map(ml => ({
+          id: ml.id,
+          date: ml.date,
+          odometer: ml.odometer !== null && ml.odometer !== undefined ? Number(ml.odometer) : null,
+          items: Array.isArray(ml.items) ? ml.items : [],
+          totalCost: Number(ml.total_cost) || 0,
+          workshopName: ml.workshop_name || '',
+          oilBrand: ml.oil_brand || '',
+          note: ml.note || '',
+          accountName: ml.account_name || null,
+          transactionId: ml.transaction_id || null,
+          createdAt: ml.created_at || null
+        }))
       };
     } catch (err) {
       console.error('Failed to load user data from Supabase:', err);
@@ -1902,6 +1934,131 @@ export const cloudService = {
       }
     } catch (e) {
       console.warn('Catch syncUserWellness:', e);
+    }
+  },
+
+  // =========================================================================
+  // SERVIS & GANTI OLI (MAINTENANCE SCHEDULES & LOGS)
+  // =========================================================================
+  async upsertMaintenanceSchedule(userId, schedule) {
+    if (!isSupabaseConfigured() || !supabase || !userId || !schedule?.componentKey) return;
+    try {
+      const payload = {
+        user_id: userId,
+        component_key: schedule.componentKey,
+        label: schedule.label || schedule.componentKey,
+        category: schedule.category || 'fluid',
+        interval_km: Number(schedule.intervalKm) || 0,
+        interval_months: Number(schedule.intervalMonths) || 0,
+        last_service_km: schedule.lastServiceKm !== null && schedule.lastServiceKm !== undefined && schedule.lastServiceKm !== ''
+          ? Number(schedule.lastServiceKm)
+          : null,
+        last_service_date: schedule.lastServiceDate || null,
+        last_brand: schedule.lastBrand || '',
+        estimated_cost: Number(schedule.estimatedCost) || 0,
+        tip: schedule.tip || '',
+        is_active: schedule.isActive !== false,
+        is_custom: Boolean(schedule.isCustom),
+        updated_at: new Date().toISOString()
+      };
+      if (schedule.id) payload.id = schedule.id;
+
+      const { error } = await supabase
+        .from('maintenance_schedules')
+        .upsert(payload, { onConflict: 'user_id,component_key' });
+      if (error && error.code !== '42P01' && error.code !== 'PGRST205') {
+        console.warn('Cloud upsert maintenance schedule error:', error);
+      }
+    } catch (e) {
+      console.warn('Catch upsertMaintenanceSchedule:', e);
+    }
+  },
+
+  async deleteMaintenanceSchedule(userId, componentKey) {
+    if (!isSupabaseConfigured() || !supabase || !userId || !componentKey) return;
+    try {
+      const { error } = await supabase
+        .from('maintenance_schedules')
+        .delete()
+        .eq('user_id', userId)
+        .eq('component_key', componentKey);
+      if (error && error.code !== '42P01' && error.code !== 'PGRST205') {
+        console.warn('Cloud delete maintenance schedule error:', error);
+      }
+    } catch (e) {
+      console.warn('Catch deleteMaintenanceSchedule:', e);
+    }
+  },
+
+  async insertMaintenanceLog(userId, log) {
+    if (!isSupabaseConfigured() || !supabase || !userId || !log?.id) return;
+    try {
+      const payload = {
+        id: log.id,
+        user_id: userId,
+        date: log.date || getLocalDateString(),
+        odometer: log.odometer !== null && log.odometer !== undefined && log.odometer !== ''
+          ? Number(log.odometer)
+          : null,
+        items: Array.isArray(log.items) ? log.items : [],
+        total_cost: Number(log.totalCost) || 0,
+        workshop_name: log.workshopName || '',
+        oil_brand: log.oilBrand || '',
+        note: log.note || '',
+        account_name: log.accountName || null,
+        transaction_id: log.transactionId || null
+      };
+      const { error } = await supabase.from('maintenance_logs').insert(payload);
+      if (error && error.code !== '42P01' && error.code !== 'PGRST205') {
+        console.warn('Cloud insert maintenance log error:', error);
+      }
+    } catch (e) {
+      console.warn('Catch insertMaintenanceLog:', e);
+    }
+  },
+
+  async updateMaintenanceLog(userId, logId, log) {
+    if (!isSupabaseConfigured() || !supabase || !logId) return;
+    try {
+      const payload = {
+        updated_at: new Date().toISOString()
+      };
+      if (log.date !== undefined) payload.date = log.date;
+      if (log.odometer !== undefined) {
+        payload.odometer = log.odometer !== null && log.odometer !== '' ? Number(log.odometer) : null;
+      }
+      if (log.items !== undefined) payload.items = Array.isArray(log.items) ? log.items : [];
+      if (log.totalCost !== undefined) payload.total_cost = Number(log.totalCost) || 0;
+      if (log.workshopName !== undefined) payload.workshop_name = log.workshopName || '';
+      if (log.oilBrand !== undefined) payload.oil_brand = log.oilBrand || '';
+      if (log.note !== undefined) payload.note = log.note || '';
+      if (log.accountName !== undefined) payload.account_name = log.accountName || null;
+      if (log.transactionId !== undefined) payload.transaction_id = log.transactionId || null;
+
+      let query = supabase.from('maintenance_logs').update(payload).eq('id', logId);
+      if (userId) query = query.eq('user_id', userId);
+      const { data: updatedRows, error } = await query.select();
+      if (error && error.code !== '42P01' && error.code !== 'PGRST205') {
+        console.warn('Cloud update maintenance log error:', error);
+      } else if ((!updatedRows || updatedRows.length === 0) && userId) {
+        await this.insertMaintenanceLog(userId, { ...log, id: logId });
+      }
+    } catch (e) {
+      console.warn('Catch updateMaintenanceLog:', e);
+    }
+  },
+
+  async deleteMaintenanceLog(userId, logId) {
+    if (!isSupabaseConfigured() || !supabase || !logId) return;
+    try {
+      let query = supabase.from('maintenance_logs').delete().eq('id', logId);
+      if (userId) query = query.eq('user_id', userId);
+      const { error } = await query;
+      if (error && error.code !== '42P01' && error.code !== 'PGRST205') {
+        console.warn('Cloud delete maintenance log error:', error);
+      }
+    } catch (e) {
+      console.warn('Catch deleteMaintenanceLog:', e);
     }
   }
 };

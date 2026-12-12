@@ -3,7 +3,7 @@ const NAV_STORAGE_KEY = 'mkl_nav_state_v1';
 export const VALID_TABS = new Set(['home', 'academic', 'finance', 'grades', 'profile', 'extras']);
 export const VALID_FINANCE_SUBTABS = new Set(['accounts', 'budget', 'history', 'report', 'bills', 'targets']);
 export const VALID_ACADEMIC_TABS = new Set(['schedule', 'assignments', 'attendance', 'notes']);
-export const VALID_EXTRAS_SUBTABS = new Set(['menu', 'fuel', 'debt', 'health']);
+export const VALID_EXTRAS_SUBTABS = new Set(['menu', 'fuel', 'maintenance', 'debt', 'health']);
 
 export const DEFAULT_NAV_STATE = {
   activeTab: 'home',

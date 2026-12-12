@@ -590,6 +590,8 @@ export const INITIAL_DATA = {
   },
   doctorVisits: [],
   medications: [],
+  maintenanceSchedules: [],
+  maintenanceLogs: [],
   waterIntakeLogs: [],
   waterIntakeTarget: 2000,
   sleepLogs: [],
@@ -652,6 +654,8 @@ export const CLEAN_DATA = {
   courseNotes: [],
   semesters: [],
   fuelLogs: [],
+  maintenanceSchedules: [],
+  maintenanceLogs: [],
   fuelSettings: {
     motorName: "Motor Saya",
     motorType: "Matic",
