@@ -5,14 +5,20 @@
   <p>Satu aplikasi untuk atur keuangan, perkuliahan, dan rutinitas harian mahasiswa.</p>
 
   <p>
+    <a href="https://mykuliahlife.web.id"><strong>Buka Live Demo &rarr; mykuliahlife.web.id</strong></a>
+  </p>
+
+  <p>
+    <a href="https://mykuliahlife.web.id"><img src="https://img.shields.io/badge/Live%20Demo-mykuliahlife.web.id-1665D8?style=flat-square&logo=googlechrome&logoColor=white" alt="Live Demo" /></a>
     <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-18.3-61DAFB?style=flat-square&logo=react&logoColor=0F172A" alt="React 18.3" /></a>
     <a href="https://vitejs.dev/"><img src="https://img.shields.io/badge/Vite-6.2-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite 6.2" /></a>
     <a href="https://supabase.com/"><img src="https://img.shields.io/badge/Supabase-PostgreSQL%20%26%20Auth-3ECF8E?style=flat-square&logo=supabase&logoColor=white" alt="Supabase" /></a>
-    <a href="https://web.dev/progressive-web-apps/"><img src="https://img.shields.io/badge/PWA-Installable-1665D8?style=flat-square&logo=pwa&logoColor=white" alt="PWA" /></a>
+    <a href="https://web.dev/progressive-web-apps/"><img src="https://img.shields.io/badge/PWA-Installable-0EA5E9?style=flat-square&logo=pwa&logoColor=white" alt="PWA" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-0F172A?style=flat-square" alt="Apache 2.0 License" /></a>
   </p>
 
   <p>
+    <a href="#preview">Preview</a> &middot;
     <a href="#fitur">Fitur</a> &middot;
     <a href="#tech-stack">Tech Stack</a> &middot;
     <a href="#menjalankan-secara-lokal">Instalasi</a> &middot;
@@ -20,6 +26,16 @@
     <a href="#lisensi--atribusi">Lisensi</a>
   </p>
 </div>
+
+---
+
+## Preview
+
+| Beranda | Keuangan & Dompet | Akademik & Jadwal | Ekstra & SehatKu |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/beranda.png" alt="Beranda MyKuliahLife" width="210" /> | <img src="docs/screenshots/keuangan.png" alt="Keuangan dan Dompet MyKuliahLife" width="210" /> | <img src="docs/screenshots/akademik.png" alt="Akademik dan Jadwal MyKuliahLife" width="210" /> | <img src="docs/screenshots/ekstra.png" alt="Menu Lainnya dan SehatKu MyKuliahLife" width="210" /> |
+
+> Coba langsung tanpa daftar akun menggunakan **Mode Demo Tamu** di **[mykuliahlife.web.id](https://mykuliahlife.web.id)**.
 
 ---
 
