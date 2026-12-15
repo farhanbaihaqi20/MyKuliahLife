@@ -1,164 +1,180 @@
-# 🎓 MyKuliahLife
-### *The Ultimate Student Financial & Academic Operating System*
+<div align="center">
+  <img src="public/logo.png" alt="MyKuliahLife" width="112" />
 
-[![React](https://img.shields.io/badge/React-18.3.1-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
-[![Vite](https://img.shields.io/badge/Vite-6.2.0-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
-[![Supabase](https://img.shields.io/badge/Supabase-Database%20%26%20Auth-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
-[![PWA Ready](https://img.shields.io/badge/PWA-Ready-1665D8?style=for-the-badge&logo=pwa&logoColor=white)](https://web.dev/progressive-web-apps/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
+  <h1>MyKuliahLife</h1>
+  <p>Satu aplikasi untuk atur keuangan, perkuliahan, dan rutinitas harian mahasiswa.</p>
 
-<p align="center">
-  <img src="public/logo.png" alt="MyKuliahLife Logo" width="130" style="border-radius: 28px; box-shadow: 0 10px 25px rgba(22, 101, 216, 0.25);" />
-</p>
+  <p>
+    <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-18.3-61DAFB?style=flat-square&logo=react&logoColor=0F172A" alt="React 18.3" /></a>
+    <a href="https://vitejs.dev/"><img src="https://img.shields.io/badge/Vite-6.2-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite 6.2" /></a>
+    <a href="https://supabase.com/"><img src="https://img.shields.io/badge/Supabase-PostgreSQL%20%26%20Auth-3ECF8E?style=flat-square&logo=supabase&logoColor=white" alt="Supabase" /></a>
+    <a href="https://web.dev/progressive-web-apps/"><img src="https://img.shields.io/badge/PWA-Installable-1665D8?style=flat-square&logo=pwa&logoColor=white" alt="PWA" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-0F172A?style=flat-square" alt="Apache 2.0 License" /></a>
+  </p>
+
+  <p>
+    <a href="#fitur">Fitur</a> &middot;
+    <a href="#tech-stack">Tech Stack</a> &middot;
+    <a href="#menjalankan-secara-lokal">Instalasi</a> &middot;
+    <a href="#roadmap">Roadmap</a> &middot;
+    <a href="#lisensi--atribusi">Lisensi</a>
+  </p>
+</div>
 
 ---
 
-## 📌 Tentang MyKuliahLife
+## Ringkasan
 
-Kehidupan mahasiswa sering kali dihadapkan pada dua tantangan terbesar: **akademik yang padat** (jadwal kuliah bentrok, tugas menumpuk, batas bolos presensi, target IPK) dan **finansial yang tidak terkontrol** (uang saku kiriman habis sebelum akhir bulan, lupa bayar kos, saldo tercecer di berbagai bank/e-wallet).
+Kebanyakan mahasiswa harus pindah-pindah aplikasi untuk urusan dasar: catatan pengeluaran di satu tempat, jadwal kuliah dan tugas di tempat lain, hitung IPK pakai spreadsheet, belum lagi catat utang teman, bensin motor, sampai jadwal tidur.
 
-**MyKuliahLife** hadir sebagai platform terpadu (*all-in-one daily driver*) yang menyatukan manajemen perkuliahan dan pengelolaan finansial mahasiswa dalam satu aplikasi modern, intuitif, dan responsif. Dirancang dengan pendekatan *mobile-first* berteknologi **Progressive Web App (PWA)**, aplikasi ini dapat diakses cepat dari smartphone layaknya aplikasi native tanpa membebani memori perangkat.
+**MyKuliahLife** menggabungkan semuanya ke dalam satu **Progressive Web App (PWA)** yang ringan dan nyaman dipakai dari HP. Aplikasi ini langsung bisa dicoba secara offline lewat **Mode Tamu**, atau disinkronkan lintas perangkat menggunakan **Supabase**.
 
 ---
 
-## 🌟 Fitur & Modul Utama
+## Fitur
 
+### Keuangan
+* **Multi-Dompet** — Pantau saldo rekening bank (BCA, SeaBank, Mandiri, BRI, BNI, BSI, Bank Jago, CIMB Niaga), e-wallet (GoPay, DANA, OVO, ShopeePay), uang tunai, hingga dompet kustom buatan sendiri.
+* **Siklus Anggaran Fleksibel** — Tanggal awal bulan bisa disesuaikan dengan hari kiriman atau gajian, lengkap dengan batas belanja per kategori dan indikator *burn-rate*.
+* **Tagihan & Target Tabungan** — Catat tagihan rutin (kos, listrik, Wi-Fi, UKT) beserta jatuh tempo, dan lacak progres tabungan untuk kebutuhan tertentu.
+* **Laporan & Analitik** — Visualisasi proporsi pengeluaran per kategori/dompet dengan *drill-down* mutasi, **Pola Hari Terboros** (Senin–Minggu), komparasi 6 bulan terakhir, dan ringkasan rekening koran.
+
+### Akademik & IPK
+* **Multi-Semester (1–8)** — Arsipkan dan kelola mata kuliah per semester tanpa tumpang tindih.
+* **Jadwal & Smart Presensi** — Simpan SKS, ruang kelas, kontak dosen, serta hitung sisa toleransi ketidakhadiran supaya aman sebelum UAS.
+* **Tugas & Catatan Materi** — Checklist tugas yang terhubung langsung ke mata kuliah, ditambah ruang catatan singkat untuk materi atau kisi-kisi ujian.
+* **Kalkulator IPS & Simulasi IPK** — Hitung IPS otomatis dari bobot SKS dan nilai huruf (A–E), pantau IPK kumulatif *real-time*, dan simulasikan target predikat kelulusan.
+
+### Ekstra & SehatKu
+* **Utang & Piutang** — Catat uang dipinjamkan atau kasbon beserta riwayat cicilan/pelunasan yang terhubung ke transaksi tanpa mengacaukan anggaran bulanan.
+* **BBM & Kendaraan** — Catat pengisian bensin, lihat estimasi tangki visual, dan hitung efisiensi konsumsi bahan bakar (`km/L`).
+* **Servis & Ganti Oli** — Pengingat perawatan motor (oli mesin, oli gardan, servis berkala) berdasarkan kilometer dan waktu dengan indikator kondisi kendaraan.
+* **SehatKu** — Ruang wellness terpisah untuk melacak hidrasi, tidur, *mood check-in*, kebiasaan harian, latihan napas (*breathing reset*), kalkulator BMI, serta catatan obat dan kunjungan dokter.
+
+### Profil, KTM Digital & Privasi
+* **KTM Digital** — Tampilan kartu mahasiswa dengan info kampus, jurusan, semester aktif, dan barcode ID.
+* **Avatar Lokal (Tanpa Upload ke Server)** — Foto profil dikompres langsung di browser via HTML5 Canvas (~20 KB) dan disimpan di `localStorage` perangkat.
+* **Ringkasan Eksekutif** — Lihat metrik penting (IPK, SKS aktif, tugas belum selesai, total saldo, belanja berjalan, dan tagihan aktif) dalam satu layar.
+* **Keamanan Data** — Seluruh tabel Supabase dilindungi kebijakan *Row Level Security (RLS)* sehingga data tiap pengguna terisolasi ketat.
+
+---
+
+## Tech Stack
+
+| Bagian | Teknologi |
+| :--- | :--- |
+| Frontend | React 18.3, JavaScript (ESNext), Modern Vanilla CSS |
+| Build Tool | Vite 6.2 |
+| Backend & Auth | Supabase (PostgreSQL, Auth, Row Level Security) |
+| Offline & Media | Web Storage API (`localStorage`), HTML5 Canvas |
+| UI & Ikon | Lucide React, Canvas Confetti |
+| Deployment | Vercel, PWA Web App Manifest |
+
+---
+
+## Struktur Proyek
+
+```text
+MyKuliahLife/
+├── public/                 # Aset statis, manifest PWA, ikon, terms & privacy
+├── src/
+│   ├── assets/             # Maskot, ikon kategori, dompet, & modul ekstra
+│   ├── components/
+│   │   ├── academic/       # Komponen mata kuliah & jadwal
+│   │   ├── auth/           # Komponen login & registrasi
+│   │   ├── charts/         # Grafik pengeluaran & analitik
+│   │   ├── common/         # Komponen UI shared & navigasi
+│   │   ├── desktop/        # Adaptasi tampilan desktop
+│   │   ├── extras/         # Utang-piutang, BBM, & servis kendaraan
+│   │   ├── finance/        # Dompet, anggaran, tagihan, mutasi, & laporan
+│   │   └── health/         # Modul SehatKu (wellness & catatan medis)
+│   ├── context/            # State global (AppContext)
+│   ├── hooks/              # Custom React hooks
+│   ├── services/           # Klien Supabase & sinkronisasi data
+│   ├── styles/             # Design tokens & stylesheet modular
+│   ├── utils/              # Helper format mata uang, tanggal, & kalkulasi
+│   └── views/              # Halaman utama aplikasi
+├── supabase/
+│   └── migrations/         # Skema PostgreSQL & kebijakan RLS
+├── index.html              # Entry point + instant pre-React splash screen
+└── vercel.json             # Konfigurasi routing & security headers
 ```
-                      ┌─────────────────────────────────────────┐
-                      │             MyKuliahLife                │
-                      └────────────────────┬────────────────────┘
-                                           │
-         ┌──────────────────┬──────────────┴──────────────┬──────────────────┐
-         ▼                  ▼                             ▼                  ▼
-   💰 KEUANGAN        🎓 AKADEMIK                   📊 NILAI & IPK      🪪 PROFIL & KTM
-   • Multi-Dompet     • Jadwal Kuliah & SKS         • Kalkulator IPS    • KTM Digital
-   • Arus Kas Harian  • Smart Presensi & Absensi    • Simulasi IPK      • Foto Profil Lokal
-   • Siklus Anggaran  • Checklist Tugas Kuliah      • Target Predikat   • Ringkasan Eksekutif
-   • Pola Hari Boros  • Catatan Materi Cepat        • Transkrip Nilai   • Cloud / Mode Tamu
-```
 
 ---
 
-### 💰 1. Modul Keuangan Mahasiswa (Smart Financial OS)
-Kelola seluruh aliran dana kuliah dengan visibilitas penuh tanpa ada uang yang "hilang tanpa jejak":
+## Menjalankan Secara Lokal
 
-* **Multi-Dompet Fleksibel**:
-  * Dukungan rekening bank populer: **BCA, SeaBank, Bank Mandiri, BRI, BNI, BSI, Bank Jago, CIMB Niaga**.
-  * E-Wallet & Cash: **GoPay, DANA, OVO, ShopeePay, dan Uang Tunai / Cash**.
-  * **Tambah Dompet Kustom Bebas**: Buat dompet atau kantong tabungan khusus dengan nama dan saldo awal sesuai kebutuhan pengguna.
-* **Dual-Header Intelligence**:
-  * **Arus Kas Periode**: Memantau kas masuk/keluar hari ini dan total pengeluaran pada siklus bulan berjalan.
-  * **Kotak Saldo Akumulatif**: Menampilkan total likuiditas seluruh rekening dengan kartu distribusi aset yang dapat di-*swipe* (*horizontal scrollable* di smartphone).
-* **Siklus Anggaran & Batas Belanja**:
-  * Pengaturan tanggal awal siklus bulanan (hari gajian / tanggal kiriman orang tua).
-  * Batas alokasi belanja dengan indikator *burn-rate* dan visualisasi persentase konsumsi anggaran.
-* **Manajemen Tagihan & Target Tabungan**:
-  * Catat tagihan rutin (uang kos, wifi, listrik, UKT semester) lengkap dengan tanggal jatuh tempo.
-  * Tetapkan tujuan tabungan (beli laptop, dana darurat, liburan semester) dengan pelacak progres nominal terkumpul.
-* **Laporan Keuangan & Analitik Pengeluaran Cerdas**:
-  * **Donut Chart Interaktif**: Proporsi pengeluaran per kategori belanja dan per dompet.
-  * **Drill-Down Riwayat Transaksi**: Klik pada kategori atau dompet untuk langsung melihat daftar mutasi transaksi lengkap beserta tanggal dan nominal.
-  * **Pola Hari Terboros (Day Spending Pattern)**: Peringkat hari dalam sepekan (Senin – Minggu) dari yang paling boros (*🔥 Terboros*) hingga terhemat, membantu mahasiswa mengevaluasi kebiasaan nongkrong/belanja di akhir pekan.
-  * **Komparasi 6 Bulan Terakhir**: Grafik perbandingan pengeluaran antar bulan untuk mengevaluasi tren belanja dibanding rata-rata bulanan.
+### Prasyarat
+* **Node.js** 18+ dan **npm**
+* Akun **Supabase** *(opsional — aplikasi tetap bisa dijalankan langsung memakai Mode Tamu)*
 
----
+### Langkah Instalasi
 
-### 🎓 2. Modul Akademik & Perkuliahan
-Atur jadwal dan tanggung jawab perkuliahan agar tidak ada mata kuliah atau tugas yang terlewat:
-
-* **Manajemen Multi-Semester**: Dukungan pemilihan dan pengelolaan semester 1 hingga 8 dengan sistem arsip terstruktur.
-* **Jadwal & Mata Kuliah**:
-  * Pencatatan beban SKS, nama dosen pengampu, nomor kontak dosen, ruang perkuliahan, dan jam kelas.
-* **Smart Attendance Tracker (Presensi Kehadiran)**:
-  * Menghitung total kehadiran perkuliahan secara *real-time*.
-  * Dilengkapi batas maksimal ketidakhadiran (toleransi bolos/izin) untuk mencegah mahasiswa dicekal saat Ujian Akhir Semester (UAS).
-* **Manajemen Tugas & Deadline**:
-  * Checklist tugas terhubung langsung ke mata kuliah terkait.
-  * Status pengerjaan (*Belum Selesai* / *Selesai*) dengan tanggal tenggat waktu yang jelas.
-* **Catatan Kuliah Singkat**:
-  * Ruang dokumentasi ringkasan materi, link materi kuliah, atau kisi-kisi ujian per mata kuliah tanpa perlu aplikasi catatan terpisah.
-
----
-
-### 📊 3. Modul Rekap Nilai & Simulasi IPK
-Pantau perkembangan prestasi akademik sejak semester awal hingga target kelulusan:
-
-* **Kalkulator IPS (Indeks Prestasi Semester)**: Perhitungan otomatis nilai mutu berdasarkan bobot SKS dan nilai huruf mata kuliah (A, AB, B, BC, C, D, E).
-* **Kalkulasi IPK Kumulatif Real-Time**: Evaluasi pencapaian akademik lintas seluruh semester yang telah ditempuh.
-* **Simulasi & Target Kelulusan**: Tetapkan target IPK impian dan ketahui langsung status predikat kelulusan (*Dengan Pujian / Cum Laude*, *Sangat Memuaskan*, atau *Memuaskan*).
-
----
-
-### 🪪 4. Profil Mahasiswa & KTM Digital (Privacy-First)
-Identitas mahasiswa modern dengan perlindungan privasi data pribadi:
-
-* **KTM Digital (Kartu Tanda Mahasiswa)**: Tampilan visual kartu mahasiswa elegan berisikan nama, universitas, program studi, semester aktif, dan barcode ID.
-* **Foto Profil Lokal Tanpa Unggah ke Database**:
-  * Pengguna dapat memasang foto profil langsung dari galeri atau kamera smartphone.
-  * Foto otomatis dikompres via HTML5 Canvas (~20KB) dan **disimpan secara lokal di browser (`localStorage`)**. Foto pribadi tidak pernah dikirim ke database cloud, menghemat kuota server dan menjaga privasi pengguna 100%.
-* **Executive Metrics Dashboard**:
-  * Menampilkan ringkasan eksekutif: IPK Kumulatif, Beban SKS Semester Ini, Matakuliah Terdaftar, Tugas Pending, Total Likuiditas Saldo, Belanja Siklus Ini, dan Tagihan Aktif.
-* **Edit Profil Terpadu**: Pembaruan biodata mahasiswa dan pergantian semester aktif dilakukan dalam satu modal ringkas.
-
----
-
-### ⚡ 5. Progressive Web App (PWA) & Cloud Sync
-Pengalaman pengguna kelas atas yang fleksibel di berbagai skenario:
-
-* **PWA Universal (Installable)**: Dapat di-install ke layar utama Android, iPhone/iPad (Safari), dan Desktop (Chrome/Edge) dengan tampilan layar penuh (*standalone display*).
-* **Single Master Photo Auto-Scale**: Pengaturan ikon PWA modern yang otomatis menyesuaikan 1 foto logo untuk seluruh ukuran ikon homescreen dan splash screen.
-* **Supabase Cloud Sync**: Autentikasi aman dan sinkronisasi data antar perangkat dengan enkripsi *Row Level Security (RLS)* berbasis PostgreSQL.
-* **Mode Tamu (Guest Mode)**: Pengguna baru dapat langsung mencoba seluruh fitur aplikasi secara offline tanpa perlu mendaftar akun terlebih dahulu.
-* **Tombol Cepat / Quick Add (+)**: Floating action button untuk mencatat transaksi keuangan, tugas baru, atau catatan kuliah kapan saja hanya dalam 2 ketukan.
-
----
-
-## 🏗️ Arsitektur Teknologi
-
-| Komponen | Teknologi | Keterangan |
-|---|---|---|
-| **Core Framework** | React 18 & JavaScript (ESNext) | Arsitektur komponen modular dan reaktif |
-| **Build Tool & Bundler** | Vite 6 | Waktu start dev instan dan optimasi bundle produksi cepat |
-| **Styling** | Vanilla CSS Modern | Design tokens kustom, HSL color palette, dan zero overhead framework |
-| **Database & Auth** | Supabase (PostgreSQL) | Manajemen user, otentikasi sesi, dan Row Level Security (RLS) |
-| **Local Storage** | Web Storage API & Canvas | Penyimpanan offline-first dan kompresi foto avatar lokal |
-| **Icons & UI Assets** | Lucide React | Ikon modern, clean, dan konsisten di seluruh aplikasi |
-| **Micro-Interactions** | Canvas Confetti | Efek selebrasi interaktif saat menyelesaikan onboarding / tugas |
-
----
-
-## 💻 Panduan Menjalankan Proyek (Quick Start)
-
-### 1. Kloning Repositori
 ```bash
-git clone https://github.com/username/MyKuliahLife.git
+# 1. Clone repositori
+git clone https://github.com/farhanbaihaqi20/MyKuliahLife.git
 cd MyKuliahLife
+
+# 2. Install dependensi
 npm install
 ```
 
-### 2. Environment Setup
-Buat file `.env.local` di folder utama:
+Buat file `.env.local` di root proyek jika ingin menghubungkan ke instance Supabase milikmu:
+
 ```env
-VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_URL=https://your-project-id.supabase.co
 VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
 ```
 
-### 3. Jalankan Server Dev
+Jalankan migrasi database di `supabase/migrations/` (opsional jika menggunakan Supabase sendiri):
+
 ```bash
-npm run dev
+npm run db:push
 ```
 
-### 4. Build Produksi
+Jalankan server development atau build produksi:
+
 ```bash
+# Development
+npm run dev
+
+# Build & preview produksi
 npm run build
+npm run preview
 ```
 
 ---
 
-## 📄 Lisensi
+## Roadmap
 
-Didistribusikan di bawah lisensi **MIT License**. Lihat berkas [LICENSE](LICENSE) untuk informasi lebih lanjut.
+- [x] Modul Keuangan (Multi-dompet, siklus anggaran, tagihan, target tabungan, analitik)
+- [x] Modul Akademik (Multi-semester, presensi pintar, tugas, catatan kuliah)
+- [x] Kalkulator IPS, IPK kumulatif, & simulasi predikat kelulusan
+- [x] Modul Ekstra (Utang & Piutang, BBM & Kendaraan, Servis & Ganti Oli)
+- [x] Modul SehatKu (Hidrasi, tidur, mood, habit, latihan napas, BMI, catatan medis)
+- [x] Dukungan PWA penuh & *hardening* keamanan Supabase RLS
+- [ ] **Kalkulator Split Bill** — Hitung patungan makan, sewa lapangan, atau tugas kelompok
+- [ ] **Statistik Gaya Hidup** — Perbandingan kebiasaan belanja gaya hidup vs kebutuhan kuliah
 
-<p align="center">
-  Didesain dan dikembangkan dengan ❤️ untuk membantu mahasiswa Indonesia menjalani perkuliahan yang lebih produktif dan keuangan yang lebih terarah.
-</p>
+---
+
+## Kontribusi
+
+Pull request, laporan bug, dan usulan fitur sangat diterima. Untuk perubahan besar, silakan buka *Issue* terlebih dahulu supaya arah perubahannya bisa didiskusikan sebelum mulai coding.
+
+---
+
+## Lisensi & Atribusi
+
+Proyek ini dirilis di bawah lisensi **[Apache License 2.0](LICENSE)**.
+
+Kamu bebas menggunakan (termasuk untuk keperluan komersial), memodifikasi, dan melakukan *fork* terhadap repositori ini, dengan syarat:
+1. Menyertakan salinan berkas [`LICENSE`](LICENSE) dan [`NOTICE`](NOTICE) sebagai atribusi kepada pembuat asli (**Farhan Baihaqi**).
+2. Mencantumkan catatan perubahan yang jelas apabila memodifikasi berkas kode sumber.
+3. Tidak menggunakan nama atau merek **MyKuliahLife** untuk mempromosikan produk turunan tanpa izin.
+
+---
+
+<div align="center">
+  <sub>Built by <strong>Farhan Baihaqi</strong></sub>
+</div>
