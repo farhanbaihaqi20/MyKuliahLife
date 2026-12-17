@@ -5,7 +5,7 @@
   <p>Satu aplikasi untuk atur keuangan, perkuliahan, dan rutinitas harian mahasiswa.</p>
 
   <p>
-    <a href="https://mykuliahlife.web.id"><strong>Buka Live Demo &rarr; mykuliahlife.web.id</strong></a>
+    <a href="https://mykuliahlife.web.id"><strong>Buka Live &rarr; mykuliahlife.web.id</strong></a>
   </p>
 
   <p>
@@ -35,7 +35,6 @@
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/beranda.png" alt="Beranda MyKuliahLife" width="210" /> | <img src="docs/screenshots/keuangan.png" alt="Keuangan dan Dompet MyKuliahLife" width="210" /> | <img src="docs/screenshots/akademik.png" alt="Akademik dan Jadwal MyKuliahLife" width="210" /> | <img src="docs/screenshots/ekstra.png" alt="Menu Lainnya dan SehatKu MyKuliahLife" width="210" /> |
 
-> Coba langsung tanpa daftar akun menggunakan **Mode Demo Tamu** di **[mykuliahlife.web.id](https://mykuliahlife.web.id)**.
 
 ---
 
