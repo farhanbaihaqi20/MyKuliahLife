@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { Eye, EyeOff, Lock, Mail, User, ArrowRight, Sparkles, ShieldCheck, Compass, CheckCircle2, AlertCircle, ArrowLeft, KeyRound, Wallet, GraduationCap, HeartPulse } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, User, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle, ArrowLeft, KeyRound, Wallet, GraduationCap, HeartPulse, HardDrive, FlaskConical } from 'lucide-react';
 import GoogleIcon from '../components/auth/GoogleIcon';
 import { validateStrongPassword, formatAuthError, isValidEmail, sanitizeText } from '../utils/security';
 
 export const AuthView = () => {
-  const { login, loginWithGoogle, register, resetPassword, enterGuestMode, verifySignupOtp, resendSignupOtp } = useApp();
+  const { login, loginWithGoogle, register, resetPassword, enterLocalGuestAccount, enterDemoMode, hasSavedGuestAccount, verifySignupOtp, resendSignupOtp } = useApp();
 
   const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot' | 'verify_otp'
   const [email, setEmail] = useState('');
@@ -779,27 +779,44 @@ export const AuthView = () => {
           )}
         </div>
 
-        {/* Demo Mode Action (Preserved for Testing and Guest Exploration) */}
+        {/* Local Guest Account & Developer Demo Options */}
         <div className="auth-guest-section">
           <div className="guest-section-header">
-            <span>Ingin melihat fitur tanpa membuat akun?</span>
+            <span>Belum ingin daftar akun cloud?</span>
           </div>
           <button
             type="button"
             className="auth-modern-guest-btn"
-            onClick={enterGuestMode}
+            onClick={enterLocalGuestAccount}
             disabled={loading || isGoogleLoading}
           >
             <div className="guest-btn-content">
               <div className="guest-btn-badge">
-                <Compass size={16} />
+                <HardDrive size={16} />
               </div>
               <div className="guest-btn-text">
-                <span className="guest-btn-title">Mode Demo Tamu (Guest Mode)</span>
-                <span className="guest-btn-subtitle">Coba simulasi data kampus lengkap secara instan</span>
+                <span className="guest-btn-title">
+                  {hasSavedGuestAccount ? 'Lanjutkan Akun Lokal' : 'Pakai sebagai Akun Lokal'}
+                </span>
+                <span className="guest-btn-subtitle">
+                  {hasSavedGuestAccount
+                    ? 'Data tersimpan di browser ini siap dilanjutkan'
+                    : 'Fitur lengkap lokal, bisa ditautkan ke Email/Google nanti'}
+                </span>
               </div>
             </div>
-            <Sparkles size={16} className="guest-btn-sparkle" />
+            <ArrowRight size={15} className="guest-btn-arrow" />
+          </button>
+
+          <button
+            type="button"
+            className="auth-demo-inline-btn"
+            onClick={enterDemoMode}
+            disabled={loading || isGoogleLoading}
+          >
+            <FlaskConical size={13} />
+            <span>Mode Demo (Data Contoh)</span>
+            <span className="auth-demo-tag">Testing</span>
           </button>
         </div>
 

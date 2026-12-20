@@ -1,6 +1,25 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { flushSync } from 'react-dom';
-import { loadLocalData, saveLocalData, syncWithCloud } from '../services/db';
+import {
+  loadLocalData,
+  saveLocalData,
+  syncWithCloud,
+  getSessionMode,
+  setSessionMode,
+  isGuestInitialized,
+  markGuestInitialized,
+  getPendingGuestMigration,
+  setPendingGuestMigration,
+  clearPendingGuestMigration,
+  hasMeaningfulGuestData,
+  countGuestDataItems,
+  clearGuestLocalData,
+  setGuestWriteLock
+} from '../services/db';
+import {
+  checkCloudAccountHasData,
+  migrateGuestDataToCloud
+} from '../services/guestMigrationService';
 import { isSupabaseConfigured, supabase } from '../services/supabase';
 import { authService, profileService, dataSyncService, cloudService, storageService, generateUUID } from '../services/supabaseService';
 import {
@@ -300,7 +319,33 @@ export const AppProvider = ({ children }) => {
   const [session, setSession] = useState(null);
   const [user, setUser] = useState(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
-  const [isGuestMode, setIsGuestMode] = useState(false);
+  const [guestModeType, setGuestModeTypeRaw] = useState('none'); // 'none' | 'guest' | 'demo'
+  const isGuestMode = guestModeType !== 'none';
+  const isLocalAccount = guestModeType === 'guest';
+  const isDemoMode = guestModeType === 'demo';
+  const setIsGuestMode = useCallback((val) => {
+    setGuestModeTypeRaw(val ? 'guest' : 'none');
+  }, []);
+  const setGuestModeType = useCallback((nextType) => {
+    setGuestModeTypeRaw(nextType);
+    setGuestWriteLock(nextType !== 'guest');
+  }, []);
+  const [isLinkAccountModalOpen, setIsLinkAccountModalOpen] = useState(false);
+  const [migrationState, setMigrationState] = useState({
+    status: 'idle', // 'idle' | 'migrating' | 'account_exists' | 'success' | 'error'
+    progressLabel: '',
+    counts: null,
+    errors: [],
+    existingEmail: '',
+    provider: 'email'
+  });
+  const [hasSavedGuestAccount, setHasSavedGuestAccount] = useState(() => {
+    try {
+      return isGuestInitialized() || hasMeaningfulGuestData(loadLocalData(null));
+    } catch {
+      return false;
+    }
+  });
 
   // Initialize data with cached local data if available
   const [data, setData] = useState(() => {
@@ -341,6 +386,9 @@ export const AppProvider = ({ children }) => {
   const navRef = useRef(initialNav);
   const dataRef = useRef(data);
   const loadedUserIdRef = useRef(null);
+  const migrationInFlightRef = useRef(false);
+  const preserveGuestOnSignOutRef = useRef(false);
+  const guestModeTypeRef = useRef('none');
   const modalsRef = useRef({ isQuickAddOpen: false, isCycleModalOpen: false });
   const lastBackPressRef = useRef(0);
   const exitToastTimerRef = useRef(null);
@@ -349,6 +397,11 @@ export const AppProvider = ({ children }) => {
   useEffect(() => {
     dataRef.current = data;
   }, [data]);
+
+  useEffect(() => {
+    guestModeTypeRef.current = guestModeType;
+    setGuestWriteLock(guestModeType !== 'guest');
+  }, [guestModeType]);
 
   useEffect(() => {
     modalsRef.current = { isQuickAddOpen, isCycleModalOpen };
@@ -569,12 +622,141 @@ export const AppProvider = ({ children }) => {
     lastSynced: null
   });
 
-  // Save changes to localStorage only after auth finishes resolving
+  // Save changes to localStorage only after auth finishes resolving and never overwrite guest data from Demo/AuthView
   useEffect(() => {
-    if (!isAuthLoading) {
-      saveLocalData(data, user?.id);
+    if (isAuthLoading) return;
+    if (user?.id) {
+      saveLocalData(data, user.id);
+    } else if (guestModeType === 'guest') {
+      saveLocalData(data, null);
+      if (hasMeaningfulGuestData(data)) {
+        setHasSavedGuestAccount(true);
+      }
     }
-  }, [data, user?.id, isAuthLoading]);
+  }, [data, user?.id, isAuthLoading, guestModeType]);
+
+  const executeGuestMigrationIfNeeded = async (targetUser) => {
+    if (!targetUser?.id) return false;
+    const pending = getPendingGuestMigration();
+    if (!pending) return false;
+    if (migrationInFlightRef.current) return true;
+
+    const guestSnapshot = loadLocalData(null);
+    if (!hasMeaningfulGuestData(guestSnapshot)) {
+      clearPendingGuestMigration();
+      return false;
+    }
+
+    migrationInFlightRef.current = true;
+    setIsLinkAccountModalOpen(false);
+    setMigrationState({
+      status: 'migrating',
+      progressLabel: 'Memeriksa status akun cloud...',
+      counts: null,
+      errors: [],
+      existingEmail: targetUser.email || '',
+      provider: pending.provider || 'email'
+    });
+
+    try {
+      // Strictly enforce fresh-account-only linking
+      const hasExistingCloudData = await checkCloudAccountHasData(targetUser.id);
+      if (hasExistingCloudData) {
+        setMigrationState({
+          status: 'account_exists',
+          progressLabel: '',
+          counts: countGuestDataItems(guestSnapshot),
+          errors: [],
+          existingEmail: targetUser.email || '',
+          provider: pending.provider || 'email'
+        });
+        setIsOnboardingOpen(false);
+        return true;
+      }
+
+      const rawAvatar = (() => {
+        try {
+          return localStorage.getItem('mykuliahlife_local_avatar') || localStorage.getItem('myuang_local_avatar') || '';
+        } catch {
+          return '';
+        }
+      })();
+
+      const result = await migrateGuestDataToCloud(targetUser.id, guestSnapshot, {
+        localAvatar: rawAvatar,
+        onProgress: (label) => {
+          setMigrationState((prev) => ({
+            ...prev,
+            status: 'migrating',
+            progressLabel: label
+          }));
+        }
+      });
+
+      if (!result.success) {
+        // Keep _guest data & pending flag intact for safe retry
+        setMigrationState({
+          status: 'error',
+          progressLabel: '',
+          counts: result.counts,
+          errors: result.errors,
+          existingEmail: targetUser.email || '',
+          provider: pending.provider || 'email'
+        });
+        setIsOnboardingOpen(false);
+        return true;
+      }
+
+      // Verify cloud readback before clearing local guest data (lowest-error strategy)
+      const verifiedCloud = await dataSyncService.loadUserData(targetUser.id);
+      if (!verifiedCloud) {
+        setMigrationState({
+          status: 'error',
+          progressLabel: '',
+          counts: result.counts,
+          errors: [{ table: 'verification', message: 'Data sudah dikirim namun gagal diverifikasi dari server. Silakan coba lagi.' }],
+          existingEmail: targetUser.email || '',
+          provider: pending.provider || 'email'
+        });
+        return true;
+      }
+
+      const cloudAvatar = verifiedCloud?.profile?.avatarUrl || targetUser?.user_metadata?.avatar_url || null;
+      if (cloudAvatar) {
+        saveLocalAvatar(cloudAvatar);
+        verifiedCloud.profile = { ...verifiedCloud.profile, avatarUrl: cloudAvatar };
+      }
+
+      setData(verifiedCloud);
+      saveLocalData(verifiedCloud, targetUser.id);
+      clearGuestLocalData();
+      setHasSavedGuestAccount(false);
+      setGuestModeType('none');
+      setIsOnboardingOpen(false);
+      loadedUserIdRef.current = targetUser.id;
+      setMigrationState({
+        status: 'success',
+        progressLabel: '',
+        counts: result.counts,
+        errors: [],
+        existingEmail: targetUser.email || '',
+        provider: pending.provider || 'email'
+      });
+      return true;
+    } catch (err) {
+      setMigrationState({
+        status: 'error',
+        progressLabel: '',
+        counts: countGuestDataItems(guestSnapshot),
+        errors: [{ table: 'network', message: err?.message || 'Koneksi terganggu saat memindahkan data.' }],
+        existingEmail: targetUser.email || '',
+        provider: pending.provider || 'email'
+      });
+      return true;
+    } finally {
+      migrationInFlightRef.current = false;
+    }
+  };
 
   // Supabase Auth & Session Bootstrapping
   useEffect(() => {
@@ -594,6 +776,12 @@ export const AppProvider = ({ children }) => {
             message: 'Tersinkron Aman ke Cloud',
             lastSynced: new Date().toLocaleTimeString('id-ID')
           });
+
+          // Handle pending Guest -> Cloud migration (e.g. right after Google OAuth PKCE redirect)
+          if (getPendingGuestMigration()) {
+            const handled = await executeGuestMigrationIfNeeded(currUser);
+            if (handled) return;
+          }
 
           // Check if user has cloud data
           const rawCloudData = await dataSyncService.loadUserData(currUser.id);
@@ -644,9 +832,23 @@ export const AppProvider = ({ children }) => {
             message: 'Belum Masuk Akun',
             lastSynced: null
           });
+          // Clear stale pending migration flag if user returned unauthenticated (e.g. canceled Google OAuth)
+          const savedMode = getSessionMode();
+          if (getPendingGuestMigration() && !hasAuthCallbackParams()) {
+            clearPendingGuestMigration();
+          }
           const localGuestData = loadLocalData(null);
-          if (localGuestData) {
-            setData(localGuestData);
+          if (savedMode === 'guest') {
+            setGuestModeType('guest');
+            setData(localGuestData || CLEAN_DATA);
+            const initialized = isGuestInitialized() || hasMeaningfulGuestData(localGuestData);
+            setHasSavedGuestAccount(initialized);
+            setIsOnboardingOpen(!initialized);
+          } else {
+            setGuestModeType('none');
+            if (localGuestData) {
+              setHasSavedGuestAccount(isGuestInitialized() || hasMeaningfulGuestData(localGuestData));
+            }
           }
         }
       } catch (err) {
@@ -698,6 +900,12 @@ export const AppProvider = ({ children }) => {
             lastSynced: new Date().toLocaleTimeString('id-ID')
           });
 
+          // Handle pending Guest -> Cloud migration (Email OTP or Google OAuth)
+          if (getPendingGuestMigration()) {
+            const handled = await executeGuestMigrationIfNeeded(newUser);
+            if (handled) return;
+          }
+
           const rawCloudData = await dataSyncService.loadUserData(newUser.id);
           const freshUser = await authService.getUser();
 
@@ -728,6 +936,7 @@ export const AppProvider = ({ children }) => {
             setData(CLEAN_DATA);
             setIsOnboardingOpen(true);
           }
+          setGuestModeType('none');
           loadedUserIdRef.current = newUser.id;
         } finally {
           if (mounted) {
@@ -736,13 +945,28 @@ export const AppProvider = ({ children }) => {
         }
       } else if (event === 'SIGNED_OUT') {
         loadedUserIdRef.current = null;
+        if (preserveGuestOnSignOutRef.current) {
+          preserveGuestOnSignOutRef.current = false;
+          const preservedGuest = loadLocalData(null) || CLEAN_DATA;
+          setSessionMode('guest');
+          setGuestModeType('guest');
+          setData(preservedGuest);
+          setIsOnboardingOpen(false);
+          setSyncStatus({
+            mode: 'offline',
+            message: 'Tersimpan Lokal di Browser',
+            lastSynced: null
+          });
+          setIsAuthLoading(false);
+          return;
+        }
         setSyncStatus({
           mode: 'offline',
           message: 'Telah Keluar Akun',
           lastSynced: null
         });
         setData(CLEAN_DATA);
-        setIsGuestMode(false);
+        setGuestModeType('none');
         setIsOnboardingOpen(false);
         setIsAuthLoading(false);
         saveLocalAvatar('');
@@ -944,19 +1168,162 @@ export const AppProvider = ({ children }) => {
   };
 
   const logout = async () => {
+    if (guestModeTypeRef.current === 'guest') {
+      // Preserve local guest data so user can return anytime
+      setSessionMode(null);
+      setGuestModeType('none');
+      clearNavState();
+      applyNavLocally(DEFAULT_NAV_STATE);
+      setIsOnboardingOpen(false);
+      return;
+    }
+    if (guestModeTypeRef.current === 'demo') {
+      setGuestModeType('none');
+      setData(CLEAN_DATA);
+      clearNavState();
+      applyNavLocally(DEFAULT_NAV_STATE);
+      setIsOnboardingOpen(false);
+      return;
+    }
     await authService.signOut();
     setSession(null);
     setUser(null);
-    setIsGuestMode(false);
+    setGuestModeType('none');
     setData(CLEAN_DATA);
     clearNavState();
     applyNavLocally(DEFAULT_NAV_STATE);
   };
 
-  const enterGuestMode = () => {
-    setIsGuestMode(true);
+  const enterLocalGuestAccount = () => {
+    const existing = loadLocalData(null);
+    const initialized = isGuestInitialized() || hasMeaningfulGuestData(existing);
+    setSessionMode('guest');
+    setGuestModeType('guest');
+    setSyncStatus({
+      mode: 'offline',
+      message: 'Tersimpan Lokal di Browser',
+      lastSynced: null
+    });
+    if (initialized && existing) {
+      setData(existing);
+      setHasSavedGuestAccount(true);
+      setIsOnboardingOpen(false);
+    } else {
+      setData(CLEAN_DATA);
+      setIsOnboardingOpen(true);
+    }
+  };
+
+  const enterDemoMode = () => {
+    setSessionMode(null);
+    setGuestModeType('demo');
     setData(INITIAL_DATA);
     setIsOnboardingOpen(false);
+    setSyncStatus({
+      mode: 'offline',
+      message: 'Simulasi Demo (Tidak Disimpan)',
+      lastSynced: null
+    });
+  };
+
+  const enterGuestMode = enterLocalGuestAccount;
+
+  const resetGuestLocalData = () => {
+    clearGuestLocalData();
+    setHasSavedGuestAccount(false);
+    setGuestModeType('none');
+    setData(CLEAN_DATA);
+    setIsOnboardingOpen(false);
+    saveLocalAvatar('');
+    clearNavState();
+    applyNavLocally(DEFAULT_NAV_STATE);
+  };
+
+  const prepareGuestMigration = (provider = 'email') => {
+    setPendingGuestMigration(provider);
+  };
+
+  const cancelGuestMigration = () => {
+    clearPendingGuestMigration();
+    setMigrationState({
+      status: 'idle',
+      progressLabel: '',
+      counts: null,
+      errors: [],
+      existingEmail: '',
+      provider: 'email'
+    });
+  };
+
+  const dismissMigrationModal = () => {
+    setMigrationState((prev) => ({
+      ...prev,
+      status: 'idle',
+      errors: []
+    }));
+  };
+
+  const handleExistingAccountReject = async () => {
+    preserveGuestOnSignOutRef.current = true;
+    clearPendingGuestMigration();
+    setMigrationState({
+      status: 'idle',
+      progressLabel: '',
+      counts: null,
+      errors: [],
+      existingEmail: '',
+      provider: 'email'
+    });
+    try {
+      await authService.signOut();
+    } catch {
+      // ensure fallback back to guest even if signOut had a network blip
+      preserveGuestOnSignOutRef.current = false;
+      const preservedGuest = loadLocalData(null) || CLEAN_DATA;
+      setSession(null);
+      setUser(null);
+      setSessionMode('guest');
+      setGuestModeType('guest');
+      setData(preservedGuest);
+    }
+    setIsLinkAccountModalOpen(true);
+  };
+
+  const handleProceedExistingCloudAccount = async () => {
+    clearPendingGuestMigration();
+    setMigrationState({
+      status: 'idle',
+      progressLabel: '',
+      counts: null,
+      errors: [],
+      existingEmail: '',
+      provider: 'email'
+    });
+    if (!user?.id) return;
+    setIsAuthLoading(true);
+    try {
+      const rawCloudData = await dataSyncService.loadUserData(user.id);
+      if (rawCloudData) {
+        const cached = loadLocalData(user.id);
+        const resolved = reconcileUserData(rawCloudData, cached, user.id);
+        setData(resolved);
+        saveLocalData(resolved, user.id);
+        setIsOnboardingOpen(false);
+      } else {
+        setData(CLEAN_DATA);
+        setIsOnboardingOpen(true);
+      }
+      setSessionMode(null);
+      setGuestModeType('none');
+      loadedUserIdRef.current = user.id;
+    } finally {
+      setIsAuthLoading(false);
+    }
+  };
+
+  const retryGuestMigration = async () => {
+    if (!user?.id) return;
+    await executeGuestMigrationIfNeeded(user);
   };
 
   const loginWithGoogle = async () => {
@@ -1335,7 +1702,15 @@ export const AppProvider = ({ children }) => {
     };
     setData(newData);
     setIsOnboardingOpen(false);
-    saveLocalData(newData, user?.id);
+    if (guestModeTypeRef.current === 'guest' && !user?.id) {
+      setGuestWriteLock(false);
+      setSessionMode('guest');
+      markGuestInitialized(true);
+      setHasSavedGuestAccount(true);
+      saveLocalData(newData, null);
+    } else if (user?.id) {
+      saveLocalData(newData, user.id);
+    }
 
     if (user?.id) {
       try {
@@ -4351,6 +4726,10 @@ export const AppProvider = ({ children }) => {
         user,
         isAuthLoading,
         isGuestMode,
+        isLocalAccount,
+        isDemoMode,
+        guestModeType,
+        hasSavedGuestAccount,
         login,
         loginWithGoogle,
         register,
@@ -4358,6 +4737,18 @@ export const AppProvider = ({ children }) => {
         resendSignupOtp,
         logout,
         enterGuestMode,
+        enterLocalGuestAccount,
+        enterDemoMode,
+        resetGuestLocalData,
+        isLinkAccountModalOpen,
+        setIsLinkAccountModalOpen,
+        migrationState,
+        prepareGuestMigration,
+        cancelGuestMigration,
+        dismissMigrationModal,
+        handleExistingAccountReject,
+        handleProceedExistingCloudAccount,
+        retryGuestMigration,
         linkGoogle,
         unlinkGoogle,
         getLinkedIdentities,

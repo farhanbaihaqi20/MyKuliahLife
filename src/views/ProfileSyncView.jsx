@@ -53,6 +53,10 @@ export const ProfileSyncView = () => {
     uploadUserAvatar,
     removeUserAvatar,
     isGuestMode,
+    isLocalAccount,
+    isDemoMode,
+    setIsLinkAccountModalOpen,
+    resetGuestLocalData,
     linkGoogle,
     unlinkGoogle,
     getLinkedIdentities,
@@ -381,10 +385,16 @@ export const ProfileSyncView = () => {
             <span className={`pf-hero-status-chip ${syncStatus.mode !== 'online' || isGuestMode ? 'is-offline' : ''}`}>
               <span className="pf-status-dot" aria-hidden="true" />
               <span className="pf-status-full">
-                {isGuestMode ? 'Mode Tamu Lokal' : syncStatus.mode === 'online' ? 'Cloud Aktif' : 'Offline'}
+                {isDemoMode
+                  ? 'Mode Demo (Dummy)'
+                  : isLocalAccount
+                  ? 'Akun Lokal (Browser)'
+                  : syncStatus.mode === 'online'
+                  ? 'Cloud Aktif'
+                  : 'Offline'}
               </span>
               <span className="pf-status-short">
-                {isGuestMode ? 'Lokal' : syncStatus.mode === 'online' ? 'Cloud' : 'Offline'}
+                {isDemoMode ? 'Demo' : isLocalAccount ? 'Lokal' : syncStatus.mode === 'online' ? 'Cloud' : 'Offline'}
               </span>
             </span>
           </div>
@@ -448,7 +458,11 @@ export const ProfileSyncView = () => {
                 {displayUniversity} &middot; {displayMajor}
               </p>
               <p className="pf-student-email">
-                {isGuestMode ? 'Sesi Demo Lokal (Tanpa Akun Cloud)' : user?.email || 'Belum masuk akun'}
+                {isDemoMode
+                  ? 'Simulasi Data Dummy (Tidak Disimpan)'
+                  : isLocalAccount
+                  ? 'Akun Lokal (Tersimpan di Browser Ini)'
+                  : user?.email || 'Belum masuk akun'}
               </p>
             </div>
           </div>
@@ -744,12 +758,29 @@ export const ProfileSyncView = () => {
               )}
             </div>
 
-            {isGuestMode ? (
-              <div className="pf-provider-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}>
-                <div className="pf-provider-name">Mode Tamu (Guest Mode)</div>
-                <div className="pf-setting-desc" style={{ lineHeight: 1.45 }}>
-                  Anda menggunakan sesi demo lokal. Keluar dan masuk dengan akun resmi untuk menghubungkan Google serta menyinkronkan data ke cloud.
+            {isDemoMode ? (
+              <div className="pf-provider-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}>
+                <div className="pf-provider-name">Mode Demo (Data Contoh)</div>
+                <div className="pf-setting-desc" style={{ lineHeight: 1.5 }}>
+                  Sesi ini menampilkan data dummy untuk keperluan testing. Perubahan tidak disimpan ke browser maupun cloud.
                 </div>
+              </div>
+            ) : isLocalAccount ? (
+              <div className="pf-local-link-card">
+                <div className="pf-local-link-copy">
+                  <div className="pf-provider-name">Simpan Permanen ke Cloud</div>
+                  <div className="pf-setting-desc" style={{ lineHeight: 1.5 }}>
+                    Seluruh fitur aktif secara lokal di browser ini. Tautkan ke akun Email atau Google baru agar seluruh data otomatis berpindah ke cloud.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="pf-connect-google-btn is-primary"
+                  onClick={() => setIsLinkAccountModalOpen(true)}
+                >
+                  <Link2 size={14} />
+                  <span>Tautkan Email / Google</span>
+                </button>
               </div>
             ) : (
               <>
@@ -845,16 +876,20 @@ export const ProfileSyncView = () => {
                 </div>
               </div>
               <span className={`sync-status-pill ${syncStatus.mode}`}>
-                {isGuestMode ? 'Lokal' : syncStatus.mode === 'online' ? 'Terhubung' : 'Offline'}
+                {isDemoMode ? 'Demo' : isLocalAccount ? 'Lokal' : syncStatus.mode === 'online' ? 'Terhubung' : 'Offline'}
               </span>
             </div>
 
             <div className="pf-sync-meta-box">
               <div style={{ minWidth: 0 }}>
-                <div className="pf-sync-email">{user?.email || 'Tamu / Akun Lokal'}</div>
+                <div className="pf-sync-email">
+                  {isDemoMode ? 'Mode Demo (In-Memory)' : isLocalAccount ? 'Akun Lokal (Browser)' : user?.email || 'Tamu / Akun Lokal'}
+                </div>
                 <div className="pf-sync-sub">
-                  {isGuestMode
-                    ? 'Data hanya disimpan di peramban ini'
+                  {isDemoMode
+                    ? 'Perubahan pada mode demo tidak disimpan'
+                    : isLocalAccount
+                    ? 'Data tersimpan aman di browser ini sampai ditautkan ke cloud'
                     : syncStatus.lastSynced
                     ? `Sinkronisasi terakhir pukul ${syncStatus.lastSynced}`
                     : syncStatus.message || 'Tersinkron otomatis ke Cloud'}
@@ -863,6 +898,17 @@ export const ProfileSyncView = () => {
             </div>
 
             <div className="pf-session-actions">
+              {isLocalAccount && (
+                <button
+                  type="button"
+                  className="pf-sync-now-btn"
+                  onClick={() => setIsLinkAccountModalOpen(true)}
+                >
+                  <Cloud size={14} />
+                  <span>Tautkan Email / Google</span>
+                </button>
+              )}
+
               {!isGuestMode && (
                 <button
                   type="button"
@@ -880,11 +926,13 @@ export const ProfileSyncView = () => {
                 className="pf-signout-btn"
                 onClick={() =>
                   setConfirmDialog({
-                    title: 'Keluar dari Akun?',
-                    description: isGuestMode
-                      ? 'Anda akan keluar dari Mode Tamu dan kembali ke halaman masuk.'
+                    title: isDemoMode ? 'Keluar dari Mode Demo?' : isLocalAccount ? 'Kembali ke Halaman Masuk?' : 'Keluar dari Akun?',
+                    description: isDemoMode
+                      ? 'Anda akan keluar dari simulasi data dummy.'
+                      : isLocalAccount
+                      ? 'Data Akun Lokal tetap tersimpan di browser ini dan bisa dilanjutkan kapan saja.'
                       : 'Sesi aktif di perangkat ini akan diakhiri. Data cloud Anda tetap tersimpan aman.',
-                    confirmLabel: 'Keluar Akun',
+                    confirmLabel: isDemoMode ? 'Keluar Demo' : isLocalAccount ? 'Kembali' : 'Keluar Akun',
                     onConfirm: () => {
                       setConfirmDialog(null);
                       logout();
@@ -893,8 +941,30 @@ export const ProfileSyncView = () => {
                 }
               >
                 <LogOut size={15} />
-                <span>Keluar Akun (Sign Out)</span>
+                <span>{isDemoMode ? 'Keluar Mode Demo' : isLocalAccount ? 'Kembali ke Halaman Masuk' : 'Keluar Akun (Sign Out)'}</span>
               </button>
+
+              {isLocalAccount && (
+                <button
+                  type="button"
+                  className="pf-reset-local-btn"
+                  onClick={() =>
+                    setConfirmDialog({
+                      title: 'Hapus Semua Data Lokal?',
+                      description:
+                        'Seluruh catatan Akun Lokal di browser ini akan dihapus permanen. Pastikan Anda sudah menautkan akun cloud jika masih membutuhkan datanya.',
+                      confirmLabel: 'Hapus Data',
+                      onConfirm: () => {
+                        setConfirmDialog(null);
+                        resetGuestLocalData();
+                      }
+                    })
+                  }
+                >
+                  <Trash2 size={14} />
+                  <span>Reset / Hapus Data Lokal</span>
+                </button>
+              )}
             </div>
           </section>
 

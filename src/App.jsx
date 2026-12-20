@@ -14,6 +14,8 @@ import { ProfileSyncView } from './views/ProfileSyncView';
 import { AuthView } from './views/AuthView';
 import { ExtrasView } from './views/ExtrasView';
 import { ResetPasswordView } from './views/ResetPasswordView';
+import { LinkAccountModal } from './components/auth/LinkAccountModal';
+import { GuestMigrationModal } from './components/auth/GuestMigrationModal';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { useIsDesktop } from './hooks/useIsDesktop';
 import { DesktopShell } from './components/desktop/DesktopShell';
@@ -30,6 +32,7 @@ import './styles/maintenance-redesign.css';
 import './styles/grades-redesign.css';
 import './styles/sehatku-standalone.css';
 import './styles/onboarding-redesign.css';
+import './styles/guest-account.css';
 
 const MainScreen = () => {
   const { activeTab, setActiveTab, extrasSubtab, navigateTo, exitPromptVisible, isOnboardingOpen } = useApp();
@@ -237,6 +240,8 @@ const AppContent = () => {
       ) : (
         <MainScreen />
       )}
+      <LinkAccountModal />
+      <GuestMigrationModal />
     </>
   );
 };

@@ -5,6 +5,7 @@ import { SmartBudgetTipCard } from '../finance/SmartBudgetTipCard';
 import { AccumulativeBalanceModal } from '../finance/AccumulativeBalanceModal';
 import { CategoryIcon } from '../common/CategoryIcon';
 import { MascotEmptyState } from '../common/MascotEmptyState';
+import { LocalAccountBanner } from '../common/LocalAccountBanner';
 import iconReport from '../../assets/quick-actions/finance-report.png';
 import iconDebt from '../../assets/extras/extra-debt.png';
 import iconFuel from '../../assets/extras/extra-fuel.png';
@@ -124,6 +125,7 @@ export const DesktopHomeView = () => {
 
   return (
     <div className="desktop-home-root animate-fade-in">
+      <LocalAccountBanner />
       {/* ROW 1: 3-Column Financial KPI Hero Strip */}
       <section className="desktop-kpi-grid" aria-label="Ringkasan Keuangan Utama">
         {/* Card 1: Total Saldo Akumulatif (Royal Blue Signature Hero) */}

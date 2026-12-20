@@ -4,6 +4,7 @@ import { maskMoney, getRelativeDateInfo, getLocalDateString } from '../utils/for
 import { SmartBudgetTipCard } from '../components/finance/SmartBudgetTipCard';
 import { CategoryIcon } from '../components/common/CategoryIcon';
 import { MascotEmptyState } from '../components/common/MascotEmptyState';
+import { LocalAccountBanner } from '../components/common/LocalAccountBanner';
 import iconReport from '../assets/quick-actions/finance-report.png';
 import iconSchedule from '../assets/quick-actions/class-schedule.png';
 import iconTarget from '../assets/quick-actions/savings-target.png';
@@ -93,6 +94,7 @@ export const HomeView = () => {
 
   return (
     <div className="main-content">
+      <LocalAccountBanner compact />
       {/* 1. Quick Actions Grid (3D Custom Unified Icons) */}
       <div className="quick-action-grid">
         <button

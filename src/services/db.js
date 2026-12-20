@@ -12,6 +12,9 @@ import { getLocalDateString } from '../utils/formatters';
 
 const BASE_STORAGE_KEY = 'mykuliahlife_app_data';
 const LEGACY_STORAGE_KEY = 'myuang_app_data';
+const SESSION_MODE_KEY = 'mkl_session_mode';
+const GUEST_INITIALIZED_KEY = 'mkl_guest_initialized';
+const PENDING_MIGRATION_KEY = 'mkl_pending_guest_migration';
 
 export const getStorageKey = (userId = null) => {
   return userId ? `${BASE_STORAGE_KEY}_${userId}` : `${BASE_STORAGE_KEY}_guest`;
@@ -19,6 +22,193 @@ export const getStorageKey = (userId = null) => {
 
 export const getLegacyStorageKey = (userId = null) => {
   return userId ? `${LEGACY_STORAGE_KEY}_${userId}` : `${LEGACY_STORAGE_KEY}_guest`;
+};
+
+export const getSessionMode = () => {
+  try {
+    const val = localStorage.getItem(SESSION_MODE_KEY);
+    return val === 'guest' ? 'guest' : null;
+  } catch {
+    return null;
+  }
+};
+
+export const setSessionMode = (mode) => {
+  try {
+    if (mode === 'guest') {
+      localStorage.setItem(SESSION_MODE_KEY, 'guest');
+    } else {
+      localStorage.removeItem(SESSION_MODE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+};
+
+export const isGuestInitialized = () => {
+  try {
+    return localStorage.getItem(GUEST_INITIALIZED_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+export const markGuestInitialized = (value = true) => {
+  try {
+    if (value) {
+      localStorage.setItem(GUEST_INITIALIZED_KEY, '1');
+    } else {
+      localStorage.removeItem(GUEST_INITIALIZED_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+};
+
+export const getPendingGuestMigration = () => {
+  try {
+    const raw = localStorage.getItem(PENDING_MIGRATION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && parsed.source === 'guest') {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+export const setPendingGuestMigration = (provider = 'email') => {
+  try {
+    localStorage.setItem(
+      PENDING_MIGRATION_KEY,
+      JSON.stringify({
+        source: 'guest',
+        provider: provider === 'google' ? 'google' : 'email',
+        startedAt: new Date().toISOString()
+      })
+    );
+  } catch {
+    // ignore storage errors
+  }
+};
+
+export const clearPendingGuestMigration = () => {
+  try {
+    localStorage.removeItem(PENDING_MIGRATION_KEY);
+  } catch {
+    // ignore storage errors
+  }
+};
+
+export const isDemoSnapshot = (snapshot) => {
+  if (!snapshot || typeof snapshot !== 'object') return false;
+  const email = (snapshot.profile?.email || '').trim().toLowerCase();
+  const name = (snapshot.profile?.fullName || '').trim().toLowerCase();
+  return email === 'demo@mahasiswa.id' || name === 'mahasiswa demo';
+};
+
+export const countGuestDataItems = (snapshot) => {
+  if (!snapshot || typeof snapshot !== 'object') {
+    return {
+      accounts: 0,
+      transactions: 0,
+      courses: 0,
+      assignments: 0,
+      courseNotes: 0,
+      bills: 0,
+      savingsTargets: 0,
+      debts: 0,
+      fuelLogs: 0,
+      maintenanceSchedules: 0,
+      maintenanceLogs: 0,
+      doctorVisits: 0,
+      medications: 0,
+      wellnessLogs: 0,
+      total: 0
+    };
+  }
+
+  const countArr = (arr) => (Array.isArray(arr) ? arr.length : 0);
+  const wellnessLogs =
+    countArr(snapshot.waterIntakeLogs) +
+    countArr(snapshot.sleepLogs) +
+    countArr(snapshot.bmiLogs) +
+    countArr(snapshot.moodLogs) +
+    countArr(snapshot.habitLogs) +
+    countArr(snapshot.symptomLogs) +
+    countArr(snapshot.focusBreathLogs);
+
+  const counts = {
+    accounts: countArr(snapshot.accounts),
+    transactions: countArr(snapshot.transactions),
+    courses: countArr(snapshot.courses),
+    assignments: countArr(snapshot.assignments),
+    courseNotes: countArr(snapshot.courseNotes),
+    bills: countArr(snapshot.bills),
+    savingsTargets: countArr(snapshot.savingsTargets),
+    debts: countArr(snapshot.debts),
+    fuelLogs: countArr(snapshot.fuelLogs),
+    maintenanceSchedules: countArr(snapshot.maintenanceSchedules),
+    maintenanceLogs: countArr(snapshot.maintenanceLogs),
+    doctorVisits: countArr(snapshot.doctorVisits),
+    medications: countArr(snapshot.medications),
+    wellnessLogs
+  };
+
+  counts.total =
+    counts.transactions +
+    counts.courses +
+    counts.assignments +
+    counts.courseNotes +
+    counts.bills +
+    counts.savingsTargets +
+    counts.debts +
+    counts.fuelLogs +
+    counts.maintenanceSchedules +
+    counts.maintenanceLogs +
+    counts.doctorVisits +
+    counts.medications +
+    counts.wellnessLogs;
+
+  return counts;
+};
+
+export const hasMeaningfulGuestData = (snapshot) => {
+  if (!snapshot || typeof snapshot !== 'object' || isDemoSnapshot(snapshot)) {
+    return false;
+  }
+
+  const counts = countGuestDataItems(snapshot);
+  if (counts.total > 0) return true;
+
+  const hasCustomProfile = Boolean(
+    (snapshot.profile?.fullName && snapshot.profile.fullName.trim() !== '' && snapshot.profile.fullName.trim().toLowerCase() !== 'mahasiswa') ||
+    (snapshot.profile?.university && snapshot.profile.university.trim() !== '') ||
+    (snapshot.profile?.major && snapshot.profile.major.trim() !== '')
+  );
+  if (hasCustomProfile) return true;
+
+  const accounts = Array.isArray(snapshot.accounts) ? snapshot.accounts : [];
+  if (accounts.length > 1) return true;
+  if (accounts.length === 1 && (Number(accounts[0]?.balance) !== 0 || (accounts[0]?.id && accounts[0].id !== 'acc-clean-1'))) {
+    return true;
+  }
+
+  return false;
+};
+
+export const clearGuestLocalData = () => {
+  try {
+    localStorage.removeItem(getStorageKey(null));
+    localStorage.removeItem(getLegacyStorageKey(null));
+    localStorage.removeItem(SESSION_MODE_KEY);
+    localStorage.removeItem(GUEST_INITIALIZED_KEY);
+    localStorage.removeItem(PENDING_MIGRATION_KEY);
+  } catch {
+    // ignore storage errors
+  }
 };
 
 export const loadLocalData = (userId = null) => {
@@ -129,8 +319,19 @@ export const loadLocalData = (userId = null) => {
   return CLEAN_DATA;
 };
 
+let guestWriteLocked = false;
+
+export const setGuestWriteLock = (locked) => {
+  guestWriteLocked = Boolean(locked);
+};
+
+export const isGuestWriteLocked = () => guestWriteLocked;
+
 export const saveLocalData = (data, userId = null) => {
   try {
+    // Protect saved local guest account from being overwritten by Demo Mode or unauthenticated AuthView state
+    if (!userId && guestWriteLocked) return;
+    if (!userId && isDemoSnapshot(data)) return;
     const key = getStorageKey(userId);
     localStorage.setItem(key, JSON.stringify(data));
     const legacyKey = getLegacyStorageKey(userId);
