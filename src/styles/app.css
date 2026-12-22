@@ -4871,12 +4871,12 @@ select,
 
 /* 1. Hero Wealth Overview Banner */
 .accounts-hero-banner {
-  background: linear-gradient(145deg, #0B132B 0%, #152238 55%, #1D4ED8 100%);
+  background: var(--hero-card-bg, linear-gradient(145deg, #176BFF 0%, #1054C7 100%));
   border-radius: 20px;
   padding: 18px 20px;
   color: #FFFFFF;
-  box-shadow: 0 8px 24px rgba(11, 19, 43, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 28px -12px rgba(22, 101, 216, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   position: relative;
   overflow: hidden;
   display: flex;
@@ -7165,12 +7165,12 @@ body,
    ========================================================================== */
 
 .budget-hero-card {
-  background: linear-gradient(145deg, #0B132B 0%, #152238 55%, #1D4ED8 100%);
+  background: var(--hero-card-bg, linear-gradient(145deg, #176BFF 0%, #1054C7 100%));
   border-radius: 20px;
   padding: 18px 20px 16px;
   color: #FFFFFF;
-  box-shadow: 0 8px 24px rgba(11, 19, 43, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 28px -12px rgba(22, 101, 216, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   position: relative;
   overflow: hidden;
   display: flex;

@@ -152,7 +152,7 @@
 }
 
 /* ----------------------------------------------------------------------------
-   2. SINGLE UNIFIED SUMMARY CARD (Calm Obsidian-Ink, Zero Nested Boxes)
+   2. SINGLE UNIFIED SUMMARY CARD (Main Royal Blue Palette)
    ---------------------------------------------------------------------------- */
 .mt-summary-card {
   border-radius: 20px;
@@ -162,21 +162,17 @@
   flex-direction: column;
   gap: 14px;
   background:
-    radial-gradient(340px 180px at 96% -20%, rgba(22, 101, 216, 0.34), transparent 68%),
-    linear-gradient(145deg, #0F172A 0%, #16223C 100%);
-  box-shadow: 0 10px 26px -12px rgba(15, 23, 42, 0.38);
+    radial-gradient(340px 180px at 96% -20%, rgba(255, 255, 255, 0.18), transparent 68%),
+    var(--hero-card-bg, linear-gradient(145deg, #176BFF 0%, #1054C7 100%));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 28px -12px rgba(22, 101, 216, 0.42);
 }
 
-.mt-summary-card.tone-warning {
-  background:
-    radial-gradient(340px 180px at 96% -20%, rgba(245, 158, 11, 0.26), transparent 68%),
-    linear-gradient(145deg, #0F172A 0%, #1C2338 100%);
-}
-
+.mt-summary-card.tone-warning,
 .mt-summary-card.tone-danger {
   background:
-    radial-gradient(340px 180px at 96% -20%, rgba(239, 68, 68, 0.28), transparent 68%),
-    linear-gradient(145deg, #0F172A 0%, #23192B 100%);
+    radial-gradient(340px 180px at 96% -20%, rgba(255, 255, 255, 0.18), transparent 68%),
+    var(--hero-card-bg, linear-gradient(145deg, #176BFF 0%, #1054C7 100%));
 }
 
 .mt-summary-top {
@@ -205,18 +201,18 @@
 }
 
 .mt-status-dot.tone-safe {
-  background: #34D399;
-  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.18);
+  background: #6EE7B7;
+  box-shadow: 0 0 0 4px rgba(110, 231, 183, 0.25);
 }
 
 .mt-status-dot.tone-warning {
-  background: #FBBF24;
-  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.18);
+  background: #FCD34D;
+  box-shadow: 0 0 0 4px rgba(252, 211, 77, 0.26);
 }
 
 .mt-status-dot.tone-danger {
-  background: #F87171;
-  box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.22);
+  background: #FCA5A5;
+  box-shadow: 0 0 0 4px rgba(252, 165, 165, 0.28);
 }
 
 .mt-summary-headline {
@@ -231,7 +227,7 @@
 .mt-summary-caption {
   margin: 3px 0 0;
   font-size: 12.5px;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.84);
   line-height: 1.4;
 }
 
@@ -242,8 +238,8 @@
   height: 34px;
   padding: 0 12px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.16);
   color: #FFFFFF;
   font-family: inherit;
   font-size: 12px;
@@ -254,12 +250,12 @@
 }
 
 .mt-summary-cta:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.26);
 }
 
 .mt-summary-divider {
   height: 1px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .mt-summary-metrics {
@@ -279,7 +275,7 @@
 .mt-metric-label {
   font-size: 11px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.82);
 }
 
 .mt-metric-value {
@@ -294,7 +290,7 @@
 .mt-metric-value span {
   font-size: 12px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.76);
 }
 
 .mt-metric-odo-btn {

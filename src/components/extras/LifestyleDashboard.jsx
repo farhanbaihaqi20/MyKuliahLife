@@ -293,10 +293,10 @@ export const LifestyleDashboard = ({ onBack }) => {
         >
           {report.totals.allExpense > 0 && (
             <>
-              <div className="ls-bar-seg" style={{ width: `${report.ratios.essentialSharePct}%`, background: '#3B82F6' }} />
-              <div className="ls-bar-seg" style={{ width: `${report.ratios.academicSharePct}%`, background: '#6366F1' }} />
-              <div className="ls-bar-seg" style={{ width: `${report.ratios.mobilitySharePct}%`, background: '#10B981' }} />
-              <div className="ls-bar-seg" style={{ width: `${report.ratios.lifestyleSharePct}%`, background: '#F43F5E' }} />
+              <div className="ls-bar-seg" style={{ width: `${report.ratios.essentialSharePct}%`, background: 'rgba(255, 255, 255, 0.45)' }} />
+              <div className="ls-bar-seg" style={{ width: `${report.ratios.academicSharePct}%`, background: '#FFFFFF' }} />
+              <div className="ls-bar-seg" style={{ width: `${report.ratios.mobilitySharePct}%`, background: '#6EE7B7' }} />
+              <div className="ls-bar-seg" style={{ width: `${report.ratios.lifestyleSharePct}%`, background: '#FCD34D' }} />
             </>
           )}
         </div>
@@ -332,7 +332,7 @@ export const LifestyleDashboard = ({ onBack }) => {
               className={`ls-metric-value ${
                 report.jajanBudget.limit > 0
                   ? report.jajanBudget.remaining < 0
-                    ? 'is-rose'
+                    ? 'is-danger'
                     : 'is-green'
                   : ''
               }`}
@@ -445,7 +445,7 @@ export const LifestyleDashboard = ({ onBack }) => {
                   >
                     <div className="ls-compare-head">
                       <span className="ls-compare-name">
-                        <span className="ls-row-dot" style={{ background: '#F43F5E' }} />
+                        <span className="ls-row-dot" style={{ background: '#F59E0B' }} />
                         Gaya Hidup & Jajan
                       </span>
                       <span className="ls-compare-val">
@@ -455,7 +455,7 @@ export const LifestyleDashboard = ({ onBack }) => {
                     <div className="ls-compare-track">
                       <div
                         className="ls-compare-fill"
-                        style={{ width: `${lifestyleDuelWidth}%`, background: '#F43F5E' }}
+                        style={{ width: `${lifestyleDuelWidth}%`, background: '#F59E0B' }}
                       />
                     </div>
                     <div className="ls-compare-foot">
@@ -478,7 +478,7 @@ export const LifestyleDashboard = ({ onBack }) => {
                   >
                     <div className="ls-compare-head">
                       <span className="ls-compare-name">
-                        <span className="ls-row-dot" style={{ background: '#6366F1' }} />
+                        <span className="ls-row-dot" style={{ background: '#1665D8' }} />
                         Kebutuhan Kuliah
                       </span>
                       <span className="ls-compare-val">
@@ -488,7 +488,7 @@ export const LifestyleDashboard = ({ onBack }) => {
                     <div className="ls-compare-track">
                       <div
                         className="ls-compare-fill"
-                        style={{ width: `${academicDuelWidth}%`, background: '#6366F1' }}
+                        style={{ width: `${academicDuelWidth}%`, background: '#1665D8' }}
                       />
                     </div>
                     <div className="ls-compare-foot">
@@ -619,7 +619,7 @@ export const LifestyleDashboard = ({ onBack }) => {
 
                 <div className="ls-legend-line">
                   <span className="ls-legend-item">
-                    <span className="ls-row-dot" style={{ background: '#E11D48', width: 8, height: 8 }} />
+                    <span className="ls-row-dot" style={{ background: '#F59E0B', width: 8, height: 8 }} />
                     Gaya Hidup
                   </span>
                   <span className="ls-legend-item">

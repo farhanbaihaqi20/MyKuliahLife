@@ -119,12 +119,12 @@
 
 .fn-wealth-card {
   position: relative;
-  background: #0F172A;
+  background: var(--hero-card-bg, linear-gradient(145deg, #176BFF 0%, #1054C7 100%));
   color: #FFFFFF;
   border-radius: 22px;
   padding: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 14px 34px -14px rgba(15, 23, 42, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 28px -12px rgba(22, 101, 216, 0.42);
   overflow: hidden;
 }
 
@@ -136,7 +136,7 @@
   width: 240px;
   height: 240px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(22, 101, 216, 0.36) 0%, rgba(22, 101, 216, 0) 70%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 70%);
   pointer-events: none;
 }
 
@@ -158,15 +158,15 @@
   font-weight: 700;
   letter-spacing: 0.7px;
   text-transform: uppercase;
-  color: #94A3B8;
+  color: rgba(255, 255, 255, 0.84);
 }
 
 .fn-wealth-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #10B981;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+  background: #6EE7B7;
+  box-shadow: 0 0 0 3px rgba(110, 231, 183, 0.25);
 }
 
 .fn-wealth-top-actions {
@@ -182,9 +182,9 @@
   height: 32px;
   padding: 0 11px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.06);
-  color: #F8FAFC;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
   font-family: inherit;
   font-size: 12px;
   font-weight: 700;
@@ -193,8 +193,8 @@
 }
 
 .fn-wealth-ghost-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.4);
 }
 
 .fn-wealth-ghost-btn.icon-only {
@@ -226,7 +226,7 @@
   position: relative;
   z-index: 1;
   font-size: 12px;
-  color: #94A3B8;
+  color: rgba(255, 255, 255, 0.82);
   font-weight: 500;
   margin-bottom: 18px;
 }
@@ -244,7 +244,7 @@
   width: 100%;
   height: 6px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.22);
   overflow: hidden;
   display: flex;
   gap: 2px;
@@ -261,10 +261,10 @@
   opacity: 0.85;
 }
 
-.fn-alloc-seg.bank { background: #3B82F6; }
-.fn-alloc-seg.ewallet { background: #A855F7; }
-.fn-alloc-seg.cash { background: #10B981; }
-.fn-alloc-seg.other { background: #F59E0B; }
+.fn-alloc-seg.bank { background: #FFFFFF; }
+.fn-alloc-seg.ewallet { background: #C4B5FD; }
+.fn-alloc-seg.cash { background: #6EE7B7; }
+.fn-alloc-seg.other { background: #FCD34D; }
 
 .fn-alloc-legend {
   display: flex;
@@ -278,9 +278,9 @@
   gap: 6px;
   padding: 5px 10px;
   border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
-  color: #E2E8F0;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
   font-family: inherit;
   font-size: 11.5px;
   font-weight: 600;
@@ -290,8 +290,8 @@
 
 .fn-alloc-chip:hover,
 .fn-alloc-chip.active {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.42);
   color: #FFFFFF;
 }
 
@@ -302,10 +302,10 @@
   flex-shrink: 0;
 }
 
-.fn-alloc-dot.bank { background: #3B82F6; }
-.fn-alloc-dot.ewallet { background: #A855F7; }
-.fn-alloc-dot.cash { background: #10B981; }
-.fn-alloc-dot.other { background: #F59E0B; }
+.fn-alloc-dot.bank { background: #FFFFFF; }
+.fn-alloc-dot.ewallet { background: #C4B5FD; }
+.fn-alloc-dot.cash { background: #6EE7B7; }
+.fn-alloc-dot.other { background: #FCD34D; }
 
 .fn-alloc-amt {
   color: #94A3B8;
@@ -2329,11 +2329,51 @@ select.fn-input {
   flex-shrink: 0;
 }
 
-/* Harmonize Budget Hero Card with Sculpted Obsidian-Ink Aesthetic */
+/* Harmonize Budget Hero Card with Main Royal Blue Palette */
 .fn-root .budget-hero-card {
-  background: #0F172A !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  box-shadow: 0 14px 34px -14px rgba(15, 23, 42, 0.42) !important;
+  background: var(--hero-card-bg, linear-gradient(145deg, #176BFF 0%, #1054C7 100%)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 12px 28px -12px rgba(22, 101, 216, 0.42) !important;
+}
+
+.fn-root .budget-hero-card::after {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 70%) !important;
+}
+
+.fn-root .budget-hero-tag,
+.fn-root .budget-hero-subtitle,
+.fn-root .budget-metric-label {
+  color: rgba(255, 255, 255, 0.82) !important;
+}
+
+.fn-root .budget-hero-metrics {
+  border-top-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+.fn-root .budget-metric-divider {
+  background: rgba(255, 255, 255, 0.22) !important;
+}
+
+.fn-root .budget-hero-track {
+  background: rgba(255, 255, 255, 0.22) !important;
+}
+
+.fn-root .budget-hero-health-pill.safe {
+  background: rgba(255, 255, 255, 0.18) !important;
+  color: #FFFFFF !important;
+  border-color: rgba(255, 255, 255, 0.3) !important;
+}
+
+.fn-root .budget-hero-health-pill.warning {
+  background: rgba(254, 243, 199, 0.24) !important;
+  color: #FEF9C3 !important;
+  border-color: rgba(253, 224, 71, 0.42) !important;
+}
+
+.fn-root .budget-hero-health-pill.danger {
+  background: rgba(254, 226, 226, 0.26) !important;
+  color: #FEF2F2 !important;
+  border-color: rgba(252, 165, 165, 0.46) !important;
 }
 
 
@@ -2477,10 +2517,10 @@ select.fn-input {
 
 .fn-report-kpi.is-hero {
   grid-column: 1 / -1;
-  background: #0F172A;
+  background: var(--hero-card-bg, linear-gradient(145deg, #176BFF 0%, #1054C7 100%));
   color: #FFFFFF;
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 12px 30px -12px rgba(15, 23, 42, 0.38);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 28px -12px rgba(22, 101, 216, 0.42);
   padding: 18px 20px;
 }
 
@@ -2489,10 +2529,10 @@ select.fn-input {
   position: absolute;
   top: -55px;
   right: -45px;
-  width: 180px;
-  height: 180px;
+  width: 190px;
+  height: 190px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(22, 101, 216, 0.34) 0%, rgba(22, 101, 216, 0) 70%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 70%);
   pointer-events: none;
 }
 
@@ -2514,7 +2554,7 @@ select.fn-input {
 }
 
 .fn-report-kpi.is-hero .fn-report-kpi-label {
-  color: #94A3B8;
+  color: rgba(255, 255, 255, 0.84);
 }
 
 .fn-report-delta-pill {
@@ -2529,18 +2569,21 @@ select.fn-input {
 }
 
 .fn-report-delta-pill.good {
-  background: rgba(16, 185, 129, 0.16);
-  color: #34D399;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #FFFFFF;
 }
 
 .fn-report-delta-pill.warn {
-  background: rgba(244, 63, 94, 0.18);
-  color: #FDA4AF;
+  background: rgba(254, 226, 226, 0.24);
+  border: 1px solid rgba(252, 165, 165, 0.42);
+  color: #FEF2F2;
 }
 
 .fn-report-delta-pill.neutral {
-  background: rgba(148, 163, 184, 0.18);
-  color: #CBD5E1;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #FFFFFF;
 }
 
 .fn-report-delta-pill.light-good {
@@ -2583,7 +2626,7 @@ select.fn-input {
 }
 
 .fn-report-kpi.is-hero .fn-report-kpi-sub {
-  color: #94A3B8;
+  color: rgba(255, 255, 255, 0.82);
 }
 
 /* Row 2: Interactive 6-Month Vertical Column Trend Chart */
@@ -3833,15 +3876,15 @@ select.fn-input {
   }
 }
 
-/* Obsidian-Ink Primary Bills Hero */
+/* Primary Bills Hero (Main Royal Blue Palette) */
 .fn-bills-hero {
   position: relative;
   border-radius: 22px;
   padding: 20px 22px;
-  background: #0F172A;
+  background: var(--hero-card-bg, linear-gradient(145deg, #176BFF 0%, #1054C7 100%));
   color: #FFFFFF;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 14px 34px -14px rgba(15, 23, 42, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 28px -12px rgba(22, 101, 216, 0.42);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -3857,7 +3900,7 @@ select.fn-input {
   width: 210px;
   height: 210px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(22, 101, 216, 0.34) 0%, rgba(22, 101, 216, 0) 70%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 70%);
   pointer-events: none;
 }
 
@@ -3878,20 +3921,20 @@ select.fn-input {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.6px;
-  color: #94A3B8;
+  color: rgba(255, 255, 255, 0.84);
 }
 
 .fn-bills-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #10B981;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+  background: #6EE7B7;
+  box-shadow: 0 0 0 3px rgba(110, 231, 183, 0.26);
 }
 
 .fn-bills-dot.alert {
-  background: #F43F5E;
-  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.24);
+  background: #FCA5A5;
+  box-shadow: 0 0 0 3px rgba(252, 165, 165, 0.28);
 }
 
 .fn-bills-hero-pill {
@@ -3903,15 +3946,15 @@ select.fn-input {
 }
 
 .fn-bills-hero-pill.safe {
-  background: rgba(16, 185, 129, 0.16);
-  color: #34D399;
-  border: 1px solid rgba(52, 211, 153, 0.28);
+  background: rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.3);
 }
 
 .fn-bills-hero-pill.alert {
-  background: rgba(244, 63, 94, 0.18);
-  color: #FDA4AF;
-  border: 1px solid rgba(253, 164, 175, 0.28);
+  background: rgba(254, 226, 226, 0.24);
+  color: #FEF2F2;
+  border: 1px solid rgba(252, 165, 165, 0.44);
 }
 
 .fn-bills-hero-amount {
@@ -3937,11 +3980,11 @@ select.fn-input {
   align-items: center;
   justify-content: space-between;
   font-size: 11.5px;
-  color: #94A3B8;
+  color: rgba(255, 255, 255, 0.82);
 }
 
 .fn-bills-progress-meta strong {
-  color: #E2E8F0;
+  color: #FFFFFF;
   font-weight: 700;
 }
 
@@ -3949,7 +3992,7 @@ select.fn-input {
   width: 100%;
   height: 6px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.22);
   overflow: hidden;
 }
 
@@ -3968,7 +4011,7 @@ select.fn-input {
   align-items: center;
   gap: 12px;
   padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 .fn-bills-metric {
@@ -3983,7 +4026,7 @@ select.fn-input {
 
 .fn-bills-metric span {
   font-size: 11px;
-  color: #94A3B8;
+  color: rgba(255, 255, 255, 0.82);
   font-weight: 600;
 }
 
@@ -3994,13 +4037,13 @@ select.fn-input {
 }
 
 .fn-bills-metric strong.paid {
-  color: #34D399;
+  color: #6EE7B7;
 }
 
 .fn-bills-metric-div {
   width: 1px;
   height: 28px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.22);
 }
 
 /* Secondary Actionable Urgency Card */

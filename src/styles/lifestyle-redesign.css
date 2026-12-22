@@ -3,7 +3,7 @@
    Calm, high-clarity editorial fintech layout aligned strictly with
    MaintenanceDashboard, FinanceReportView, and variables.css.
    - Zero card-in-card nesting (hairline dividers over boxed tiles)
-   - Restrained palette: Obsidian ink, Royal Blue (#1665D8), Rose (#E11D48)
+   - Restrained palette: Obsidian ink (#0F172A), Royal Blue (#1665D8), Amber (#F59E0B), Emerald (#10B981), Slate (#64748B)
    - Consistent underline tab navigation & tabular-nums precision
    ============================================================================ */
 
@@ -203,31 +203,41 @@
 }
 
 /* ----------------------------------------------------------------------------
-   2. UNIFIED OBSIDIAN SUMMARY HERO (Matches MaintenanceDashboard — Zero Nested Boxes)
+   2. UNIFIED ROYAL BLUE SUMMARY HERO
+      Strictly aligned with variables.css (--hero-card-bg / --primary).
    ---------------------------------------------------------------------------- */
 .ls-summary {
+  position: relative;
+  overflow: hidden;
   border-radius: 20px;
   padding: 18px 20px;
   color: #FFFFFF;
   display: flex;
   flex-direction: column;
   gap: 15px;
-  background:
-    radial-gradient(360px 180px at 96% -20%, rgba(22, 101, 216, 0.32), transparent 68%),
-    linear-gradient(145deg, #0F172A 0%, #16223C 100%);
-  box-shadow: 0 10px 26px -14px rgba(15, 23, 42, 0.42);
+  background: var(--hero-card-bg, linear-gradient(145deg, #176BFF 0%, #1054C7 100%));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 28px -12px rgba(22, 101, 216, 0.42);
 }
 
-.ls-summary.tone-warning {
-  background:
-    radial-gradient(360px 180px at 96% -20%, rgba(245, 158, 11, 0.24), transparent 68%),
-    linear-gradient(145deg, #0F172A 0%, #1E2436 100%);
+.ls-summary::before {
+  content: '';
+  position: absolute;
+  top: -60px;
+  right: -45px;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 70%);
+  pointer-events: none;
 }
 
-.ls-summary.tone-high {
-  background:
-    radial-gradient(360px 180px at 96% -20%, rgba(244, 63, 94, 0.28), transparent 68%),
-    linear-gradient(145deg, #0F172A 0%, #261A2C 100%);
+.ls-summary-top,
+.ls-bar-track,
+.ls-summary-divider,
+.ls-summary-metrics {
+  position: relative;
+  z-index: 1;
 }
 
 .ls-summary-top {
@@ -251,22 +261,22 @@
   border-radius: 999px;
   margin-top: 6px;
   flex-shrink: 0;
-  background: #94A3B8;
+  background: rgba(255, 255, 255, 0.72);
 }
 
 .ls-dot.tone-safe {
-  background: #34D399;
-  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.18);
+  background: #6EE7B7;
+  box-shadow: 0 0 0 4px rgba(110, 231, 183, 0.25);
 }
 
 .ls-dot.tone-warning {
-  background: #FBBF24;
-  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.18);
+  background: #FCD34D;
+  box-shadow: 0 0 0 4px rgba(252, 211, 77, 0.26);
 }
 
 .ls-dot.tone-high {
-  background: #FB7185;
-  box-shadow: 0 0 0 4px rgba(251, 113, 133, 0.22);
+  background: #FCA5A5;
+  box-shadow: 0 0 0 4px rgba(252, 165, 165, 0.28);
 }
 
 .ls-summary-headline {
@@ -275,22 +285,22 @@
   font-weight: 700;
   line-height: 1.35;
   letter-spacing: -0.015em;
-  color: #F8FAFC;
+  color: #FFFFFF;
 }
 
 .ls-summary-caption {
   margin: 3px 0 0;
   font-size: 12.5px;
-  color: rgba(255, 255, 255, 0.68);
+  color: rgba(255, 255, 255, 0.84);
   line-height: 1.4;
 }
 
 .ls-ukt-btn {
   padding: 5px 11px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.08);
-  color: #F1F5F9;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
   font-family: inherit;
   font-size: 11px;
   font-weight: 700;
@@ -301,12 +311,12 @@
 }
 
 .ls-ukt-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.24);
 }
 
 .ls-ukt-btn.is-active {
   background: #FFFFFF;
-  color: #0F172A;
+  color: #1665D8;
   border-color: #FFFFFF;
 }
 
@@ -314,9 +324,9 @@
 .ls-bar-track {
   display: flex;
   width: 100%;
-  height: 8px;
+  height: 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.22);
   overflow: hidden;
   gap: 2px;
 }
@@ -328,7 +338,7 @@
 
 .ls-summary-divider {
   height: 1px;
-  background: rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.2);
 }
 
 /* Clean 3-column inline metrics — NO nested boxes */
@@ -348,7 +358,7 @@
 .ls-metric-label {
   font-size: 11px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.8);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -364,17 +374,17 @@
   text-overflow: ellipsis;
 }
 
-.ls-metric-value.is-rose {
-  color: #FDA4AF;
+.ls-metric-value.is-danger {
+  color: #FEE2E2;
 }
 
 .ls-metric-value.is-green {
-  color: #6EE7B7;
+  color: #FFFFFF;
 }
 
 .ls-metric-sub {
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.56);
+  color: rgba(255, 255, 255, 0.78);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -504,8 +514,8 @@
 }
 
 .ls-ratio-tag.is-high {
-  background: #FFF1F2;
-  color: #BE123C;
+  background: #FEF2F2;
+  color: #B91C1C;
 }
 
 .ls-ratio-tag.is-safe {
@@ -575,8 +585,8 @@
 }
 
 .ls-row-rank.is-first {
-  background: #FFF1F2;
-  color: #BE123C;
+  background: #FEF3C7;
+  color: #B45309;
 }
 
 .ls-row-body {
@@ -750,7 +760,7 @@
 
 .ls-pattern-fill-inner {
   height: 100%;
-  background: #E11D48;
+  background: #F59E0B;
 }
 
 /* ----------------------------------------------------------------------------

@@ -17,30 +17,30 @@ export const LIFESTYLE_BUCKETS = {
     id: 'lifestyle',
     label: 'Gaya Hidup & Jajan',
     shortLabel: 'Gaya Hidup',
-    color: '#F43F5E',
-    softBg: '#FFF1F2',
-    border: '#FECDD3',
-    text: '#BE123C',
+    color: '#F59E0B',
+    softBg: '#FEF3C7',
+    border: '#FDE68A',
+    text: '#B45309',
     desc: 'Kopi, minuman kekinian, jajan, delivery, nongkrong, hiburan & langganan.'
   },
   academic: {
     id: 'academic',
     label: 'Kebutuhan Kuliah',
     shortLabel: 'Kuliah',
-    color: '#7C3AED',
-    softBg: '#F5F3FF',
-    border: '#DDD6FE',
-    text: '#6D28D9',
+    color: '#1665D8',
+    softBg: '#EFF6FF',
+    border: '#BFDBFE',
+    text: '#1254B7',
     desc: 'Print modul, buku, alat tulis, lab, praktikum & perlengkapan kuliah.'
   },
   essential: {
     id: 'essential',
     label: 'Kebutuhan Pokok',
     shortLabel: 'Pokok',
-    color: '#1665D8',
-    softBg: '#EFF6FF',
-    border: '#BFDBFE',
-    text: '#1D4ED8',
+    color: '#64748B',
+    softBg: '#F1F5F9',
+    border: '#E2E8F0',
+    text: '#334155',
     desc: 'Makan harian, kost, listrik, Wi-Fi, kebutuhan pribadi & skincare.'
   },
   mobility: {
@@ -61,32 +61,32 @@ export const HABIT_GROUPS = {
     label: 'Kopi & Minuman Kekinian',
     shortLabel: 'Kopi & Minuman',
     color: '#B45309',
-    softBg: '#FFFBEB',
+    softBg: '#FEF3C7',
     border: '#FDE68A'
   },
   delivery: {
     id: 'delivery',
     label: 'Pesan Antar (Delivery)',
     shortLabel: 'Delivery',
-    color: '#E11D48',
-    softBg: '#FFF1F2',
-    border: '#FECDD3'
+    color: '#F59E0B',
+    softBg: '#FFFBEB',
+    border: '#FDE68A'
   },
   snack: {
     id: 'snack',
     label: 'Snack & Jajan Ringan',
     shortLabel: 'Snack & Jajan',
-    color: '#EA580C',
-    softBg: '#FFF7ED',
-    border: '#FED7AA'
+    color: '#64748B',
+    softBg: '#F1F5F9',
+    border: '#E2E8F0'
   },
   entertainment: {
     id: 'entertainment',
     label: 'Hiburan, Nongkrong & Game',
     shortLabel: 'Hiburan & Game',
-    color: '#7C3AED',
-    softBg: '#F5F3FF',
-    border: '#DDD6FE'
+    color: '#1665D8',
+    softBg: '#EFF6FF',
+    border: '#BFDBFE'
   }
 };
 
