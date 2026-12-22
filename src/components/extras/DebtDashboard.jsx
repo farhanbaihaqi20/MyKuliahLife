@@ -174,7 +174,7 @@ export const DebtDashboard = ({ onBack }) => {
             <span className="dt-subtitle">
               {debts.length > 0
                 ? `${activeReceivableCount + activePayableCount} aktif · ${settledCount} lunas`
-                : 'Kelola pinjaman & kasbon terintegrasi dompet'}
+                : 'Pinjaman & kasbon'}
             </span>
           </div>
         </div>
@@ -199,7 +199,8 @@ export const DebtDashboard = ({ onBack }) => {
             }}
           >
             <Plus size={16} />
-            <span>Catat Baru</span>
+            <span className="dt-btn-label-full">Catat Baru</span>
+            <span className="dt-btn-label-short">Catat</span>
           </button>
         </div>
       </header>
@@ -248,12 +249,12 @@ export const DebtDashboard = ({ onBack }) => {
                   <span className="dt-tile-icon">
                     <ArrowDownLeft size={14} />
                   </span>
-                  <span className="dt-tile-label">Piutang Saya</span>
+                  <span className="dt-tile-label">Piutang</span>
                 </div>
                 <span className="dt-tile-count">{activeReceivableCount}</span>
               </div>
               <div className="dt-tile-amount">{maskMoney(totalReceivable, isBalanceVisible)}</div>
-              <span className="dt-tile-hint">Akan diterima dari orang lain</span>
+              <span className="dt-tile-hint">Akan diterima</span>
             </button>
 
             <button
@@ -266,12 +267,12 @@ export const DebtDashboard = ({ onBack }) => {
                   <span className="dt-tile-icon is-pay">
                     <ArrowUpRight size={14} />
                   </span>
-                  <span className="dt-tile-label">Utang Saya</span>
+                  <span className="dt-tile-label">Utang</span>
                 </div>
                 <span className="dt-tile-count">{activePayableCount}</span>
               </div>
               <div className="dt-tile-amount">{maskMoney(totalPayable, isBalanceVisible)}</div>
-              <span className="dt-tile-hint">Perlu dilunasi ke pihak lain</span>
+              <span className="dt-tile-hint">Perlu dibayar</span>
             </button>
           </div>
         </div>
@@ -360,7 +361,7 @@ export const DebtDashboard = ({ onBack }) => {
             <input
               type="text"
               className="dt-search-input"
-              placeholder="Cari nama, dompet, atau catatan..."
+              placeholder="Cari nama, dompet..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -383,7 +384,7 @@ export const DebtDashboard = ({ onBack }) => {
             aria-label="Urutkan catatan"
           >
             <option value="newest">Terbaru</option>
-            <option value="amount_desc">Nominal Terbesar</option>
+            <option value="amount_desc">Terbesar</option>
             <option value="due_soon">Jatuh Tempo</option>
           </select>
         </div>

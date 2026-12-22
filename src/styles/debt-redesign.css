@@ -10,10 +10,12 @@
 .dt-root {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
   width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   box-sizing: border-box;
-  padding: 14px 16px 96px;
+  padding: 12px 14px 96px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -24,20 +26,23 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
 }
 
 .dt-topbar-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
+  flex: 1;
 }
 
 .dt-back-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
   border: 1px solid #E2E8F0;
   background: #FFFFFF;
   color: #334155;
@@ -58,34 +63,41 @@
 
 .dt-title-wrap {
   min-width: 0;
+  flex: 1;
 }
 
 .dt-title {
   margin: 0;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
   color: #0F172A;
   letter-spacing: -0.025em;
   line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dt-subtitle {
   display: block;
   margin-top: 2px;
-  font-size: 12.5px;
+  font-size: 12px;
   color: #64748B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dt-topbar-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
 .dt-icon-action {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 11px;
   border: 1px solid #E2E8F0;
   background: #FFFFFF;
@@ -94,6 +106,7 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  flex-shrink: 0;
   transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -106,19 +119,46 @@
 .dt-primary-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 15px;
+  gap: 5px;
+  height: 36px;
+  padding: 0 12px;
   border-radius: 11px;
   border: none;
   background: #1665D8;
   color: #FFFFFF;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
   box-shadow: 0 6px 16px -6px rgba(22, 101, 216, 0.5);
   transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.dt-btn-label-full {
+  display: none;
+}
+
+.dt-btn-label-short {
+  display: inline;
+}
+
+@media (min-width: 640px) {
+  .dt-primary-btn {
+    height: 38px;
+    padding: 0 15px;
+    font-size: 13px;
+    gap: 6px;
+  }
+
+  .dt-btn-label-full {
+    display: inline;
+  }
+
+  .dt-btn-label-short {
+    display: none;
+  }
 }
 
 .dt-primary-btn:hover {
@@ -132,8 +172,10 @@
 .dt-hero-card {
   position: relative;
   overflow: hidden;
-  border-radius: 22px;
-  padding: 20px;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 20px;
+  padding: 18px 16px;
   color: #FFFFFF;
   background:
     radial-gradient(360px 200px at 96% -18%, rgba(255, 255, 255, 0.18), transparent 68%),
@@ -238,15 +280,19 @@
 .dt-hero-tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
 }
 
 .dt-hero-tile {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 14px 15px;
-  border-radius: 15px;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 12px;
+  border-radius: 14px;
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.22);
   cursor: pointer;
@@ -265,22 +311,25 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .dt-tile-label-wrap {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .dt-tile-icon {
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   background: rgba(255, 255, 255, 0.2);
   color: #ECFDF5;
 }
@@ -293,20 +342,24 @@
 .dt-tile-label {
   font-size: 11.5px;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.9);
+  color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dt-tile-count {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
-  padding: 2px 7px;
+  padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.22);
   color: #FFFFFF;
+  flex-shrink: 0;
 }
 
 .dt-tile-amount {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 800;
   color: #FFFFFF;
   letter-spacing: -0.02em;
@@ -317,7 +370,10 @@
 
 .dt-tile-hint {
   font-size: 11px;
-  color: #94A3B8;
+  color: rgba(255, 255, 255, 0.82);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ----------------------------------------------------------------------------
@@ -397,14 +453,19 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  width: 100%;
+  min-width: 0;
 }
 
 .dt-segmented {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-  border-radius: 13px;
+  gap: 3px;
+  padding: 3px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  border-radius: 12px;
   background: #F1F5F9;
   border: 1px solid #E2E8F0;
 }
@@ -413,17 +474,19 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 8px 10px;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 4px;
   border-radius: 9px;
   border: none;
   background: transparent;
   color: #475569;
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  overflow: hidden;
   transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -438,12 +501,13 @@
 }
 
 .dt-seg-count {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
-  padding: 1px 6px;
+  padding: 1px 5px;
   border-radius: 999px;
   background: rgba(148, 163, 184, 0.2);
   color: #475569;
+  flex-shrink: 0;
 }
 
 .dt-seg-btn.active .dt-seg-count {
@@ -451,10 +515,31 @@
   color: #1665D8;
 }
 
+@media (min-width: 640px) {
+  .dt-segmented {
+    gap: 4px;
+    padding: 4px;
+    border-radius: 13px;
+  }
+
+  .dt-seg-btn {
+    gap: 5px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+  }
+
+  .dt-seg-count {
+    font-size: 11px;
+    padding: 1px 6px;
+  }
+}
+
 .dt-controls-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
 }
 
 .dt-search-box {
@@ -510,17 +595,27 @@
 
 .dt-sort-select {
   height: 38px;
-  padding: 0 12px;
+  max-width: 118px;
+  padding: 0 8px 0 10px;
   border-radius: 11px;
   border: 1px solid #E2E8F0;
   background: #FFFFFF;
   color: #334155;
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   outline: none;
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+}
+
+@media (min-width: 640px) {
+  .dt-sort-select {
+    max-width: none;
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
 }
 
 .dt-sort-select:focus {

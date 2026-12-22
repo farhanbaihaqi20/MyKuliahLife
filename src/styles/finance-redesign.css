@@ -58,9 +58,9 @@
 }
 
 .fn-dock-item.active {
-  background: #0F172A;
+  background: #1665D8;
   color: #FFFFFF;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 4px 12px rgba(22, 101, 216, 0.28);
 }
 
 .fn-dock-label {
@@ -424,8 +424,8 @@
 }
 
 .fn-filter-tab.active {
-  background: #0F172A;
-  border-color: #0F172A;
+  background: #1665D8;
+  border-color: #1665D8;
   color: #FFFFFF;
 }
 
@@ -739,8 +739,8 @@
 }
 
 .fn-toolbar-btn.active {
-  background: #0F172A;
-  border-color: #0F172A;
+  background: #1665D8;
+  border-color: #1665D8;
   color: #FFFFFF;
 }
 
@@ -1053,8 +1053,8 @@
 }
 
 .fn-period-card.active {
-  background: #0F172A;
-  border-color: #0F172A;
+  background: #1665D8;
+  border-color: #1665D8;
   color: #FFFFFF;
 }
 
@@ -1262,9 +1262,9 @@
 }
 
 .fn-report-tab-btn.active {
-  background: #0F172A;
+  background: #1665D8;
   color: #FFFFFF;
-  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 4px 10px rgba(22, 101, 216, 0.26);
 }
 
 /* ============================================================================
@@ -1733,8 +1733,8 @@
 }
 
 .fn-preset-chip.active {
-  border-color: #0F172A;
-  background: #0F172A;
+  border-color: #1665D8;
+  background: #1665D8;
   color: #FFFFFF;
 }
 
@@ -1777,8 +1777,8 @@
 }
 
 .fn-seg-btn.active {
-  background: #0F172A;
-  border-color: #0F172A;
+  background: #1665D8;
+  border-color: #1665D8;
   color: #FFFFFF;
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
 }
@@ -3386,8 +3386,8 @@ select.fn-input {
 }
 
 .fn-bset-quick-chip.active {
-  background: #0F172A;
-  border-color: #0F172A;
+  background: #1665D8;
+  border-color: #1665D8;
   color: #FFFFFF;
 }
 
@@ -4909,17 +4909,17 @@ select.fn-input {
 }
 
 .fn-qa-submode-btn.active.fuel {
-  background: #0F172A;
-  border-color: #0F172A;
+  background: #1665D8;
+  border-color: #1665D8;
   color: #FFFFFF;
-  box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.48);
+  box-shadow: 0 4px 12px -4px rgba(22, 101, 216, 0.48);
 }
 
 .fn-qa-submode-btn.active.academic {
-  background: #0F172A;
-  border-color: #0F172A;
+  background: #1665D8;
+  border-color: #1665D8;
   color: #FFFFFF;
-  box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.45);
+  box-shadow: 0 4px 12px -4px rgba(22, 101, 216, 0.45);
 }
 
 /* Form Body & Shared Controls */
@@ -5243,7 +5243,7 @@ select.fn-input {
 }
 
 .fn-qa-submit-btn.tone-fuel {
-  background: #0F172A;
+  background: #1665D8;
 }
 
 .fn-qa-submit-btn.tone-fuel:hover:not(:disabled) {
