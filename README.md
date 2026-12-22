@@ -243,7 +243,7 @@ Empat modul inti, sinkronisasi Supabase, dan PWA sudah aktif di produksi. Dua fi
 - [x] Core modules: Keuangan, Akademik, Ekstra, dan SehatKu
 - [x] Sinkronisasi Supabase, hardening RLS, dan manifest PWA
 - [ ] **Kalkulator Split Bill:** Hitung patungan makan, sewa lapangan, atau tugas kelompok
-- [ ] **Statistik Gaya Hidup:** Analisis perbandingan belanja gaya hidup dan kebutuhan kuliah
+- [x] **Statistik Gaya Hidup:** Analisis perbandingan belanja gaya hidup dan kebutuhan kuliah
 
 ---
 

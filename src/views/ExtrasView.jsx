@@ -5,6 +5,8 @@ import FuelDashboard from '../components/extras/FuelDashboard';
 import MaintenanceDashboard from '../components/extras/MaintenanceDashboard';
 import DebtDashboard from '../components/extras/DebtDashboard';
 import HealthDashboard from '../components/health/HealthDashboard';
+import LifestyleDashboard from '../components/extras/LifestyleDashboard';
+import { buildLifestyleReport } from '../utils/lifestyleAnalytics';
 
 import iconFuel from '../assets/extras/extra-fuel.png';
 import iconDebt from '../assets/extras/extra-debt.png';
@@ -15,6 +17,8 @@ import iconLifestyle from '../assets/extras/extra-lifestyle.png';
 
 export const ExtrasView = () => {
   const {
+    data,
+    financialCycle,
     extrasSubtab,
     setExtrasSubtab,
     debts = [],
@@ -39,6 +43,16 @@ export const ExtrasView = () => {
     [debts]
   );
 
+  const lifestyleMicro = useMemo(() => {
+    const rep = buildLifestyleReport({
+      transactions: data?.transactions || [],
+      budget: data?.budget || null,
+      cycle: financialCycle || null
+    });
+    if (rep.totals.txCount === 0) return 'Lihat Pola';
+    return `Jajan ${rep.ratios.lifestyleSharePct}%`;
+  }, [data?.transactions, data?.budget, financialCycle]);
+
   const tankLevel = Math.max(
     0,
     Math.min(100, Math.round(Number(fuelSettings?.currentTankLevel ?? 65)))
@@ -58,6 +72,10 @@ export const ExtrasView = () => {
 
   if (extrasSubtab === 'health') {
     return <HealthDashboard onBack={() => setExtrasSubtab('menu')} />;
+  }
+
+  if (extrasSubtab === 'lifestyle') {
+    return <LifestyleDashboard onBack={() => setExtrasSubtab('menu')} />;
   }
 
   const activeFeatures = [
@@ -101,6 +119,15 @@ export const ExtrasView = () => {
       micro: activeMedications.length > 0 ? `${activeMedications.length} obat` : 'Standalone App',
       iconImg: iconHealth,
       onClick: () => setExtrasSubtab('health')
+    },
+    {
+      id: 'lifestyle',
+      title: 'Statistik Gaya Hidup',
+      shortTitle: 'Gaya Hidup',
+      desc: 'Perbandingan belanja gaya hidup dan kebutuhan kuliah.',
+      micro: lifestyleMicro,
+      iconImg: iconLifestyle,
+      onClick: () => setExtrasSubtab('lifestyle')
     }
   ];
 
@@ -111,13 +138,6 @@ export const ExtrasView = () => {
       shortTitle: 'Split Bill',
       desc: 'Hitung patungan makan, sewa lapangan, atau tugas kelompok.',
       iconImg: iconSplitBill
-    },
-    {
-      id: 'insights',
-      title: 'Statistik Gaya Hidup',
-      shortTitle: 'Gaya Hidup',
-      desc: 'Ringkasan kebiasaan jajan kopi vs kebutuhan kuliah bulanan.',
-      iconImg: iconLifestyle
     }
   ];
 

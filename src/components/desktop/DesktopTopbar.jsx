@@ -31,7 +31,8 @@ const EXTRAS_LABELS = {
   debt: 'Utang & Piutang',
   fuel: 'BBM & Kendaraan',
   maintenance: 'Servis & Ganti Oli',
-  health: 'SehatKu & Wellness'
+  health: 'SehatKu & Wellness',
+  lifestyle: 'Statistik Gaya Hidup'
 };
 
 export const DesktopTopbar = () => {

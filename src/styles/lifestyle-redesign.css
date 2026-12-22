@@ -1,0 +1,1057 @@
+/* ============================================================================
+   MYKULIAHLIFE — STATISTIK GAYA HIDUP (V2)
+   Calm, high-clarity editorial fintech layout aligned strictly with
+   MaintenanceDashboard, FinanceReportView, and variables.css.
+   - Zero card-in-card nesting (hairline dividers over boxed tiles)
+   - Restrained palette: Obsidian ink, Royal Blue (#1665D8), Rose (#E11D48)
+   - Consistent underline tab navigation & tabular-nums precision
+   ============================================================================ */
+
+.ls-root {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 16px 96px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----------------------------------------------------------------------------
+   1. SINGLE-ROW HEADER + INTEGRATED PERIOD NAV
+   ---------------------------------------------------------------------------- */
+.ls-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ls-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ls-back-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ls-back-btn:hover {
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+  color: #0F172A;
+}
+
+.ls-header-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.ls-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ls-header-meta {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: #64748B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ls-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ls-period-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 11px;
+  padding: 2px;
+  height: 36px;
+  box-sizing: border-box;
+}
+
+.ls-period-arrow {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.ls-period-arrow:hover:not(:disabled) {
+  background: #F1F5F9;
+  color: #0F172A;
+}
+
+.ls-period-arrow:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.ls-period-label {
+  padding: 0 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0F172A;
+  white-space: nowrap;
+}
+
+.ls-today-btn {
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 11px;
+  border: 1px solid #BFDBFE;
+  background: #EFF6FF;
+  color: #1665D8;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.ls-today-btn:hover {
+  background: #DBEAFE;
+  border-color: #93C5FD;
+}
+
+.ls-eye-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.ls-eye-btn:hover {
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+  color: #0F172A;
+}
+
+@media (max-width: 639px) {
+  .ls-header-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .ls-period-inline {
+    flex: 1;
+    justify-content: space-between;
+  }
+}
+
+/* Focus rings */
+.ls-back-btn:focus-visible,
+.ls-period-arrow:focus-visible,
+.ls-today-btn:focus-visible,
+.ls-eye-btn:focus-visible,
+.ls-tab:focus-visible,
+.ls-text-btn:focus-visible,
+.ls-ukt-btn:focus-visible,
+.ls-row-btn:focus-visible,
+.ls-preset-btn:focus-visible,
+.ls-drill-row:focus-visible {
+  outline: 2px solid #1665D8;
+  outline-offset: 2px;
+}
+
+/* ----------------------------------------------------------------------------
+   2. UNIFIED OBSIDIAN SUMMARY HERO (Matches MaintenanceDashboard — Zero Nested Boxes)
+   ---------------------------------------------------------------------------- */
+.ls-summary {
+  border-radius: 20px;
+  padding: 18px 20px;
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  background:
+    radial-gradient(360px 180px at 96% -20%, rgba(22, 101, 216, 0.32), transparent 68%),
+    linear-gradient(145deg, #0F172A 0%, #16223C 100%);
+  box-shadow: 0 10px 26px -14px rgba(15, 23, 42, 0.42);
+}
+
+.ls-summary.tone-warning {
+  background:
+    radial-gradient(360px 180px at 96% -20%, rgba(245, 158, 11, 0.24), transparent 68%),
+    linear-gradient(145deg, #0F172A 0%, #1E2436 100%);
+}
+
+.ls-summary.tone-high {
+  background:
+    radial-gradient(360px 180px at 96% -20%, rgba(244, 63, 94, 0.28), transparent 68%),
+    linear-gradient(145deg, #0F172A 0%, #261A2C 100%);
+}
+
+.ls-summary-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ls-summary-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ls-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  margin-top: 6px;
+  flex-shrink: 0;
+  background: #94A3B8;
+}
+
+.ls-dot.tone-safe {
+  background: #34D399;
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.18);
+}
+
+.ls-dot.tone-warning {
+  background: #FBBF24;
+  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.18);
+}
+
+.ls-dot.tone-high {
+  background: #FB7185;
+  box-shadow: 0 0 0 4px rgba(251, 113, 133, 0.22);
+}
+
+.ls-summary-headline {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  color: #F8FAFC;
+}
+
+.ls-summary-caption {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.68);
+  line-height: 1.4;
+}
+
+.ls-ukt-btn {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #F1F5F9;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.ls-ukt-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ls-ukt-btn.is-active {
+  background: #FFFFFF;
+  color: #0F172A;
+  border-color: #FFFFFF;
+}
+
+/* Single Clean Stacked Bar */
+.ls-bar-track {
+  display: flex;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  gap: 2px;
+}
+
+.ls-bar-seg {
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+.ls-summary-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.11);
+}
+
+/* Clean 3-column inline metrics — NO nested boxes */
+.ls-summary-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ls-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ls-metric-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ls-metric-value {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ls-metric-value.is-rose {
+  color: #FDA4AF;
+}
+
+.ls-metric-value.is-green {
+  color: #6EE7B7;
+}
+
+.ls-metric-sub {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.56);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 480px) {
+  .ls-summary {
+    padding: 16px;
+  }
+
+  .ls-metric-value {
+    font-size: 14.5px;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   3. UNDERLINE TAB BAR (Clean, Predictable, Zero Chunky Pill Strip)
+   ---------------------------------------------------------------------------- */
+.ls-tabs {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  border-bottom: 1px solid #E2E8F0;
+  padding: 0 2px;
+}
+
+.ls-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 2px 11px;
+  border: none;
+  background: transparent;
+  color: #64748B;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.14s ease;
+}
+
+.ls-tab:hover {
+  color: #0F172A;
+}
+
+.ls-tab.is-active {
+  color: #1665D8;
+}
+
+.ls-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 999px;
+  background: #1665D8;
+}
+
+.ls-tab-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94A3B8;
+  background: #F1F5F9;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.ls-tab.is-active .ls-tab-count {
+  background: #EFF6FF;
+  color: #1665D8;
+}
+
+/* ----------------------------------------------------------------------------
+   4. PANELS & LEDGER ROWS (Zero Card-in-Card Soup)
+   ---------------------------------------------------------------------------- */
+.ls-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.ls-panel {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ls-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ls-panel-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.015em;
+}
+
+.ls-panel-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #64748B;
+  line-height: 1.4;
+}
+
+.ls-ratio-tag {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #334155;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ls-ratio-tag.is-high {
+  background: #FFF1F2;
+  color: #BE123C;
+}
+
+.ls-ratio-tag.is-safe {
+  background: #ECFDF5;
+  color: #047857;
+}
+
+/* Clean Hairline Ledger List */
+.ls-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.ls-row-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px;
+  border: none;
+  border-top: 1px solid #F1F5F9;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 0.14s ease;
+  border-radius: 8px;
+}
+
+.ls-list > .ls-row-btn:first-child {
+  border-top: none;
+  padding-top: 4px;
+}
+
+.ls-list > .ls-row-btn:last-child {
+  padding-bottom: 2px;
+}
+
+.ls-row-btn:hover:not(:disabled) {
+  background: #F8FAFC;
+}
+
+.ls-row-btn:disabled {
+  cursor: default;
+  opacity: 0.58;
+}
+
+.ls-row-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.ls-row-rank {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ls-row-rank.is-first {
+  background: #FFF1F2;
+  color: #BE123C;
+}
+
+.ls-row-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ls-row-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ls-row-meta {
+  font-size: 11.5px;
+  color: #64748B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ls-row-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ls-row-amount-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.ls-row-amount {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0F172A;
+  white-space: nowrap;
+}
+
+.ls-row-pct {
+  font-size: 11px;
+  color: #64748B;
+  white-space: nowrap;
+}
+
+/* Inline comparison bars (clean, unboxed) */
+.ls-compare-block {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ls-compare-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  width: 100%;
+}
+
+.ls-compare-row:disabled {
+  cursor: default;
+}
+
+.ls-compare-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ls-compare-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0F172A;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ls-compare-val {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0F172A;
+  white-space: nowrap;
+}
+
+.ls-compare-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  overflow: hidden;
+  display: flex;
+}
+
+.ls-compare-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.ls-compare-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: #64748B;
+}
+
+.ls-note-line {
+  padding-top: 12px;
+  border-top: 1px solid #F1F5F9;
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.ls-note-line strong {
+  color: #0F172A;
+}
+
+.ls-text-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1665D8;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.ls-text-btn:hover {
+  text-decoration: underline;
+}
+
+/* Schedule pattern legend */
+.ls-legend-line {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 11.5px;
+  color: #64748B;
+  padding-top: 4px;
+}
+
+.ls-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ls-pattern-fill-inner {
+  height: 100%;
+  background: #E11D48;
+}
+
+/* ----------------------------------------------------------------------------
+   5. SIMULATOR (Clean, Unboxed Controls & Clear Before/After Bar)
+   ---------------------------------------------------------------------------- */
+.ls-sim-figure-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 4px 0 12px;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.ls-sim-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ls-sim-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748B;
+}
+
+.ls-sim-val {
+  font-size: 20px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.02em;
+}
+
+.ls-sim-val.is-accent {
+  color: #047857;
+}
+
+.ls-preset-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ls-preset-btn {
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #334155;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.ls-preset-btn:hover {
+  border-color: #1665D8;
+  color: #1665D8;
+}
+
+.ls-preset-btn.is-active {
+  background: #1665D8;
+  border-color: #1665D8;
+  color: #FFFFFF;
+}
+
+.ls-slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ls-slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: #475569;
+  font-weight: 600;
+}
+
+.ls-slider-head strong {
+  color: #0F172A;
+}
+
+.ls-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  outline: none;
+  cursor: pointer;
+}
+
+.ls-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #1665D8;
+  border: 2.5px solid #FFFFFF;
+  box-shadow: 0 2px 6px rgba(22, 101, 216, 0.35);
+  cursor: pointer;
+}
+
+.ls-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #1665D8;
+  border: 2.5px solid #FFFFFF;
+  box-shadow: 0 2px 6px rgba(22, 101, 216, 0.35);
+  cursor: pointer;
+}
+
+.ls-target-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #F1F5F9;
+}
+
+.ls-target-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ls-target-track {
+  position: relative;
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  overflow: hidden;
+  display: flex;
+}
+
+.ls-target-now {
+  height: 100%;
+  background: #1665D8;
+}
+
+.ls-target-add {
+  height: 100%;
+  background: #10B981;
+  transition: width 0.25s ease;
+}
+
+.ls-target-caption {
+  font-size: 12px;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.ls-target-caption strong {
+  color: #0F172A;
+}
+
+/* ----------------------------------------------------------------------------
+   6. DRILL-DOWN MODAL
+   ---------------------------------------------------------------------------- */
+.ls-drill-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.ls-drill-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 4px;
+  border: none;
+  border-top: 1px solid #F1F5F9;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  border-radius: 8px;
+  transition: background-color 0.14s ease;
+}
+
+.ls-drill-row:first-child {
+  border-top: none;
+}
+
+.ls-drill-row:hover {
+  background: #F8FAFC;
+}
+
+.ls-drill-left {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ls-drill-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ls-drill-meta {
+  font-size: 11.5px;
+  color: #64748B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ls-drill-reason {
+  font-size: 11px;
+  font-weight: 600;
+  color: #1665D8;
+}
+
+.ls-drill-right {
+  text-align: right;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.ls-drill-amt {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.ls-drill-date {
+  font-size: 11px;
+  color: #94A3B8;
+}
+
+.ls-empty-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: #64748B;
+  line-height: 1.5;
+}
+
+/* ----------------------------------------------------------------------------
+   7. DESKTOP REFINEMENTS (>= 1024px)
+   ---------------------------------------------------------------------------- */
+@media (min-width: 1024px) {
+  .ls-root {
+    padding: 0 0 40px;
+    gap: 16px;
+  }
+
+  .ls-title {
+    font-size: 20px;
+  }
+
+  .ls-summary {
+    padding: 22px 24px;
+  }
+
+  .ls-summary-headline {
+    font-size: 18px;
+  }
+
+  .ls-metric-value {
+    font-size: 19px;
+  }
+
+  .ls-grid-2 {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .ls-panel {
+    padding: 20px 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ls-bar-seg,
+  .ls-compare-fill,
+  .ls-target-add,
+  .ls-row-btn,
+  .ls-drill-row {
+    transition: none !important;
+  }
+}

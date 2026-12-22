@@ -29,6 +29,7 @@ import './styles/extras-redesign.css';
 import './styles/profile-redesign.css';
 import './styles/debt-redesign.css';
 import './styles/maintenance-redesign.css';
+import './styles/lifestyle-redesign.css';
 import './styles/grades-redesign.css';
 import './styles/sehatku-standalone.css';
 import './styles/onboarding-redesign.css';

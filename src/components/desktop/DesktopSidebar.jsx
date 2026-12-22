@@ -19,6 +19,7 @@ import {
   Fuel,
   Wrench,
   HeartPulse,
+  Coffee,
   LayoutGrid,
   Plus,
   ChevronDown,
@@ -94,6 +95,7 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
       badgeAlert: maintenanceAlertCount > 0
     },
     { id: 'health', label: 'SehatKu App', icon: HeartPulse, isSehatKu: true, badge: (activeMedications || []).length > 0 ? `${activeMedications.length} obat` : (todayVitality?.score > 0 ? `${todayVitality.score}` : 'App') },
+    { id: 'lifestyle', label: 'Gaya Hidup', icon: Coffee },
     { id: 'menu', label: 'Semua Utilitas', icon: LayoutGrid }
   ];
 
