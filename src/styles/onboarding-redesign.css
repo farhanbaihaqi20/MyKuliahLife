@@ -17,8 +17,8 @@
   --ob-border: #E2E8F0;
   --ob-surface: #FFFFFF;
   --ob-surface-soft: #F8FAFC;
-  --ob-font-display: 'Outfit', 'Plus Jakarta Sans', -apple-system, sans-serif;
-  --ob-font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --ob-font-display: 'Geist', 'Plus Jakarta Sans', -apple-system, sans-serif;
+  --ob-font-body: 'Geist', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
 
   position: fixed;
   inset: 0;

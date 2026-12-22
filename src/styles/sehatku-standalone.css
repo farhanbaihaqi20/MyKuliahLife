@@ -52,9 +52,9 @@
   --sk-ink-muted: #64748B;
   --sk-ink-subtle: #94A3B8;
 
-  /* Typography */
-  --sk-font-display: 'Outfit', 'Plus Jakarta Sans', -apple-system, sans-serif;
-  --sk-font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Typography — Distinct calm wellness typography for standalone SehatKu */
+  --sk-font-display: 'Source Sans 3', 'Plus Jakarta Sans', -apple-system, sans-serif;
+  --sk-font-body: 'Source Sans 3', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
 
   /* Radii & Elevation */
   --sk-r-sm: 10px;

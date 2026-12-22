@@ -62,7 +62,7 @@
   --shadow-bottom-bar: 0 -4px 20px rgba(15, 23, 42, 0.06);
 
   /* Typography */
-  --font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-family: 'Geist', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   
   /* Layout Dimensions */
   --app-max-width: 480px;
