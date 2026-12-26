@@ -713,7 +713,9 @@ export const dataSyncService = {
             color: c.color || '#1665D8',
             grade: {
               letter: c.is_graded ? (c.grade_letter || 'A') : null,
-              point: c.is_graded ? (Number(c.grade_point) ?? 0.0) : 0.0,
+              point: c.is_graded
+                ? (Number.isFinite(Number(c.grade_point)) ? Number(c.grade_point) : 0.0)
+                : 0.0,
               isGraded: Boolean(c.is_graded)
             },
             attendance: courseAtt
@@ -740,6 +742,7 @@ export const dataSyncService = {
           content: n.content,
           materialUrl: n.material_url
         })),
+        semesters: [],
         attendance: (attendanceRes.data || []).map(att => ({
           id: att.id,
           courseId: att.course_id,
@@ -782,7 +785,9 @@ export const dataSyncService = {
           motorName: fuelSettingsRes.data.motor_name || 'Motor Saya',
           motorType: fuelSettingsRes.data.motor_type || 'Matic',
           tankCapacity: Number(fuelSettingsRes.data.tank_capacity) || 4.2,
-          currentTankLevel: Number(fuelSettingsRes.data.current_tank_level) ?? 50,
+          currentTankLevel: Number.isFinite(Number(fuelSettingsRes.data.current_tank_level))
+            ? Number(fuelSettingsRes.data.current_tank_level)
+            : 50,
           currentOdometer: Number(fuelSettingsRes.data.current_odometer) || 0,
           provinceSlug: fuelSettingsRes.data.province_slug || 'jawa-timur',
           provinceName: fuelSettingsRes.data.province_name || 'Jawa Timur',
@@ -845,7 +850,7 @@ export const dataSyncService = {
         sleepLogs: Array.isArray(wellnessRes?.data?.sleep_logs) ? wellnessRes.data.sleep_logs : [],
         bmiLogs: Array.isArray(wellnessRes?.data?.bmi_logs) ? wellnessRes.data.bmi_logs : [],
         moodLogs: Array.isArray(wellnessRes?.data?.mood_logs) ? wellnessRes.data.mood_logs : [],
-        dailyHabits: Array.isArray(wellnessRes?.data?.daily_habits) && wellnessRes.data.daily_habits.length > 0 ? wellnessRes.data.daily_habits : null,
+        dailyHabits: Array.isArray(wellnessRes?.data?.daily_habits) && wellnessRes.data.daily_habits.length > 0 ? wellnessRes.data.daily_habits : [],
         habitLogs: Array.isArray(wellnessRes?.data?.habit_logs) ? wellnessRes.data.habit_logs : [],
         symptomLogs: Array.isArray(wellnessRes?.data?.symptom_logs) ? wellnessRes.data.symptom_logs : [],
         focusBreathLogs: Array.isArray(wellnessRes?.data?.focus_breath_logs) ? wellnessRes.data.focus_breath_logs : [],
@@ -973,6 +978,7 @@ export const cloudService = {
     if (!isSupabaseConfigured() || !supabase || !courseId) return;
     try {
       const payload = {};
+      if (fields.semester !== undefined) payload.semester = Number(fields.semester);
       if (fields.name !== undefined) payload.name = fields.name;
       if (fields.code !== undefined) payload.code = fields.code;
       if (fields.sks !== undefined) payload.sks = Number(fields.sks);

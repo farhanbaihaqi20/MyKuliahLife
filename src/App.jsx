@@ -16,6 +16,7 @@ import { ExtrasView } from './views/ExtrasView';
 import { ResetPasswordView } from './views/ResetPasswordView';
 import { LinkAccountModal } from './components/auth/LinkAccountModal';
 import { GuestMigrationModal } from './components/auth/GuestMigrationModal';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { useIsDesktop } from './hooks/useIsDesktop';
 import { DesktopShell } from './components/desktop/DesktopShell';
@@ -250,9 +251,11 @@ const AppContent = () => {
 export default function App() {
   return (
     <div className="app-viewport">
-      <AppProvider>
-        <AppContent />
-      </AppProvider>
+      <ErrorBoundary>
+        <AppProvider>
+          <AppContent />
+        </AppProvider>
+      </ErrorBoundary>
     </div>
   );
 }

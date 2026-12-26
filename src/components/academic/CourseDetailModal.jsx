@@ -141,6 +141,16 @@ export default function CourseDetailModal({
   const existingGradeRecord = semRecord?.courses?.find(
     (c) => c.courseId === currentCourse.id || c.name === currentCourse.name
   );
+  const hasRecordedGrade = Boolean(
+    currentCourse.grade?.isGraded && currentCourse.grade?.letter && currentCourse.grade.letter !== '-'
+  ) || Boolean(
+    existingGradeRecord && existingGradeRecord.isGraded !== false && existingGradeRecord.letter && existingGradeRecord.letter !== '-'
+  );
+  const displayedGrade = currentCourse.grade?.isGraded && currentCourse.grade?.letter && currentCourse.grade.letter !== '-'
+    ? { letter: currentCourse.grade.letter, point: Number(currentCourse.grade.point) || 0 }
+    : (hasRecordedGrade && existingGradeRecord
+        ? { letter: existingGradeRecord.letter, point: Number(existingGradeRecord.point) || 0 }
+        : null);
 
   const handleMeetingTap = (num, currentStatus) => {
     // 1-tap brush application; tapping a cell that already has the active brush resets it cleanly
@@ -797,13 +807,13 @@ export default function CourseDetailModal({
                       <strong>{courseSemester}</strong>
                     </div>
                   </div>
-                  {existingGradeRecord ? (
+                  {displayedGrade ? (
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: '5px' }}>
                       <span style={{ fontSize: '28px', fontWeight: 800, color: '#1665D8' }}>
-                        {existingGradeRecord.letter}
+                        {displayedGrade.letter}
                       </span>
                       <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748B' }}>
-                        ({Number(existingGradeRecord.point).toFixed(2)})
+                        ({Number(displayedGrade.point).toFixed(2)})
                       </span>
                     </div>
                   ) : (

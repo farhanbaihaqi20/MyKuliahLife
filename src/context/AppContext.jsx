@@ -93,6 +93,9 @@ const reconcileUserData = (cloudData, cached, userId) => {
     });
   }
 
+  // 1b. Ensure semesters array always exists for cloud accounts
+  cloudData.semesters = Array.isArray(cloudData.semesters) ? cloudData.semesters : [];
+
   // 2. Reconcile Profile (Full Name, University, Major)
   const isPlaceholderName = (name) => !name || name.trim() === '' || name.trim().toLowerCase() === 'mahasiswa' || name.trim().toLowerCase() === 'mahasiswa demo' || name.trim() === 'Han (Farhan)';
   const isPlaceholderUniv = (u) => !u || u.trim() === '' || u.trim().toLowerCase() === 'universitas';
@@ -726,6 +729,11 @@ export const AppProvider = ({ children }) => {
         saveLocalAvatar(cloudAvatar);
         verifiedCloud.profile = { ...verifiedCloud.profile, avatarUrl: cloudAvatar };
       }
+
+      verifiedCloud.semesters = Array.isArray(verifiedCloud.semesters) ? verifiedCloud.semesters : [];
+      verifiedCloud.dailyHabits = Array.isArray(verifiedCloud.dailyHabits) && verifiedCloud.dailyHabits.length > 0
+        ? verifiedCloud.dailyHabits
+        : DEFAULT_DAILY_HABITS;
 
       setData(verifiedCloud);
       saveLocalData(verifiedCloud, targetUser.id);
@@ -1973,7 +1981,7 @@ export const AppProvider = ({ children }) => {
   const editAccount = (accId, updatedFields) => {
     setData(prev => ({
       ...prev,
-      accounts: prev.accounts.map(a => {
+      accounts: (Array.isArray(prev.accounts) ? prev.accounts : []).map(a => {
         if (a.id === accId) {
           return { ...a, ...updatedFields };
         }
@@ -1986,7 +1994,7 @@ export const AppProvider = ({ children }) => {
     if (user?.id) {
       cloudService.updateAccount(accId, updatedFields);
       if (updatedFields.isPrimary) {
-        data.accounts.filter(a => a.id !== accId && a.isPrimary).forEach(a => {
+        (Array.isArray(dataRef.current.accounts) ? dataRef.current.accounts : []).filter(a => a.id !== accId && a.isPrimary).forEach(a => {
           cloudService.updateAccount(a.id, { isPrimary: false });
         });
       }
@@ -2010,8 +2018,9 @@ export const AppProvider = ({ children }) => {
 
   const deleteAccount = (accId) => {
     setData(prev => {
-      const remaining = prev.accounts.filter(a => a.id !== accId);
-      const wasPrimary = prev.accounts.find(a => a.id === accId)?.isPrimary;
+      const prevAccounts = Array.isArray(prev.accounts) ? prev.accounts : [];
+      const remaining = prevAccounts.filter(a => a.id !== accId);
+      const wasPrimary = prevAccounts.find(a => a.id === accId)?.isPrimary;
       if (wasPrimary && remaining.length > 0) {
         remaining[0] = { ...remaining[0], isPrimary: true };
       }
@@ -2474,23 +2483,29 @@ export const AppProvider = ({ children }) => {
   };
 
   const toggleBillPaid = (billId) => {
-    let nextPaid = false;
-    setData(prev => ({
-      ...prev,
-      bills: (prev.bills || []).map(b => {
-        if (b.id === billId) {
-          nextPaid = !b.isPaid;
-          return {
-            ...b,
-            isPaid: nextPaid,
-            ...(nextPaid
-              ? { paidAt: getLocalDateString(), paidAmount: Number(b.amount) || 0 }
-              : { paidAt: null, paidAccountName: null, paidAmount: null, paidTransactionId: null })
-          };
-        }
-        return b;
-      })
-    }));
+    const targetBill = (Array.isArray(dataRef.current.bills) ? dataRef.current.bills : []).find(b => b.id === billId);
+    if (!targetBill) return;
+    const nextPaid = !targetBill.isPaid;
+
+    setData(prev => {
+      const next = {
+        ...prev,
+        bills: (prev.bills || []).map(b => {
+          if (b.id === billId) {
+            return {
+              ...b,
+              isPaid: nextPaid,
+              ...(nextPaid
+                ? { paidAt: getLocalDateString(), paidAmount: Number(b.amount) || 0 }
+                : { paidAt: null, paidAccountName: null, paidAmount: null, paidTransactionId: null })
+            };
+          }
+          return b;
+        })
+      };
+      dataRef.current = next;
+      return next;
+    });
     if (user?.id) {
       cloudService.toggleBill(billId, nextPaid);
     }
@@ -2518,7 +2533,7 @@ export const AppProvider = ({ children }) => {
     };
     setData(prev => ({
       ...prev,
-      savingsTargets: [newTarget, ...prev.savingsTargets]
+      savingsTargets: [newTarget, ...(Array.isArray(prev.savingsTargets) ? prev.savingsTargets : [])]
     }));
     if (user?.id) {
       cloudService.insertTarget(user.id, newTarget);
@@ -2527,30 +2542,37 @@ export const AppProvider = ({ children }) => {
 
   const depositToTarget = (targetId, amount, note = 'Setoran tabungan') => {
     const depositAmount = Number(amount);
-    let finalAmount = 0;
-    setData(prev => ({
-      ...prev,
-      savingsTargets: prev.savingsTargets.map(st => {
-        if (st.id === targetId) {
-          finalAmount = st.currentAmount + depositAmount;
-          const newHistory = [
-            {
-              id: `sh-${Date.now()}`,
-              amount: depositAmount,
-              date: getLocalDateString(),
-              note
-            },
-            ...(st.history || [])
-          ];
-          return {
-            ...st,
-            currentAmount: finalAmount,
-            history: newHistory
-          };
-        }
-        return st;
-      })
-    }));
+    const prevTargets = Array.isArray(dataRef.current.savingsTargets) ? dataRef.current.savingsTargets : [];
+    const target = prevTargets.find(st => st.id === targetId);
+    if (!target || !Number.isFinite(depositAmount)) return;
+    const finalAmount = (Number(target.currentAmount) || 0) + depositAmount;
+
+    setData(prev => {
+      const next = {
+        ...prev,
+        savingsTargets: (Array.isArray(prev.savingsTargets) ? prev.savingsTargets : []).map(st => {
+          if (st.id === targetId) {
+            const newHistory = [
+              {
+                id: `sh-${Date.now()}`,
+                amount: depositAmount,
+                date: getLocalDateString(),
+                note
+              },
+              ...(st.history || [])
+            ];
+            return {
+              ...st,
+              currentAmount: finalAmount,
+              history: newHistory
+            };
+          }
+          return st;
+        })
+      };
+      dataRef.current = next;
+      return next;
+    });
     if (user?.id) {
       cloudService.updateTargetAmount(targetId, finalAmount);
     }
@@ -2559,7 +2581,7 @@ export const AppProvider = ({ children }) => {
   const deleteSavingsTarget = (targetId) => {
     setData(prev => ({
       ...prev,
-      savingsTargets: prev.savingsTargets.filter(t => t.id !== targetId)
+      savingsTargets: (Array.isArray(prev.savingsTargets) ? prev.savingsTargets : []).filter(t => t.id !== targetId)
     }));
     if (user?.id) {
       cloudService.deleteTarget(targetId);
@@ -3834,51 +3856,54 @@ export const AppProvider = ({ children }) => {
 
   const logMedicationDose = (medId, { date, time, status = 'taken' }) => {
     const todayStr = date || getLocalDateString();
-    let updatedMed = null;
+    const prevMeds = Array.isArray(dataRef.current.medications) ? dataRef.current.medications : [];
+    const targetMed = prevMeds.find(m => String(m.id) === String(medId));
+    if (!targetMed) return;
+
+    const oldLogs = Array.isArray(targetMed.doseLogs) ? targetMed.doseLogs : [];
+    const existingIdx = oldLogs.findIndex(l => l.date === todayStr && l.time === time);
+    const prevStatus = existingIdx >= 0 ? oldLogs[existingIdx]?.status : null;
+
+    let logs = [...oldLogs];
+    if (status === 'pending') {
+      if (existingIdx >= 0) logs.splice(existingIdx, 1);
+    } else {
+      const entry = {
+        date: todayStr,
+        time,
+        status,
+        takenAt: status === 'taken' ? new Date().toISOString() : null
+      };
+      if (existingIdx >= 0) {
+        logs[existingIdx] = entry;
+      } else {
+        logs.push(entry);
+      }
+    }
+
+    let stock = targetMed.stockRemaining;
+    if (stock !== null && stock !== undefined) {
+      if (status === 'taken' && prevStatus !== 'taken') {
+        stock = Math.max(0, Number(stock) - 1);
+      } else if (status !== 'taken' && prevStatus === 'taken') {
+        stock = Number(stock) + 1;
+      }
+    }
+
+    const updatedMed = { ...targetMed, doseLogs: logs, stockRemaining: stock };
 
     setData(prev => {
-      const nextMeds = (Array.isArray(prev.medications) ? prev.medications : []).map(m => {
-        if (String(m.id) !== String(medId)) return m;
-        const oldLogs = Array.isArray(m.doseLogs) ? m.doseLogs : [];
-        const existingIdx = oldLogs.findIndex(l => l.date === todayStr && l.time === time);
-        const prevStatus = existingIdx >= 0 ? oldLogs[existingIdx]?.status : null;
-
-        let logs = [...oldLogs];
-        if (status === 'pending') {
-          // Undo: remove log entry for this slot
-          if (existingIdx >= 0) logs.splice(existingIdx, 1);
-        } else {
-          const entry = {
-            date: todayStr,
-            time,
-            status,
-            takenAt: status === 'taken' ? new Date().toISOString() : null
-          };
-          if (existingIdx >= 0) {
-            logs[existingIdx] = entry;
-          } else {
-            logs.push(entry);
-          }
-        }
-
-        // Kelola stok secara akurat saat transisi ke/dari 'taken'
-        let stock = m.stockRemaining;
-        if (stock !== null && stock !== undefined) {
-          if (status === 'taken' && prevStatus !== 'taken') {
-            stock = Math.max(0, Number(stock) - 1);
-          } else if (status !== 'taken' && prevStatus === 'taken') {
-            stock = Number(stock) + 1;
-          }
-        }
-        updatedMed = { ...m, doseLogs: logs, stockRemaining: stock };
-        return updatedMed;
-      });
-      const next = { ...prev, medications: nextMeds };
+      const next = {
+        ...prev,
+        medications: (Array.isArray(prev.medications) ? prev.medications : []).map(m =>
+          String(m.id) === String(medId) ? updatedMed : m
+        )
+      };
       dataRef.current = next;
       return next;
     });
 
-    if (user?.id && updatedMed) {
+    if (user?.id) {
       cloudService.updateMedication(medId, {
         doseLogs: updatedMed.doseLogs,
         stockRemaining: updatedMed.stockRemaining
@@ -3888,44 +3913,46 @@ export const AppProvider = ({ children }) => {
 
   const refillMedicationStock = (medId, addAmount = 10) => {
     const delta = Math.max(1, Number(addAmount) || 0);
-    let nextStock = null;
+    const prevMeds = Array.isArray(dataRef.current.medications) ? dataRef.current.medications : [];
+    const targetMed = prevMeds.find(m => String(m.id) === String(medId));
+    if (!targetMed) return;
+    const nextStock = (Number(targetMed.stockRemaining) || 0) + delta;
+
     setData(prev => {
-      const nextMeds = (Array.isArray(prev.medications) ? prev.medications : []).map(m => {
-        if (String(m.id) !== String(medId)) return m;
-        nextStock = (Number(m.stockRemaining) || 0) + delta;
-        return { ...m, stockRemaining: nextStock };
-      });
-      const next = { ...prev, medications: nextMeds };
+      const next = {
+        ...prev,
+        medications: (Array.isArray(prev.medications) ? prev.medications : []).map(m =>
+          String(m.id) === String(medId) ? { ...m, stockRemaining: nextStock } : m
+        )
+      };
       dataRef.current = next;
       return next;
     });
-    if (user?.id && nextStock !== null) {
+    if (user?.id) {
       cloudService.updateMedication(medId, { stockRemaining: nextStock }, user.id).catch(err => console.warn(err));
     }
   };
 
   // Race-condition-free wellness state mutator + cloud sync helper
   const mutateWellness = useCallback((patchBuilder) => {
-    let syncedPayload = null;
-    setData(prev => {
-      const patch = patchBuilder(prev) || {};
-      const next = { ...prev, ...patch };
-      dataRef.current = next;
-      syncedPayload = {
-        waterIntakeTarget: next.waterIntakeTarget || 2000,
-        waterIntakeLogs: next.waterIntakeLogs || [],
-        sleepLogs: next.sleepLogs || [],
-        bmiLogs: next.bmiLogs || [],
-        moodLogs: next.moodLogs || [],
-        dailyHabits: Array.isArray(next.dailyHabits) && next.dailyHabits.length > 0 ? next.dailyHabits : DEFAULT_DAILY_HABITS,
-        habitLogs: next.habitLogs || [],
-        symptomLogs: next.symptomLogs || [],
-        focusBreathLogs: next.focusBreathLogs || [],
-        wellnessPreferences: next.wellnessPreferences || DEFAULT_WELLNESS_PREFERENCES
-      };
-      return next;
-    });
-    if (user?.id && syncedPayload) {
+    const prev = dataRef.current || CLEAN_DATA;
+    const patch = patchBuilder(prev) || {};
+    const next = { ...prev, ...patch };
+    dataRef.current = next;
+    const syncedPayload = {
+      waterIntakeTarget: next.waterIntakeTarget || 2000,
+      waterIntakeLogs: next.waterIntakeLogs || [],
+      sleepLogs: next.sleepLogs || [],
+      bmiLogs: next.bmiLogs || [],
+      moodLogs: next.moodLogs || [],
+      dailyHabits: Array.isArray(next.dailyHabits) && next.dailyHabits.length > 0 ? next.dailyHabits : DEFAULT_DAILY_HABITS,
+      habitLogs: next.habitLogs || [],
+      symptomLogs: next.symptomLogs || [],
+      focusBreathLogs: next.focusBreathLogs || [],
+      wellnessPreferences: next.wellnessPreferences || DEFAULT_WELLNESS_PREFERENCES
+    };
+    setData(next);
+    if (user?.id) {
       cloudService.syncUserWellness(user.id, syncedPayload);
     }
   }, [user?.id]);
@@ -4165,6 +4192,15 @@ export const AppProvider = ({ children }) => {
   // --- COURSES CRUD (Bound to semester & auto-synced) ---
   const addCourse = (course) => {
     const courseId = generateUUID();
+    const hasInitialGrade = Boolean(
+      course.grade &&
+      course.grade.letter &&
+      course.grade.letter !== '-' &&
+      course.grade.isGraded !== false
+    );
+    const parsedGradePoint = hasInitialGrade && Number.isFinite(Number(course.grade.point))
+      ? Number(course.grade.point)
+      : 0.0;
     const newCourse = {
       id: courseId,
       semester: Number(course.semester || viewSemester || activeSemester),
@@ -4177,17 +4213,27 @@ export const AppProvider = ({ children }) => {
       startTime: course.startTime || '08:00',
       endTime: course.endTime || '10:30',
       color: course.color || '#1665D8',
-      grade: {
-        letter: null,
-        point: 0.0,
-        isGraded: false
-      },
+      grade: hasInitialGrade
+        ? {
+            letter: course.grade.letter,
+            point: parsedGradePoint,
+            isGraded: true
+          }
+        : {
+            letter: null,
+            point: 0.0,
+            isGraded: false
+          },
       attendance: []
     };
-    setData(prev => ({
-      ...prev,
-      courses: [...prev.courses, newCourse]
-    }));
+    setData(prev => {
+      const next = {
+        ...prev,
+        courses: [...(Array.isArray(prev.courses) ? prev.courses : []), newCourse]
+      };
+      dataRef.current = next;
+      return next;
+    });
     if (user?.id) {
       cloudService.insertCourse(user.id, newCourse);
     }
@@ -4195,38 +4241,42 @@ export const AppProvider = ({ children }) => {
 
   const updateCourse = (courseId, updatedFields) => {
     setData(prev => {
-      const targetCourse = prev.courses.find(c => c.id === courseId);
+      const prevCourses = Array.isArray(prev.courses) ? prev.courses : [];
+      const targetCourse = prevCourses.find(c => c.id === courseId);
       if (!targetCourse) return prev;
 
       const updatedCourse = {
         ...targetCourse,
         ...updatedFields,
-        sks: updatedFields.sks !== undefined ? Number(updatedFields.sks) : targetCourse.sks
+        sks: updatedFields.sks !== undefined ? Number(updatedFields.sks) : targetCourse.sks,
+        semester: updatedFields.semester !== undefined ? Number(updatedFields.semester) : targetCourse.semester
       };
 
-      const updatedCourses = prev.courses.map(c => c.id === courseId ? updatedCourse : c);
+      const updatedCourses = prevCourses.map(c => c.id === courseId ? updatedCourse : c);
 
       // Sync name changes to assignments and notes
-      const updatedAssignments = prev.assignments.map(a =>
+      const updatedAssignments = (Array.isArray(prev.assignments) ? prev.assignments : []).map(a =>
         a.courseId === courseId ? { ...a, courseName: updatedCourse.name } : a
       );
-      const updatedCourseNotes = prev.courseNotes.map(n =>
+      const updatedCourseNotes = (Array.isArray(prev.courseNotes) ? prev.courseNotes : []).map(n =>
         n.courseId === courseId ? { ...n, courseName: updatedCourse.name } : n
       );
 
       // Sync with semester grades if already graded
-      const updatedSemesters = prev.semesters.map(s => {
+      const prevSemesters = Array.isArray(prev.semesters) ? prev.semesters : [];
+      const updatedSemesters = prevSemesters.map(s => {
         if (s.semesterNumber === updatedCourse.semester) {
-          const hasCourse = s.courses.some(c => c.courseId === courseId || c.name === targetCourse.name);
+          const semCourses = Array.isArray(s.courses) ? s.courses : [];
+          const hasCourse = semCourses.some(c => c.courseId === courseId || c.name === targetCourse.name);
           if (hasCourse) {
-            const newSemCourses = s.courses.map(c => {
+            const newSemCourses = semCourses.map(c => {
               if (c.courseId === courseId || c.name === targetCourse.name) {
-                return { ...c, courseId: updatedCourse.id, name: updatedCourse.name, sks: updatedCourse.sks };
+                return { ...c, courseId: updatedCourse.id, name: updatedCourse.name, sks: Number(updatedCourse.sks) || 0 };
               }
               return c;
             });
-            const totalSks = newSemCourses.reduce((sum, c) => sum + c.sks, 0);
-            const totalPoints = newSemCourses.reduce((sum, c) => sum + (c.sks * c.point), 0);
+            const totalSks = newSemCourses.reduce((sum, c) => sum + (Number(c.sks) || 0), 0);
+            const totalPoints = newSemCourses.reduce((sum, c) => sum + ((Number(c.sks) || 0) * (Number(c.point) || 0)), 0);
             const ips = totalSks > 0 ? Number((totalPoints / totalSks).toFixed(2)) : 0;
             return { ...s, totalSks, ips, courses: newSemCourses };
           }
@@ -4234,39 +4284,50 @@ export const AppProvider = ({ children }) => {
         return s;
       });
 
-      return {
+      const next = {
         ...prev,
         courses: updatedCourses,
         assignments: updatedAssignments,
         courseNotes: updatedCourseNotes,
         semesters: updatedSemesters
       };
+      dataRef.current = next;
+      return next;
     });
+
+    if (user?.id) {
+      cloudService.updateCourse(courseId, updatedFields);
+    }
   };
 
   const deleteCourse = (courseId) => {
     setData(prev => {
-      const targetCourse = prev.courses.find(c => c.id === courseId);
+      const prevCourses = Array.isArray(prev.courses) ? prev.courses : [];
+      const targetCourse = prevCourses.find(c => c.id === courseId);
       const targetName = targetCourse?.name;
 
-      const updatedSemesters = prev.semesters.map(s => {
-        const filteredCourses = s.courses.filter(c => c.courseId !== courseId && c.name !== targetName);
-        if (filteredCourses.length !== s.courses.length) {
-          const totalSks = filteredCourses.reduce((sum, c) => sum + c.sks, 0);
-          const totalPoints = filteredCourses.reduce((sum, c) => sum + (c.sks * c.point), 0);
+      const prevSemesters = Array.isArray(prev.semesters) ? prev.semesters : [];
+      const updatedSemesters = prevSemesters.map(s => {
+        const semCourses = Array.isArray(s.courses) ? s.courses : [];
+        const filteredCourses = semCourses.filter(c => c.courseId !== courseId && c.name !== targetName);
+        if (filteredCourses.length !== semCourses.length) {
+          const totalSks = filteredCourses.reduce((sum, c) => sum + (Number(c.sks) || 0), 0);
+          const totalPoints = filteredCourses.reduce((sum, c) => sum + ((Number(c.sks) || 0) * (Number(c.point) || 0)), 0);
           const ips = totalSks > 0 ? Number((totalPoints / totalSks).toFixed(2)) : 0;
           return { ...s, totalSks, ips, courses: filteredCourses };
         }
         return s;
       });
 
-      return {
+      const next = {
         ...prev,
-        courses: prev.courses.filter(c => c.id !== courseId),
-        assignments: prev.assignments.filter(a => a.courseId !== courseId),
-        courseNotes: prev.courseNotes.filter(n => n.courseId !== courseId),
+        courses: prevCourses.filter(c => c.id !== courseId),
+        assignments: (Array.isArray(prev.assignments) ? prev.assignments : []).filter(a => a.courseId !== courseId),
+        courseNotes: (Array.isArray(prev.courseNotes) ? prev.courseNotes : []).filter(n => n.courseId !== courseId),
         semesters: updatedSemesters
       };
+      dataRef.current = next;
+      return next;
     });
 
     if (user?.id) {
@@ -4275,26 +4336,30 @@ export const AppProvider = ({ children }) => {
   };
 
   const setCourseGrade = (courseId, letter, point) => {
+    const isRealCourse = (Array.isArray(dataRef.current.courses) ? dataRef.current.courses : []).some(c => c.id === courseId);
     setData(prev => {
-      const targetCourse = prev.courses.find(c => c.id === courseId);
-      const numPoint = Number(point);
+      const prevCourses = Array.isArray(prev.courses) ? prev.courses : [];
+      const targetCourse = prevCourses.find(c => c.id === courseId);
+      const numPoint = Number.isFinite(Number(point)) ? Number(point) : 0;
       const gradeObj = { letter, point: numPoint, isGraded: true };
 
-      const updatedCourses = prev.courses.map(c =>
+      const updatedCourses = prevCourses.map(c =>
         c.id === courseId ? { ...c, grade: gradeObj } : c
       );
 
+      const prevSemesters = Array.isArray(prev.semesters) ? prev.semesters : [];
       const targetSemesterNum = targetCourse?.semester || activeSemester;
-      const semExists = prev.semesters.some(s => s.semesterNumber === targetSemesterNum);
+      const semExists = prevSemesters.some(s => s.semesterNumber === targetSemesterNum);
 
       let updatedSemesters;
       if (semExists) {
-        updatedSemesters = prev.semesters.map(s => {
+        updatedSemesters = prevSemesters.map(s => {
           if (s.semesterNumber === targetSemesterNum) {
-            const courseIdx = s.courses.findIndex(c => (courseId && c.courseId === courseId) || (targetCourse && c.name?.toLowerCase() === targetCourse.name?.toLowerCase()));
+            const existingSemCourses = Array.isArray(s.courses) ? s.courses : [];
+            const courseIdx = existingSemCourses.findIndex(c => (courseId && c.courseId === courseId) || (targetCourse && c.name?.toLowerCase() === targetCourse.name?.toLowerCase()));
             let newSemCourses;
             if (courseIdx >= 0) {
-              newSemCourses = [...s.courses];
+              newSemCourses = [...existingSemCourses];
               newSemCourses[courseIdx] = {
                 ...newSemCourses[courseIdx],
                 courseId: targetCourse?.id || courseId,
@@ -4306,7 +4371,7 @@ export const AppProvider = ({ children }) => {
               };
             } else if (targetCourse) {
               newSemCourses = [
-                ...s.courses,
+                ...existingSemCourses,
                 {
                   courseId: targetCourse.id,
                   name: targetCourse.name,
@@ -4317,7 +4382,7 @@ export const AppProvider = ({ children }) => {
                 }
               ];
             } else {
-              newSemCourses = s.courses;
+              newSemCourses = existingSemCourses;
             }
             const gradedSemCourses = newSemCourses.filter(c => c.isGraded !== false && c.letter && c.letter !== '-');
             const totalSks = newSemCourses.reduce((sum, c) => sum + (Number(c.sks) || 0), 0);
@@ -4343,9 +4408,9 @@ export const AppProvider = ({ children }) => {
           ips: initialCourse.point,
           courses: [initialCourse]
         };
-        updatedSemesters = [...prev.semesters, newSem].sort((a, b) => a.semesterNumber - b.semesterNumber);
+        updatedSemesters = [...prevSemesters, newSem].sort((a, b) => a.semesterNumber - b.semesterNumber);
       } else {
-        updatedSemesters = prev.semesters;
+        updatedSemesters = prevSemesters;
       }
 
       return {
@@ -4355,15 +4420,16 @@ export const AppProvider = ({ children }) => {
       };
     });
 
-    if (user?.id) {
+    if (user?.id && isRealCourse) {
       cloudService.setCourseGrade(courseId, letter, point);
     }
   };
 
   const updateAttendance = (courseId, meetingNumber, status) => {
     setData(prev => {
-      const targetCourse = prev.courses.find(c => c.id === courseId);
-      const existingAtt = targetCourse?.attendance || [];
+      const prevCourses = Array.isArray(prev.courses) ? prev.courses : [];
+      const targetCourse = prevCourses.find(c => c.id === courseId);
+      const existingAtt = Array.isArray(targetCourse?.attendance) ? targetCourse.attendance : [];
       let newAtt;
       if (status === 'unrecorded') {
         newAtt = existingAtt.filter(a => a.meeting !== meetingNumber);
@@ -4377,10 +4443,12 @@ export const AppProvider = ({ children }) => {
         }
       }
 
-      return {
+      const next = {
         ...prev,
-        courses: prev.courses.map(crs => crs.id === courseId ? { ...crs, attendance: newAtt } : crs)
+        courses: prevCourses.map(crs => crs.id === courseId ? { ...crs, attendance: newAtt } : crs)
       };
+      dataRef.current = next;
+      return next;
     });
 
     if (user?.id) {
@@ -4408,7 +4476,7 @@ export const AppProvider = ({ children }) => {
     };
     setData(prev => ({
       ...prev,
-      assignments: [newAsg, ...prev.assignments]
+      assignments: [newAsg, ...(Array.isArray(prev.assignments) ? prev.assignments : [])]
     }));
     if (user?.id) {
       cloudService.insertAssignment(user.id, newAsg);
@@ -4418,7 +4486,7 @@ export const AppProvider = ({ children }) => {
   const editAssignment = (asgId, updatedFields) => {
     setData(prev => ({
       ...prev,
-      assignments: prev.assignments.map(a => a.id === asgId ? { ...a, ...updatedFields } : a)
+      assignments: (Array.isArray(prev.assignments) ? prev.assignments : []).map(a => a.id === asgId ? { ...a, ...updatedFields } : a)
     }));
     if (user?.id) {
       cloudService.updateAssignment(asgId, updatedFields);
@@ -4426,17 +4494,21 @@ export const AppProvider = ({ children }) => {
   };
 
   const toggleAssignmentStatus = (asgId) => {
-    let nextStatus = 'pending';
-    setData(prev => ({
-      ...prev,
-      assignments: prev.assignments.map(a => {
-        if (a.id === asgId) {
-          nextStatus = a.status === 'completed' ? 'pending' : 'completed';
-          return { ...a, status: nextStatus };
-        }
-        return a;
-      })
-    }));
+    const prevAssignments = Array.isArray(dataRef.current.assignments) ? dataRef.current.assignments : [];
+    const targetAsg = prevAssignments.find(a => a.id === asgId);
+    if (!targetAsg) return;
+    const nextStatus = targetAsg.status === 'completed' ? 'pending' : 'completed';
+
+    setData(prev => {
+      const next = {
+        ...prev,
+        assignments: (Array.isArray(prev.assignments) ? prev.assignments : []).map(a =>
+          a.id === asgId ? { ...a, status: nextStatus } : a
+        )
+      };
+      dataRef.current = next;
+      return next;
+    });
     if (user?.id) {
       cloudService.updateAssignment(asgId, { status: nextStatus });
     }
@@ -4445,7 +4517,7 @@ export const AppProvider = ({ children }) => {
   const deleteAssignment = (asgId) => {
     setData(prev => ({
       ...prev,
-      assignments: prev.assignments.filter(a => a.id !== asgId)
+      assignments: (Array.isArray(prev.assignments) ? prev.assignments : []).filter(a => a.id !== asgId)
     }));
     if (user?.id) {
       cloudService.deleteAssignment(asgId);
@@ -4467,7 +4539,7 @@ export const AppProvider = ({ children }) => {
     };
     setData(prev => ({
       ...prev,
-      courseNotes: [newNote, ...prev.courseNotes]
+      courseNotes: [newNote, ...(Array.isArray(prev.courseNotes) ? prev.courseNotes : [])]
     }));
     if (user?.id) {
       cloudService.insertNote(user.id, newNote);
@@ -4477,7 +4549,7 @@ export const AppProvider = ({ children }) => {
   const editCourseNote = (noteId, updatedFields) => {
     setData(prev => ({
       ...prev,
-      courseNotes: prev.courseNotes.map(n => n.id === noteId ? { ...n, ...updatedFields } : n)
+      courseNotes: (Array.isArray(prev.courseNotes) ? prev.courseNotes : []).map(n => n.id === noteId ? { ...n, ...updatedFields } : n)
     }));
     if (user?.id) {
       cloudService.updateNote(noteId, updatedFields);
@@ -4487,7 +4559,7 @@ export const AppProvider = ({ children }) => {
   const deleteCourseNote = (noteId) => {
     setData(prev => ({
       ...prev,
-      courseNotes: prev.courseNotes.filter(n => n.id !== noteId)
+      courseNotes: (Array.isArray(prev.courseNotes) ? prev.courseNotes : []).filter(n => n.id !== noteId)
     }));
     if (user?.id) {
       cloudService.deleteNote(noteId);
@@ -4497,7 +4569,8 @@ export const AppProvider = ({ children }) => {
   // --- GRADES & IPS/IPK CRUD ---
   const addSemesterCourse = (semesterNum, course) => {
     setData(prev => {
-      const existingSem = prev.semesters.find(s => s.semesterNumber === semesterNum);
+      const prevSemesters = Array.isArray(prev.semesters) ? prev.semesters : [];
+      const existingSem = prevSemesters.find(s => s.semesterNumber === semesterNum);
       const newCourseItem = {
         name: course.name,
         sks: Number(course.sks),
@@ -4512,14 +4585,14 @@ export const AppProvider = ({ children }) => {
         const totalPoints = newCourses.reduce((sum, c) => sum + (c.sks * c.point), 0);
         const ips = Number((totalPoints / totalSks).toFixed(2));
 
-        updatedSemesters = prev.semesters.map(s =>
+        updatedSemesters = prevSemesters.map(s =>
           s.semesterNumber === semesterNum ? { ...s, totalSks, ips, courses: newCourses } : s
         );
       } else {
         const totalSks = newCourseItem.sks;
         const ips = newCourseItem.point;
         updatedSemesters = [
-          ...prev.semesters,
+          ...prevSemesters,
           {
             semesterNumber: semesterNum,
             ips,
@@ -4535,20 +4608,21 @@ export const AppProvider = ({ children }) => {
 
   const deleteSemesterCourse = (semesterNum, courseIndex) => {
     setData(prev => {
-      const sem = prev.semesters.find(s => s.semesterNumber === semesterNum);
+      const prevSemesters = Array.isArray(prev.semesters) ? prev.semesters : [];
+      const sem = prevSemesters.find(s => s.semesterNumber === semesterNum);
       if (!sem) return prev;
 
       const newCourses = sem.courses.filter((_, i) => i !== courseIndex);
       let updatedSemesters;
 
       if (newCourses.length === 0) {
-        updatedSemesters = prev.semesters.filter(s => s.semesterNumber !== semesterNum);
+        updatedSemesters = prevSemesters.filter(s => s.semesterNumber !== semesterNum);
       } else {
         const totalSks = newCourses.reduce((sum, c) => sum + c.sks, 0);
         const totalPoints = newCourses.reduce((sum, c) => sum + (c.sks * c.point), 0);
         const ips = totalSks > 0 ? Number((totalPoints / totalSks).toFixed(2)) : 0;
 
-        updatedSemesters = prev.semesters.map(s =>
+        updatedSemesters = prevSemesters.map(s =>
           s.semesterNumber === semesterNum ? { ...s, totalSks, ips, courses: newCourses } : s
         );
       }

@@ -287,6 +287,7 @@ export const loadLocalData = (userId = null) => {
         courses: Array.isArray(parsed.courses) ? parsed.courses : [],
         assignments: Array.isArray(parsed.assignments) ? parsed.assignments : [],
         courseNotes: Array.isArray(parsed.courseNotes) ? parsed.courseNotes : [],
+        semesters: Array.isArray(parsed.semesters) ? parsed.semesters : [],
         bills: Array.isArray(parsed.bills) ? parsed.bills : [],
         savingsTargets: Array.isArray(parsed.savingsTargets) ? parsed.savingsTargets : [],
         debts: Array.isArray(parsed.debts) ? parsed.debts : [],
