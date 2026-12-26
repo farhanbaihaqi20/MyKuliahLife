@@ -86,6 +86,7 @@ export default function CourseDetailModal({
   // Sync grade & reset transient form toggles when opened for a course
   useEffect(() => {
     if (!isOpen || !course) return;
+    setActiveSubTab('attendance');
     setIsAddingTask(false);
     setIsAddingNote(false);
     setActiveBrush('present');
@@ -101,15 +102,16 @@ export default function CourseDetailModal({
     }
   }, [isOpen, course?.id]);
 
-  // Escape key closes cleanly
+  // Escape key closes cleanly (paused while ConfirmDialog is open so it doesn't close both)
   useEffect(() => {
-    if (!isOpen) return undefined;
+    if (!isOpen || confirmState) return undefined;
     const onKey = (e) => {
+      if (e.defaultPrevented) return;
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, confirmState]);
 
   const currentCourse = useMemo(() => {
     if (!course) return null;
@@ -247,7 +249,7 @@ export default function CourseDetailModal({
         <div
           className="ac-hub-hero"
           style={{
-            background: `linear-gradient(135deg, ${currentCourse.color || '#1665D8'} 0%, #0F172A 100%)`
+            background: `linear-gradient(135deg, rgba(15, 23, 42, 0.24) 0%, rgba(15, 23, 42, 0.62) 100%), ${currentCourse.color || '#1665D8'}`
           }}
         >
           <div className="ac-hub-hero-top">

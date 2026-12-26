@@ -310,18 +310,24 @@ export const DesktopHomeView = () => {
               <div className="desktop-ledger-list">
                 {displayedTransactions.map((tx) => {
                   const isTransfer = tx.type === 'transfer';
-                  const isIncome = tx.type === 'income';
+                  const isIncome = tx.type === 'income' || tx.type === 'debt_in';
                   return (
                     <div
                       key={tx.id}
                       className="desktop-ledger-row"
                       onClick={() => navigateTo('finance', 'history')}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          navigateTo('finance', 'history');
+                        }
+                      }}
                       role="button"
                       tabIndex={0}
                     >
                       <div className="desktop-ledger-left">
-                        <div className="tx-icon-circle">
-                          <CategoryIcon category={tx.category} type={tx.type} size={22} />
+                        <div className="category-icon-box has-3d-icon">
+                          <CategoryIcon category={tx.category} type={tx.type} size={34} />
                         </div>
                         <div className="desktop-ledger-info">
                           <div className="desktop-ledger-title">
@@ -332,7 +338,7 @@ export const DesktopHomeView = () => {
                             <span>•</span>
                             <span className="desktop-wallet-chip">
                               {isTransfer
-                                ? `${tx.accountName} ➔ ${tx.toAccountName || 'Dompet'}`
+                                ? `${tx.accountName} → ${tx.toAccountName || 'Dompet'}`
                                 : tx.accountName || 'Dompet'}
                             </span>
                           </div>
@@ -414,34 +420,34 @@ export const DesktopHomeView = () => {
 
               <div
                 className="desktop-utility-card"
-                role="button"
-                tabIndex={0}
-                onClick={() => navigateTo('extras', 'health')}
-                onKeyDown={(e) => e.key === 'Enter' && navigateTo('extras', 'health')}
-                style={{ cursor: 'pointer', borderColor: '#BFEAE3', background: 'linear-gradient(135deg, #FFFFFF 0%, #F0FDFA 100%)' }}
+                style={{ display: 'flex', alignItems: 'center', gap: 10, borderColor: '#BFEAE3', background: 'linear-gradient(135deg, #FFFFFF 0%, #F0FDFA 100%)', paddingRight: 10 }}
               >
-                <img src={iconHealth} alt="SehatKu" className="desktop-utility-img" />
-                <div className="desktop-utility-info">
-                  <span className="desktop-utility-title">
-                    SehatKu <span style={{ fontSize: 10, fontWeight: 800, padding: '1px 6px', borderRadius: 999, background: '#CCFBF1', color: '#0F766E', marginLeft: 4 }}>Skor {todayVitality?.score ?? 0}</span>
-                  </span>
-                  <span className="desktop-utility-metric">
-                    Air {waterPct}%{totalDoses > 0 ? ` · Obat ${takenDoses}/${totalDoses}` : ' · Standalone App'}
-                  </span>
-                </div>
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    addWaterIntake(250);
-                  }}
+                  onClick={() => navigateTo('extras', 'health')}
+                  style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, border: 'none', background: 'transparent', padding: 0, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}
+                >
+                  <img src={iconHealth} alt="SehatKu" className="desktop-utility-img" />
+                  <div className="desktop-utility-info">
+                    <span className="desktop-utility-title">
+                      SehatKu <span style={{ fontSize: 10, fontWeight: 800, padding: '1px 6px', borderRadius: 999, background: '#CCFBF1', color: '#0F766E', marginLeft: 4 }}>Skor {todayVitality?.score ?? 0}</span>
+                    </span>
+                    <span className="desktop-utility-metric">
+                      Air {waterPct}%{totalDoses > 0 ? ` · Obat ${takenDoses}/${totalDoses}` : ' · Standalone App'}
+                    </span>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addWaterIntake(250)}
                   title="Catat cepat +250 ml air minum"
+                  aria-label="Catat cepat tambah 250 ml air minum"
                   style={{
                     border: '1px solid #BAE6FD',
                     background: '#E0F2FE',
                     color: '#0369A1',
                     borderRadius: 8,
-                    padding: '4px 8px',
+                    padding: '5px 8px',
                     fontSize: 11,
                     fontWeight: 800,
                     cursor: 'pointer',

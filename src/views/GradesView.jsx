@@ -428,13 +428,13 @@ export const GradesView = () => {
             <span className="gr-dist-label">Distribusi Nilai</span>
             {totalDistCount > 0 ? (
               <div className="gr-dist-pills">
-                {gradeDist.A > 0 && <span className="gr-dist-pill is-a">A / A- : {gradeDist.A}</span>}
-                {gradeDist.B > 0 && <span className="gr-dist-pill is-b">B : {gradeDist.B}</span>}
-                {gradeDist.C > 0 && <span className="gr-dist-pill is-c">C : {gradeDist.C}</span>}
-                {gradeDist.D > 0 && <span className="gr-dist-pill is-d">D / E : {gradeDist.D}</span>}
+                {gradeDist.A > 0 && <span className="gr-dist-pill is-a">A · {gradeDist.A}</span>}
+                {gradeDist.B > 0 && <span className="gr-dist-pill is-b">B · {gradeDist.B}</span>}
+                {gradeDist.C > 0 && <span className="gr-dist-pill is-c">C · {gradeDist.C}</span>}
+                {gradeDist.D > 0 && <span className="gr-dist-pill is-d">D–E · {gradeDist.D}</span>}
               </div>
             ) : (
-              <span style={{ fontSize: '11.5px', color: '#94A3B8' }}>Belum ada nilai akhir tercatat</span>
+              <span style={{ fontSize: '11.5px', color: '#64748B' }}>Belum ada nilai akhir tercatat</span>
             )}
           </div>
         </section>
@@ -812,27 +812,24 @@ export const GradesView = () => {
 
       {/* Grade Picker Modal */}
       {gradePickerCourse && (
-        <div className="hub-modal-overlay" onClick={() => setGradePickerCourse(null)}>
+        <div
+          className="fn-dialog-overlay"
+          onClick={() => setGradePickerCourse(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="gr-picker-modal-title"
+        >
           <div
-            className="hub-modal-content"
+            className="fn-dialog-shell"
             onClick={(e) => e.stopPropagation()}
-            style={{ padding: '22px' }}
+            style={{ maxWidth: '460px' }}
           >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '14px',
-                paddingBottom: '10px',
-                borderBottom: '1px solid #F1F5F9'
-              }}
-            >
+            <div className="fn-modal-header">
               <div>
-                <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>
+                <h3 id="gr-picker-modal-title" className="fn-modal-title">
                   Input Nilai Akhir
                 </h3>
-                <p style={{ fontSize: '11.5px', color: '#64748B', marginTop: '2px' }}>
+                <p className="fn-modal-sub">
                   {gradePickerCourse.name} &middot; {gradePickerCourse.sks} SKS (Semester{' '}
                   {gradePickerCourse.semesterNumber})
                 </p>
@@ -841,24 +838,13 @@ export const GradesView = () => {
                 type="button"
                 onClick={() => setGradePickerCourse(null)}
                 aria-label="Tutup"
-                style={{
-                  width: '30px',
-                  height: '30px',
-                  borderRadius: '50%',
-                  background: '#F1F5F9',
-                  border: 'none',
-                  color: '#64748B',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer'
-                }}
+                className="fn-modal-close"
               >
-                <X size={15} />
+                <X size={16} />
               </button>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div className="fn-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div style={{ fontSize: '12px', color: '#475569' }}>
                 Pilih nilai huruf yang diperoleh untuk mengkalkulasi IPS &amp; IPK:
               </div>
@@ -913,45 +899,34 @@ export const GradesView = () => {
 
       {/* Modal Tambah Matakuliah / Nilai Baru */}
       {isAddCourseModalOpen && (
-        <div className="hub-modal-overlay" onClick={() => setIsAddCourseModalOpen(false)}>
+        <div
+          className="fn-dialog-overlay"
+          onClick={() => setIsAddCourseModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="gr-add-course-title"
+        >
           <div
-            className="hub-modal-content"
+            className="fn-dialog-shell"
             onClick={(e) => e.stopPropagation()}
-            style={{ padding: '22px' }}
+            style={{ maxWidth: '460px' }}
           >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '14px'
-              }}
-            >
-              <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>
+            <div className="fn-modal-header">
+              <h3 id="gr-add-course-title" className="fn-modal-title">
                 Tambah Nilai Matakuliah
               </h3>
               <button
                 type="button"
                 onClick={() => setIsAddCourseModalOpen(false)}
                 aria-label="Tutup"
-                style={{
-                  width: '30px',
-                  height: '30px',
-                  borderRadius: '50%',
-                  background: '#F1F5F9',
-                  border: 'none',
-                  color: '#64748B',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer'
-                }}
+                className="fn-modal-close"
               >
-                <X size={15} />
+                <X size={16} />
               </button>
             </div>
 
             <form
+              className="fn-modal-body"
               onSubmit={handleAddManualCourse}
               style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
             >

@@ -466,7 +466,7 @@ export const FinancialStatementModal = ({
             <button
               type="button"
               onClick={onClose}
-              className="category-modal-close-btn"
+              className="fn-modal-close"
               aria-label="Tutup"
               title="Tutup"
             >
@@ -871,10 +871,10 @@ export const FinancialStatementModal = ({
                   Catatan Keabsahan & Otentikasi Digital (Digital Authentication Notice)
                 </div>
                 <p className="statement-disclaimer-text">
-                  Dokumen Rekening Koran (*e-Statement*) ini diterbitkan secara otomatis dan terenkripsi oleh sistem <strong>MyKuliahLife Financial Operating System</strong>. Seluruh data transaksi, mutasi, dan posisi saldo bersumber langsung dari catatan riil pembukuan mahasiswa bersangkutan. Dokumen ini diakui sah tanpa tanda tangan basah dan dapat digunakan sebagai bukti rekapitulasi keuangan resmi untuk keperluan beasiswa, pelaporan orang tua, organisasi kampus, ataupun audit pribadi.
+                  Dokumen Rekening Koran (<em>e-Statement</em>) ini diterbitkan secara otomatis dan terenkripsi oleh sistem <strong>MyKuliahLife Financial Operating System</strong>. Seluruh data transaksi, mutasi, dan posisi saldo bersumber langsung dari catatan riil pembukuan mahasiswa bersangkutan. Dokumen ini diakui sah tanpa tanda tangan basah dan dapat digunakan sebagai bukti rekapitulasi keuangan resmi untuk keperluan beasiswa, pelaporan orang tua, organisasi kampus, ataupun audit pribadi.
                 </p>
                 <div className="statement-doc-hash">
-                  DOC HASH: SHA256:{Math.random().toString(36).substring(2, 15).toUpperCase()}{Math.random().toString(36).substring(2, 15).toUpperCase()} • TIMESTAMP: {new Date().toISOString()}
+                  DOC REF: {`${statementId}-${periodPreset}-${selectedAccount?.id || 'ALL'}`.replace(/[^A-Za-z0-9-]/g, '').toUpperCase()} • {filteredTransactions.length} MUTASI
                 </div>
               </div>
 

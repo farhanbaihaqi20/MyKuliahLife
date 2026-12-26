@@ -26,6 +26,7 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
   const [date, setDate] = useState('');
   const [icon, setIcon] = useState('💸');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
 
   // Kategori pengeluaran bersumber konsisten dari kategori budget aktif
   const availableExpenseCategories = useMemo(() => {
@@ -97,19 +98,20 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const rawAmount = parseRupiahNumber(amount);
+    setFormError('');
     if (!rawAmount || rawAmount <= 0 || isSubmitting) return;
 
     if (type === 'transfer') {
       if (!data.accounts || data.accounts.length < 2) {
-        alert('Kamu perlu minimal 2 akun/dompet aktif untuk transfer saldo.');
+        setFormError('Kamu perlu minimal 2 akun/dompet aktif untuk transfer saldo.');
         return;
       }
       if (!toAccountName) {
-        alert('Pilih akun / dompet tujuan transfer.');
+        setFormError('Pilih akun / dompet tujuan transfer.');
         return;
       }
       if (accountName === toAccountName) {
-        alert('Akun sumber (asal) dan akun tujuan tidak boleh sama.');
+        setFormError('Akun sumber (asal) dan akun tujuan tidak boleh sama.');
         return;
       }
     }
@@ -137,23 +139,29 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
   };
 
   return (
-    <div className="hub-modal-overlay" onClick={onClose}>
-      <div className="hub-modal-content" onClick={(e) => e.stopPropagation()} style={{ padding: '22px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', paddingBottom: '12px', borderBottom: '1px solid #F1F5F9' }}>
+    <div className="fn-dialog-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="edit-tx-modal-title">
+      <div className="fn-dialog-shell" onClick={(e) => e.stopPropagation()}>
+        <div className="fn-modal-header">
           <div>
-            <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>Edit Transaksi</h3>
-            <p style={{ fontSize: '11px', color: '#64748B' }}>Saldo akun otomatis disesuaikan secara akurat</p>
+            <h3 id="edit-tx-modal-title" className="fn-modal-title">Edit Transaksi</h3>
+            <p className="fn-modal-sub">Saldo akun otomatis disesuaikan secara akurat</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#F1F5F9', border: 'none', color: '#64748B', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+            className="fn-modal-close"
+            aria-label="Tutup edit transaksi"
           >
             <X size={16} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px', overflowY: 'auto' }}>
+        <form onSubmit={handleSubmit} className="fn-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {formError && (
+            <div className="fn-qa-error-box" role="alert">
+              {formError}
+            </div>
+          )}
           {/* Type Selector */}
           <div style={{ display: 'flex', gap: '6px', background: '#F1F5F9', padding: '4px', borderRadius: '12px' }}>
             <button
@@ -287,7 +295,7 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
           )}
 
           {/* Account Selection */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+          <div className="fn-form-row-2">
             <div className="input-group" style={{ marginBottom: 0 }}>
               <label className="input-label">{type === 'transfer' ? 'Dari Akun' : 'Akun / Dompet'}</label>
               <select
@@ -304,7 +312,7 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
               >
                 {data.accounts.map(acc => (
                   <option key={acc.id} value={acc.name}>
-                    {acc.icon || '💳'} {acc.name}
+                    {acc.name}
                   </option>
                 ))}
               </select>
@@ -320,7 +328,7 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
                 >
                   {data.accounts.filter(acc => acc.name !== accountName).map(acc => (
                     <option key={acc.id} value={acc.name}>
-                      {acc.icon || '💳'} {acc.name}
+                      {acc.name}
                     </option>
                   ))}
                 </select>
@@ -341,7 +349,7 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
             )}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+          <div className="fn-form-row-2">
             <div className="input-group" style={{ marginBottom: 0 }}>
               <label className="input-label">Tanggal</label>
               <input

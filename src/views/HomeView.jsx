@@ -435,7 +435,9 @@ export const HomeView = () => {
                     {asg.courseName} • Deadline: {new Date(asg.deadline).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
                   </div>
                 </div>
-                <span className="priority-tag high">Prioritas</span>
+                <span className={`priority-tag ${asg.priority === 'low' ? 'low' : asg.priority === 'medium' ? 'medium' : 'high'}`}>
+                  {asg.priority === 'low' ? 'Santai' : asg.priority === 'medium' ? 'Sedang' : 'Prioritas'}
+                </span>
               </div>
             ))}
           </div>
@@ -473,9 +475,9 @@ export const HomeView = () => {
           </span>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginTop: '4px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginTop: '4px', fontVariantNumeric: 'tabular-nums' }}>
           <span style={{ fontWeight: 700, color: '#475569' }}>Budget Bulanan</span>
-          <span style={{ fontWeight: 800, color: '#10B981' }}>
+          <span style={{ fontWeight: 800, color: '#047857' }}>
             Sisa {maskMoney(remainingBudget, isBalanceVisible)}
           </span>
         </div>
@@ -499,16 +501,19 @@ export const HomeView = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <h3 className="section-title">Transaksi Hari Ini</h3>
             {todayTransactions.length > 0 && (
-              <span className="badge-date-pill today">Hari Ini</span>
+              <span className="badge-date-pill today" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                {todayTransactions.length} item
+              </span>
             )}
           </div>
-          <span
+          <button
+            type="button"
             className="section-action-link"
             onClick={() => navigateTo('finance', 'history')}
-            style={{ cursor: 'pointer' }}
+            style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer' }}
           >
             Lihat Semua <ChevronRight size={14} />
-          </span>
+          </button>
         </div>
 
         <div className="transaction-group">

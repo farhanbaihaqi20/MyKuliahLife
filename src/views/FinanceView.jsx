@@ -568,6 +568,7 @@ export const FinanceView = () => {
       <nav className="fn-mobile-dock" aria-label="Menu Keuangan">
         <button
           type="button"
+          aria-current={financeSubtab === 'accounts' ? 'page' : undefined}
           className={`fn-dock-item ${financeSubtab === 'accounts' ? 'active' : ''}`}
           onClick={() => setFinanceSubtab('accounts')}
         >
@@ -577,6 +578,7 @@ export const FinanceView = () => {
         </button>
         <button
           type="button"
+          aria-current={financeSubtab === 'budget' ? 'page' : undefined}
           className={`fn-dock-item ${financeSubtab === 'budget' ? 'active' : ''}`}
           onClick={() => setFinanceSubtab('budget')}
         >
@@ -585,13 +587,16 @@ export const FinanceView = () => {
         </button>
         <button
           type="button"
+          aria-current={financeSubtab === 'history' ? 'page' : undefined}
           className={`fn-dock-item ${financeSubtab === 'history' ? 'active' : ''}`}
           onClick={() => setFinanceSubtab('history')}
         >
           <History size={14} />
           <span className="fn-dock-label">Riwayat</span>
           {data.transactions.length > 0 && (
-            <span className="fn-dock-badge">{data.transactions.length}</span>
+            <span className="fn-dock-badge">
+              {data.transactions.length > 99 ? '99+' : data.transactions.length}
+            </span>
           )}
         </button>
         <button
@@ -1134,8 +1139,11 @@ export const FinanceView = () => {
 
               {sortedDateGroups.map(([date, txs]) => {
                 const dayExpense = txs
-                  .filter(t => t.type === 'expense')
-                  .reduce((sum, t) => sum + t.amount, 0);
+                  .filter(t => t.type === 'expense' || t.type === 'debt_out')
+                  .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+                const dayIncome = txs
+                  .filter(t => t.type === 'income' || t.type === 'debt_in')
+                  .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
 
                 const dateInfo = getRelativeDateInfo(date);
 
@@ -1152,9 +1160,15 @@ export const FinanceView = () => {
                           {dateInfo.badgeText ? dateInfo.dateText : dateInfo.fullLabel}
                         </span>
                       </div>
-                      <span style={{ color: '#EF4444', fontWeight: 800 }}>
-                        -{maskMoney(dayExpense, isBalanceVisible)}
-                      </span>
+                      {dayExpense > 0 ? (
+                        <span style={{ color: '#B91C1C', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                          -{maskMoney(dayExpense, isBalanceVisible)}
+                        </span>
+                      ) : dayIncome > 0 ? (
+                        <span style={{ color: '#047857', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                          +{maskMoney(dayIncome, isBalanceVisible)}
+                        </span>
+                      ) : null}
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -1573,7 +1587,7 @@ export const FinanceView = () => {
       {financeSubtab === 'targets' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {/* Savings Targets Summary Strip */}
-          <div className="fn-kpi-mini-row">
+          <div className="fn-kpi-mini-row cols-2">
             <div className="fn-kpi-mini-card">
               <span className="fn-kpi-mini-label">Dana Terkumpul</span>
               <span className="fn-kpi-mini-val primary">
@@ -1852,7 +1866,7 @@ export const FinanceView = () => {
                     </button>
                     <button
                       type="button"
-                      className="fn-wealth-ghost-btn"
+                      className="fn-wealth-ghost-btn fn-mobile-only-header"
                       onClick={() => {
                         if (accountTypeFilter !== 'all' && ['bank', 'ewallet', 'cash'].includes(accountTypeFilter)) {
                           setNewAccType(accountTypeFilter);

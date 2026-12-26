@@ -149,15 +149,15 @@ export const QuickAddModal = () => {
     }
   }, [isQuickAddOpen, quickAddCategory, data.budget?.categories]);
 
-  // Escape key closes modal cleanly
+  // Escape key closes modal cleanly and resets transient category pre-selection
   useEffect(() => {
     if (!isQuickAddOpen) return undefined;
     const handleEsc = (e) => {
-      if (e.key === 'Escape') setIsQuickAddOpen(false);
+      if (e.key === 'Escape') handleClose();
     };
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
-  }, [isQuickAddOpen, setIsQuickAddOpen]);
+  }, [isQuickAddOpen]);
 
   // Reset transient dates, accounts, & last-used fuel type when modal opens
   useEffect(() => {
@@ -546,7 +546,7 @@ export const QuickAddModal = () => {
 
         {/* 2. Pinned 2-Tier Mode Switcher (Hick's & Fitts's Law Compliant) */}
         <div className="fn-qa-nav-wrap">
-          {/* Level 1: Domain Switcher (2 wide thumb-friendly tabs) */}
+          {/* Level 1: Domain Switcher (3 equal thumb-friendly tabs) */}
           <div className="fn-qa-domain-bar" role="tablist" aria-label="Kategori Input">
             <button
               type="button"

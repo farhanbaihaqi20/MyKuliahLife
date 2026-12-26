@@ -631,7 +631,12 @@
   align-items: center;
   gap: 6px;
   overflow-x: auto;
+  scrollbar-width: none;
   padding-bottom: 2px;
+}
+
+.gr-sem-pills::-webkit-scrollbar {
+  display: none;
 }
 
 .gr-sem-pill {

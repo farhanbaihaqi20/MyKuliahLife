@@ -699,7 +699,13 @@ export const AcademicView = () => {
                 const gradeRecord = semRecord?.courses?.find(
                   (c) => c.courseId === course.id || c.name === course.name
                 );
-                const currentGrade = course.grade?.letter || gradeRecord?.letter;
+                const rawLetter = course.grade?.letter || gradeRecord?.letter;
+                const isCourseGraded =
+                  course.grade?.isGraded !== false &&
+                  gradeRecord?.isGraded !== false &&
+                  rawLetter &&
+                  rawLetter !== '-';
+                const currentGrade = isCourseGraded ? rawLetter : null;
                 const activeCourseTasks = semesterAssignments.filter(
                   (a) => a.courseId === course.id && a.status !== 'completed'
                 ).length;
@@ -1146,6 +1152,7 @@ export const AcademicView = () => {
                     <button
                       key={key}
                       type="button"
+                      aria-pressed={isActive}
                       className={`ac-brush-btn ${isActive ? 'active' : ''}`}
                       style={{
                         '--brush-color': meta.color,
@@ -1311,7 +1318,7 @@ export const AcademicView = () => {
               <div className="ac-course-pills-row">
                 <button
                   type="button"
-                  className={`ac-chip-btn ${noteCourseFilter === 'all' ? 'active' : ''}`}
+                  className={`ac-filter-pill ${noteCourseFilter === 'all' ? 'active' : ''}`}
                   onClick={() => setNoteCourseFilter('all')}
                 >
                   Semua ({semesterNotes.length})
@@ -1322,12 +1329,12 @@ export const AcademicView = () => {
                     <button
                       key={c.id}
                       type="button"
-                      className={`ac-chip-btn ${noteCourseFilter === c.id ? 'active' : ''}`}
+                      className={`ac-filter-pill ${noteCourseFilter === c.id ? 'active' : ''}`}
                       onClick={() =>
                         setNoteCourseFilter((prev) => (prev === c.id ? 'all' : c.id))
                       }
                     >
-                      {c.code || c.name} ({cnt})
+                      {c.code && c.code !== 'MK' ? c.code : c.name} ({cnt})
                     </button>
                   );
                 })}
@@ -1437,15 +1444,14 @@ export const AcademicView = () => {
                           <span>Buka Drive Materi</span>
                         </a>
                       ) : (
-                        <span style={{ fontSize: '11px', color: '#94A3B8', fontWeight: 600 }}>
+                        <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>
                           Tanpa tautan file
                         </span>
                       )}
 
                       <button
                         type="button"
-                        className="ac-chip-btn"
-                        style={{ height: '27px', fontSize: '11px' }}
+                        className="ac-note-action-btn"
                         onClick={() => openEditNote(note)}
                       >
                         Baca / Edit

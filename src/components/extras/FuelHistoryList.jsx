@@ -189,7 +189,7 @@ export const FuelHistoryList = ({ fuelLogs = [], onEditLog }) => {
                   {/* Row 2: Note (if any) */}
                   {log.note && (
                     <div className="fuel-card-note-box">
-                      <Tag size={10} className="fuel-note-icon shrink-0" />
+                      <Tag size={10} className="fuel-note-icon eff-shrink-0" />
                       <span className="fuel-note-text">{log.note}</span>
                     </div>
                   )}
@@ -199,13 +199,13 @@ export const FuelHistoryList = ({ fuelLogs = [], onEditLog }) => {
                     <div className="fuel-card-pills-row">
                       {accountUsed && (
                         <span className="fuel-meta-pill" title={`Dibayar pakai ${accountUsed}`}>
-                          <Wallet size={11} className="shrink-0" />
+                          <Wallet size={11} className="eff-shrink-0" />
                           <span className="pill-text-truncate">{accountUsed}</span>
                         </span>
                       )}
                       {log.odometer !== null && log.odometer !== undefined && (
                         <span className="fuel-meta-pill">
-                          <Gauge size={11} className="shrink-0" />
+                          <Gauge size={11} className="eff-shrink-0" />
                           <span>{Number(log.odometer).toLocaleString('id-ID')} km</span>
                         </span>
                       )}
@@ -214,7 +214,7 @@ export const FuelHistoryList = ({ fuelLogs = [], onEditLog }) => {
                           className="fuel-meta-pill pill-synced"
                           title="Tersinkron dengan transaksi keuangan"
                         >
-                          <CheckCircle2 size={11} className="shrink-0 text-emerald-500" />
+                          <CheckCircle2 size={11} className="eff-shrink-0 eff-icon-emerald" />
                           <span>Tersinkron</span>
                         </span>
                       )}

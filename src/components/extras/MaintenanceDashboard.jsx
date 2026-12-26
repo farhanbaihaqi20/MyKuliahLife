@@ -611,7 +611,7 @@ export const MaintenanceDashboard = ({ onBack }) => {
                   ? 'Catat ganti oli atau servis motormu sekali klik. Jadwal otomatis terupdate dan bisa langsung tercatat di dompet.'
                   : 'Coba ubah kata kunci pencarian.'
               }
-              actionLabel={maintenanceLogs.length === 0 ? 'Catat Servis Pertama' : 'Reset Pencarian'}
+              actionText={maintenanceLogs.length === 0 ? 'Catat Servis Pertama' : 'Reset Pencarian'}
               onAction={() => {
                 if (maintenanceLogs.length === 0) {
                   openLogModal(['oil_engine']);

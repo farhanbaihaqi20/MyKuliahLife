@@ -22,9 +22,11 @@
   
   --warning: #F97316;
   --warning-light: #FFF7ED;
+  --warning-text: #B45309;
 
   --info: #0EA5E9;
   --info-light: #E0F2FE;
+  --info-text: #0369A1;
 
   /* Neutral & Surfaces */
   --bg-app: #F6F8FB;
@@ -34,12 +36,13 @@
   --bg-pill: rgba(255, 255, 255, 0.2);
   --bg-pill-active: #FFFFFF;
 
-  /* Text Colors */
+  /* Text Colors (WCAG AA compliant on light surfaces) */
   --text-primary: #0F172A;
   --text-secondary: #475569;
-  --text-muted: #94A3B8;
+  --text-muted: #64748B;
+  --text-subtle: #64748B;
   --text-white: #FFFFFF;
-  --text-white-muted: rgba(255, 255, 255, 0.82);
+  --text-white-muted: rgba(255, 255, 255, 0.86);
 
   /* Borders & Dividers */
   --border-light: #E2E8F0;
@@ -64,6 +67,17 @@
   /* Typography */
   --font-family: 'Geist', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   
+  /* Z-Index Scale (Semantic Layering) */
+  --z-topbar: 40;
+  --z-sidebar: 50;
+  --z-bottom-nav: 100;
+  --z-modal: 1100;
+  --z-quick-add: 1200;
+  --z-toast: 1300;
+  --z-confirm: 1400;
+  --z-onboarding: 1500;
+  --z-auth-blocking: 9900;
+
   /* Layout Dimensions */
   --app-max-width: 480px;
   --bottom-nav-height: 66px;

@@ -1016,7 +1016,7 @@
   }
 
   /* Row 2: Mascot Banner */
-  .desktop-mascot-strip .smart-budget-tip-card {
+  .desktop-mascot-strip .smart-tip-card {
     margin: 0 !important;
   }
 
@@ -1976,6 +1976,7 @@
 
   .desktop-auth-frame .reset-password-container {
     max-width: 480px !important;
+    margin: 0 auto !important;
     padding: 36px 32px !important;
   }
 

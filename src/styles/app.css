@@ -1099,7 +1099,7 @@ select,
 }
 
 .mascot-secondary-btn:hover {
-  background: var(--bg-secondary) !important;
+  background: var(--bg-card-secondary) !important;
 }
 
 .dark .mascot-secondary-btn {
@@ -1558,6 +1558,21 @@ select,
   letter-spacing: 0.5px;
 }
 
+.smart-daily-insight-card.smart-insight-safe {
+  background: linear-gradient(110deg, #F3FDF7 0%, #FFFFFF 55%);
+  border-color: #D1FAE5;
+}
+
+.smart-daily-insight-card.smart-insight-warning {
+  background: linear-gradient(110deg, #FFFBEB 0%, #FFFFFF 55%);
+  border-color: #FDE68A;
+}
+
+.smart-daily-insight-card.smart-insight-danger {
+  background: linear-gradient(110deg, #FFF5F5 0%, #FFFFFF 55%);
+  border-color: #FECDD3;
+}
+
 .smart-insight-days-badge {
   font-size: 10px;
   font-weight: 700;
@@ -1566,6 +1581,26 @@ select,
   padding: 1px 7px;
   border-radius: 9999px;
   border: 1px solid #E2E8F0;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.smart-insight-days-badge.badge-safe {
+  background: #ECFDF5;
+  color: #047857;
+  border-color: #A7F3D0;
+}
+
+.smart-insight-days-badge.badge-warning {
+  background: #FFFBEB;
+  color: #B45309;
+  border-color: #FDE68A;
+}
+
+.smart-insight-days-badge.badge-danger {
+  background: #FEF2F2;
+  color: #B91C1C;
+  border-color: #FECDD3;
 }
 
 .smart-insight-desc {
@@ -1577,6 +1612,15 @@ select,
 .smart-insight-highlight {
   font-weight: 800;
   color: #047857;
+  font-variant-numeric: tabular-nums;
+}
+
+.smart-insight-warning .smart-insight-highlight {
+  color: #B45309;
+}
+
+.smart-insight-danger .smart-insight-highlight {
+  color: #B91C1C;
 }
 
 .smart-insight-perday {
@@ -3482,9 +3526,10 @@ select,
   display: inline-block;
 }
 
+.auth-btn-spinner.dark,
 .auth-google-btn .auth-btn-spinner {
-  border-color: rgba(30, 41, 59, 0.2);
-  border-top-color: #1E293B;
+  border-color: rgba(15, 23, 42, 0.18);
+  border-top-color: #0F172A;
 }
 
 /* Guest / Demo Mode Section */
@@ -8062,6 +8107,13 @@ body,
   gap: 8px;
   margin-top: 4px;
   margin-left: 78px;
+}
+
+@media (max-width: 640px) {
+  .statement-custom-date-inputs {
+    margin-left: 0;
+    flex-wrap: wrap;
+  }
 }
 
 .statement-date-input {

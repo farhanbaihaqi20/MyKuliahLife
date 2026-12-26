@@ -449,3 +449,32 @@
     border-color: #334155;
   }
 }
+
+/* Mobile/Desktop short title swap & balanced upcoming teaser */
+.ex-title-desktop {
+  display: none;
+}
+
+.ex-title-mobile {
+  display: block;
+}
+
+.ex-upcoming-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 1024px) {
+  .ex-title-desktop {
+    display: block;
+  }
+
+  .ex-title-mobile {
+    display: none;
+  }
+
+  .ex-upcoming-list {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  }
+}

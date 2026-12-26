@@ -467,7 +467,7 @@ export const SehatKuMedicalView = ({
               </button>
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 12 }}>
+            <div className="sk-visit-grid">
               {doctorVisits.map((visit) => {
                 const hasNext = visit.nextVisitDate && visit.nextVisitDate >= todayStr;
                 return (

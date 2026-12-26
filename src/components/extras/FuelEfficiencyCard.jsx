@@ -226,8 +226,8 @@ export const FuelEfficiencyCard = ({ fuelLogs = [], fuelSettings = {} }) => {
       {/* 2. Grafik Tren Efisiensi (Smooth Spline Curve) */}
       <div className="eff-chart-section">
         <div className="eff-section-header">
-          <div className="flex items-center gap-1.5">
-            <TrendingUp size={15} className="text-emerald-500" />
+          <div className="eff-row-inline">
+            <TrendingUp size={15} className="eff-icon-emerald" />
             <h5 className="eff-section-title">Tren Efisiensi (km/L)</h5>
           </div>
           <span className="eff-count-badge">{points.length} kali pengisian</span>
@@ -248,8 +248,7 @@ export const FuelEfficiencyCard = ({ fuelLogs = [], fuelSettings = {} }) => {
               y1={chartHeight - paddingBottom}
               x2={chartWidth - paddingX + 10}
               y2={chartHeight - paddingBottom}
-              stroke="currentColor"
-              className="text-slate-200 dark:text-slate-800"
+              className="eff-baseline"
               strokeDasharray="4 4"
             />
 
@@ -308,12 +307,12 @@ export const FuelEfficiencyCard = ({ fuelLogs = [], fuelSettings = {} }) => {
       {/* 3. Perbandingan Jenis BBM (Desain Bar Rapi & Berjarak Proporsional) */}
       {Object.keys(efficiencyData.typeComparison).length > 0 && (
         <div className="eff-comparison-section">
-          <div className="flex items-center justify-between mb-3">
+          <div className="eff-row-between eff-mb-3">
             <h5 className="eff-section-title">Perbandingan Konsumsi Jenis BBM</h5>
-            <span className="text-[11px] text-slate-400 font-medium">Berdasarkan motormu</span>
+            <span className="eff-sub-caption">Berdasarkan motormu</span>
           </div>
 
-          <div className="space-y-3">
+          <div className="eff-comp-list">
             {Object.entries(efficiencyData.typeComparison).map(([type, kmL]) => {
               const meta = fuelMetadata[type] || { name: type, ron: '', color: '#0284C7', bg: 'rgba(2,132,199,0.1)' };
               const isBest = kmL === Math.max(...Object.values(efficiencyData.typeComparison));
@@ -322,7 +321,7 @@ export const FuelEfficiencyCard = ({ fuelLogs = [], fuelSettings = {} }) => {
               return (
                 <div key={type} className="eff-fuel-row">
                   <div className="eff-fuel-row-header">
-                    <div className="flex items-center gap-2">
+                    <div className="eff-row-inline-md">
                       <span className="eff-fuel-name">{meta.name}</span>
                       <span className="eff-fuel-ron-pill" style={{ color: meta.color, backgroundColor: meta.bg }}>
                         {meta.ron}
@@ -359,16 +358,16 @@ export const FuelEfficiencyCard = ({ fuelLogs = [], fuelSettings = {} }) => {
       {/* 4. Smart Estimator Pemakaian Harian (Minimalist Twin Cards) */}
       {efficiencyData.smartDrain && (
         <div className="eff-smart-section">
-          <div className="flex items-center gap-1.5 mb-2.5">
-            <Zap size={15} className="text-amber-500" />
+          <div className="eff-row-inline eff-mb-25">
+            <Zap size={15} className="eff-icon-amber" />
             <h5 className="eff-section-title">Estimasi Pola Harian</h5>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="eff-smart-grid">
             <div className="eff-mini-stat-card">
-              <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 mb-1">
+              <div className="eff-mini-label-row">
                 <Route size={13} />
-                <span className="text-[11px] font-semibold">Jarak Tempuh Harian</span>
+                <span>Jarak Tempuh Harian</span>
               </div>
               <div className="eff-mini-val">
                 ~{efficiencyData.smartDrain.avgDailyKm} <small>km / hari</small>
@@ -376,9 +375,9 @@ export const FuelEfficiencyCard = ({ fuelLogs = [], fuelSettings = {} }) => {
             </div>
 
             <div className="eff-mini-stat-card">
-              <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 mb-1">
+              <div className="eff-mini-label-row">
                 <Calendar size={13} />
-                <span className="text-[11px] font-semibold">Konsumsi Rata-Rata</span>
+                <span>Konsumsi Rata-Rata</span>
               </div>
               <div className="eff-mini-val">
                 ~{efficiencyData.smartDrain.avgDailyLiters} <small>L / hari</small>

@@ -163,20 +163,23 @@ export const Header = () => {
           className="user-avatar-btn"
           onClick={() => navigateTo('profile')}
           title="Buka Pengaturan & Akun"
-          style={{ overflow: 'hidden', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          aria-label="Buka Pengaturan & Akun"
+          style={{ position: 'relative', overflow: 'visible', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
         >
-          {sanitizeImageUrl(localAvatar) ? (
-            <img
-              src={sanitizeImageUrl(localAvatar)}
-              alt="Foto Profil"
-              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-              onError={() => {
-                saveLocalAvatar('');
-              }}
-            />
-          ) : (
-            <User size={20} />
-          )}
+          <span style={{ width: '100%', height: '100%', borderRadius: 'inherit', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            {sanitizeImageUrl(localAvatar) ? (
+              <img
+                src={sanitizeImageUrl(localAvatar)}
+                alt="Foto Profil"
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                onError={() => {
+                  saveLocalAvatar('');
+                }}
+              />
+            ) : (
+              <User size={20} />
+            )}
+          </span>
           <span
             className={`sync-status-dot ${syncStatus.mode === 'online' ? 'online' : 'offline'}`}
             title={syncStatus.message}
@@ -227,9 +230,10 @@ export const Header = () => {
                 setIsBalanceVisible(!isBalanceVisible);
               }}
               title={isBalanceVisible ? "Sembunyikan Saldo" : "Tampilkan Saldo"}
+              aria-label={isBalanceVisible ? "Sembunyikan Saldo" : "Tampilkan Saldo"}
             >
               {isBalanceVisible ? <Eye size={14} /> : <EyeOff size={14} />}
-              <span>{isBalanceVisible ? 'Intip' : 'Tutup'}</span>
+              <span>{isBalanceVisible ? 'Sembunyikan' : 'Tampilkan'}</span>
             </button>
           </div>
 
@@ -472,15 +476,21 @@ export const Header = () => {
 
           {/* Carousel Slide Indicators & Hint Bar (Outside wrapper to prevent clipping) */}
           <div className="carousel-controls-bar">
-            <div className="carousel-dots">
+            <div className="carousel-dots" role="tablist" aria-label="Pilih ringkasan saldo">
               <button
                 type="button"
+                role="tab"
+                aria-selected={activeSlide === 0}
+                aria-label="Lihat Arus Kas Hari Ini"
                 className={`carousel-dot ${activeSlide === 0 ? 'active' : ''}`}
                 onClick={() => setActiveSlide(0)}
                 title="Lihat Arus Kas Hari Ini"
               />
               <button
                 type="button"
+                role="tab"
+                aria-selected={activeSlide === 1}
+                aria-label="Lihat Siklus Bulanan"
                 className={`carousel-dot ${activeSlide === 1 ? 'active' : ''}`}
                 onClick={() => setActiveSlide(1)}
                 title="Lihat Siklus Bulanan"

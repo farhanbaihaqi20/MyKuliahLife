@@ -346,7 +346,7 @@ export const ProfileSyncView = () => {
 
   const unpaidBills = (data.bills || []).filter((b) => !b.isPaid);
   const unpaidBillsTotal = unpaidBills.reduce((s, b) => s + (b.amount || 0), 0);
-  const activeBudgetTotal = Number(totalBudget || data.budget?.totalBudget || 1500000);
+  const activeBudgetTotal = Number(totalBudget || data.budget?.totalBudget || 0);
   const budgetUsagePercent =
     activeBudgetTotal > 0 ? Math.min(100, Math.round((cycleExpenses / activeBudgetTotal) * 100)) : 0;
   const budgetTone =
@@ -898,17 +898,6 @@ export const ProfileSyncView = () => {
             </div>
 
             <div className="pf-session-actions">
-              {isLocalAccount && (
-                <button
-                  type="button"
-                  className="pf-sync-now-btn"
-                  onClick={() => setIsLinkAccountModalOpen(true)}
-                >
-                  <Cloud size={14} />
-                  <span>Tautkan Email / Google</span>
-                </button>
-              )}
-
               {!isGuestMode && (
                 <button
                   type="button"

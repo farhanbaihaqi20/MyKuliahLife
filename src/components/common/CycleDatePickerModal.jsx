@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { getFinancialCycle } from '../../utils/dateCycle';
-import { X, Calendar, Check, Clock } from 'lucide-react';
+import { X, Calendar, Check, Clock, Wallet } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 export const CycleDatePickerModal = () => {
@@ -14,6 +14,12 @@ export const CycleDatePickerModal = () => {
 
   const [selectedDay, setSelectedDay] = useState(startDayOfMonth || 1);
 
+  useEffect(() => {
+    if (isCycleModalOpen) {
+      setSelectedDay(startDayOfMonth || 1);
+    }
+  }, [isCycleModalOpen, startDayOfMonth]);
+
   if (!isCycleModalOpen) return null;
 
   const previewCycle = getFinancialCycle(selectedDay, new Date());
@@ -25,20 +31,29 @@ export const CycleDatePickerModal = () => {
   };
 
   return (
-    <div className="modal-overlay" onClick={() => setIsCycleModalOpen(false)} style={{ zIndex: 1200 }}>
+    <div
+      className="modal-overlay"
+      onClick={() => setIsCycleModalOpen(false)}
+      style={{ zIndex: 'var(--z-modal, 1100)' }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="cycle-modal-title"
+    >
       <div className="modal-bottom-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle-bar" />
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Calendar size={20} style={{ color: '#1665D8' }} />
-            <h3 style={{ fontSize: '17px', fontWeight: 800, color: '#0F172A' }}>
+            <h3 id="cycle-modal-title" style={{ fontSize: '17px', fontWeight: 800, color: '#0F172A' }}>
               Atur Siklus Anggaran Bulanan
             </h3>
           </div>
           <button
+            type="button"
+            aria-label="Tutup pengaturan siklus"
             onClick={() => setIsCycleModalOpen(false)}
-            style={{ background: '#F1F5F9', border: 'none', borderRadius: '50%', width: '30px', height: '30px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#64748B' }}
+            style={{ background: '#F1F5F9', border: 'none', borderRadius: '50%', width: '34px', height: '34px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#64748B' }}
           >
             <X size={16} />
           </button>
@@ -65,7 +80,10 @@ export const CycleDatePickerModal = () => {
             }}
             onClick={() => setSelectedDay(1)}
           >
-            <div>🗓️ Tanggal 1</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Calendar size={14} />
+              <span>Tanggal 1</span>
+            </div>
             <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px', fontWeight: 500 }}>Awal Bulan Kalender</div>
           </button>
 
@@ -84,18 +102,22 @@ export const CycleDatePickerModal = () => {
             }}
             onClick={() => setSelectedDay(25)}
           >
-            <div>💰 Tanggal 25</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Wallet size={14} />
+              <span>Tanggal 25</span>
+            </div>
             <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px', fontWeight: 500 }}>Hari Gajian / Uang Saku</div>
           </button>
         </div>
 
         {/* Custom Day Slider / Input */}
         <div className="input-group" style={{ marginBottom: '16px' }}>
-          <label className="input-label" style={{ display: 'flex', justifyContent: 'space-between' }}>
+          <label htmlFor="cycle-day-range" className="input-label" style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span>Pilih Tanggal Kustom (1 - 28)</span>
-            <strong style={{ color: '#1665D8' }}>Tanggal {selectedDay}</strong>
+            <strong style={{ color: '#1665D8', fontVariantNumeric: 'tabular-nums' }}>Tanggal {selectedDay}</strong>
           </label>
           <input
+            id="cycle-day-range"
             type="range"
             min="1"
             max="28"

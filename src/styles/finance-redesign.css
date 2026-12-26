@@ -36,52 +36,69 @@
 .fn-dock-item {
   position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 9px 6px;
+  gap: 3px;
+  padding: 8px 4px;
   border-radius: 12px;
   border: 1px solid transparent;
   background: transparent;
   color: #475569;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
   min-width: 0;
+  min-height: 48px;
 }
 
-.fn-dock-item:hover {
-  background: #F8FAFC;
-  color: #0F172A;
+.fn-dock-item:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fn-dock-item:not(.active):hover {
+    background: #F8FAFC;
+    color: #0F172A;
+  }
 }
 
 .fn-dock-item.active {
   background: #1665D8;
   color: #FFFFFF;
-  box-shadow: 0 4px 12px rgba(22, 101, 216, 0.28);
+  box-shadow: 0 3px 10px rgba(22, 101, 216, 0.24);
 }
 
 .fn-dock-label {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-width: 100%;
+  line-height: 1.15;
 }
 
 .fn-dock-badge {
-  font-size: 10px;
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  font-size: 9px;
   font-weight: 800;
-  padding: 1px 5px;
+  padding: 1px 4.5px;
   border-radius: 99px;
   background: #F1F5F9;
   color: #475569;
-  line-height: 1.3;
+  line-height: 1.25;
   flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .fn-dock-item.active .fn-dock-badge {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.22);
   color: #FFFFFF;
 }
 
@@ -919,8 +936,17 @@
   justify-content: center;
   gap: 6px;
   cursor: pointer;
+  min-width: 0;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.fn-toolbar-btn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .fn-toolbar-btn:hover {
@@ -1269,7 +1295,7 @@
 }
 
 .fn-period-card.active span {
-  color: #94A3B8;
+  color: rgba(255, 255, 255, 0.86);
 }
 
 .fn-custom-date-box {
@@ -1583,6 +1609,19 @@
   .fn-kpi-mini-row {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
+  }
+
+  .fn-kpi-mini-row.cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Tablet intermediate 2-col grids (prevents stretched 1-col & cramped 3-col) */
+@media (min-width: 640px) and (max-width: 1199px) {
+  .fn-wallet-grid,
+  .fn-pulse-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
   }
 }
 
@@ -1959,6 +1998,13 @@
   font-weight: 700;
   cursor: pointer;
   transition: all 0.15s ease;
+}
+
+@media (max-width: 380px) {
+  .fn-seg-btn {
+    padding: 8px 4px;
+    font-size: 10.5px;
+  }
 }
 
 .fn-seg-btn:hover {
@@ -2980,7 +3026,7 @@ select.fn-input {
 .fn-trend-bar-track {
   width: 100%;
   max-width: 36px;
-  height: 92px;
+  height: var(--fn-track-h, 92px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -3219,9 +3265,13 @@ select.fn-input {
     height: 170px;
   }
 
+  .fn-trend-stage {
+    --fn-track-h: 108px;
+  }
+
   .fn-trend-bar-track {
     max-width: 46px;
-    height: 108px;
+    height: var(--fn-track-h, 108px);
   }
 
   .fn-report-split {
@@ -4787,13 +4837,15 @@ select.fn-input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px 6px;
 }
 
 .fn-paybill-wallet-bal {
   font-size: 13px;
   font-weight: 800;
   color: #0F172A;
+  font-variant-numeric: tabular-nums;
 }
 
 .fn-paybill-low-tag {
@@ -4803,6 +4855,8 @@ select.fn-input {
   background: #FEF3C7;
   padding: 1px 6px;
   border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* Live Balance Impact Preview */
@@ -5006,11 +5060,19 @@ select.fn-input {
 
 .fn-qa-domain-bar {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   border-radius: 13px;
   background: #E2E8F0;
+}
+
+@media (max-width: 380px) {
+  .fn-qa-domain-btn {
+    gap: 4px;
+    font-size: 12px;
+    padding: 0 4px;
+  }
 }
 
 .fn-qa-domain-btn {
@@ -6446,5 +6508,95 @@ select.fn-input {
 
   .desktop-workspace .fn-fuel-ws-col.mobile-hide {
     display: block;
+  }
+}
+
+/* ============================================================================
+   FUEL EFFICIENCY & TANK UTILITIES (Replaces dead Tailwind classes)
+   ============================================================================ */
+.eff-row-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.eff-row-inline-md {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.eff-row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.eff-mb-25 {
+  margin-bottom: 10px;
+}
+
+.eff-mb-3 {
+  margin-bottom: 12px;
+}
+
+.eff-sub-caption {
+  font-size: 11px;
+  font-weight: 500;
+  color: #64748B;
+}
+
+.eff-comp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.eff-baseline {
+  stroke: #E2E8F0;
+}
+
+.eff-icon-emerald {
+  color: #059669;
+}
+
+.eff-icon-amber {
+  color: #D97706;
+}
+
+.eff-shrink-0 {
+  flex-shrink: 0;
+}
+
+.eff-smart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.eff-mini-label-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #64748B;
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.fuel-svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+@media (max-width: 340px) {
+  .eff-smart-grid {
+    grid-template-columns: 1fr;
   }
 }

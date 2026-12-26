@@ -26,7 +26,7 @@ export const BmiCalculatorView = ({ onShowToast }) => {
   const calculation = useMemo(() => {
     const h = Number(height);
     const w = Number(weight);
-    if (!h || !w || h <= 0 || w <= 0) return null;
+    if (!h || !w || h < 80 || h > 240 || w < 25 || w > 220) return null;
 
     const heightM = h / 100;
     const bmiVal = Math.round((w / (heightM * heightM)) * 10) / 10;

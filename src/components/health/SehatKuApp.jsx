@@ -94,10 +94,12 @@ export const SehatKuApp = ({ onExitToMkl }) => {
     } catch {
       // ignore
     }
-    if (canvasRef.current) {
+    if (isDesktop && canvasRef.current) {
       canvasRef.current.scrollTop = 0;
+    } else if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
     }
-  }, [activeTab, wellnessModule]);
+  }, [activeTab, wellnessModule, isDesktop]);
 
   // Keyboard shortcuts inside SehatKu Standalone: Ctrl+K -> SehatKu Quick Log, Esc -> close modals
   useEffect(() => {

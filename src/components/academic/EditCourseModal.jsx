@@ -176,21 +176,22 @@ export default function EditCourseModal({ course, isOpen, onClose }) {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
-            <div className="fn-field">
-              <label className="fn-field-label">Hari</label>
-              <select
-                className="fn-input"
-                value={formData.dayOfWeek}
-                onChange={(e) => setFormData({ ...formData, dayOfWeek: e.target.value })}
-              >
-                {DAYS.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="fn-field">
+            <label className="fn-field-label">Hari</label>
+            <select
+              className="fn-input"
+              value={formData.dayOfWeek}
+              onChange={(e) => setFormData({ ...formData, dayOfWeek: e.target.value })}
+            >
+              {DAYS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="fn-form-row-2">
             <div className="fn-field">
               <label className="fn-field-label">Mulai</label>
               <input

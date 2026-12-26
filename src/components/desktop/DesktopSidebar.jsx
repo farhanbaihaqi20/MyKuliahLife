@@ -371,7 +371,7 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
                 ) : (
                   <>
                     <CloudOff size={11} />
-                    <span>Smt {currentSemNum} · Lokal</span>
+                    <span>Smt {currentSemNum} · Offline</span>
                   </>
                 )}
               </div>

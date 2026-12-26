@@ -556,7 +556,7 @@ export const FinanceReportView = ({ onEditTransaction }) => {
             <div
               className="fn-trend-avg-line"
               style={{
-                bottom: `calc(28px + ${Math.round((comparisonData.avgLineBottomPct / 100) * 92)}px)`
+                bottom: `calc(26px + (var(--fn-track-h, 92px) * ${comparisonData.avgLineBottomPct / 100}))`
               }}
               aria-hidden="true"
             />

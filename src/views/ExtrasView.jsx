@@ -172,7 +172,8 @@ export const ExtrasView = () => {
               </div>
 
               <div className="ex-item-text">
-                <span className="ex-item-title">{feat.title}</span>
+                <span className="ex-item-title ex-title-desktop">{feat.title}</span>
+                <span className="ex-item-title ex-title-mobile">{feat.shortTitle || feat.title}</span>
                 <span className="ex-item-micro">{feat.micro}</span>
                 <span className="ex-item-desc">{feat.desc}</span>
               </div>
@@ -190,7 +191,7 @@ export const ExtrasView = () => {
           <span className="ex-section-count">{upcomingFeatures.length} modul</span>
         </div>
 
-        <div className="ex-grid is-upcoming-group">
+        <div className="ex-upcoming-list">
           {upcomingFeatures.map((feat) => (
             <button
               key={feat.id}
