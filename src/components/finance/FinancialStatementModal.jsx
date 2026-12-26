@@ -1,39 +1,55 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   X,
   Printer,
   FileSpreadsheet,
   Calendar,
-  Building2,
+  FileText,
   CheckCircle2,
-  TrendingUp,
-  TrendingDown,
   ShieldCheck,
   CreditCard,
-  QrCode,
-  Download,
   Filter,
-  ArrowUpRight,
-  ArrowDownLeft,
-  Sparkles
+  Loader2
 } from 'lucide-react';
-import { formatRupiahNumber, getLocalDateString } from '../../utils/formatters';
-import { sanitizeCsvCell } from '../../utils/security';
+import { getLocalDateString } from '../../utils/formatters';
+import { exportStatementExcel } from '../../utils/statementExcel';
 import { CategoryIcon } from '../common/CategoryIcon';
-import { getAccountTypeIcon, getAccountBrandInfo } from '../../utils/accountBrand';
+import { getAccountTypeIcon } from '../../utils/accountBrand';
 
 const INDONESIAN_MONTHS = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
 ];
 
+const ACCOUNT_TYPE_LABELS = {
+  bank: 'Bank',
+  ewallet: 'E-Wallet',
+  cash: 'Tunai',
+  other: 'Lainnya'
+};
+
+const getAccountTypeLabel = (type) => {
+  const key = String(type || 'bank').toLowerCase();
+  return ACCOUNT_TYPE_LABELS[key] || 'Lainnya';
+};
+
+const formatIdr = (val) => (Number(val) || 0).toLocaleString('id-ID');
+
+const formatStatementDate = (dateStr) => {
+  const norm = getLocalDateString(dateStr);
+  if (!norm) return '-';
+  const [y, m, d] = norm.split('-').map(Number);
+  if (!y || !m || !d) return norm;
+  const shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return `${d} ${shortMonths[m - 1]} ${y}`;
+};
+
 export const FinancialStatementModal = ({
   isOpen,
   onClose,
   data,
   totalBalance = 0,
-  activeCycle = null,
-  currentMonthTitle = ''
+  activeCycle = null
 }) => {
   // Period filter: 'cycle' | 'this_month' | 'last_month' | 'all' | 'custom'
   const [periodOption, setPeriodOption] = useState('cycle');
@@ -44,9 +60,20 @@ export const FinancialStatementModal = ({
   });
   const [customEnd, setCustomEnd] = useState(() => getLocalDateString(new Date()));
   const [selectedAccountId, setSelectedAccountId] = useState('all');
-  const [transactionType, setTransactionType] = useState('all'); // 'all' | 'expense' | 'income'
+  const [transactionType, setTransactionType] = useState('all'); // 'all' | 'income' | 'expense' | 'transfer'
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
 
-  // Generate a realistic Document Statement ID (stable per modal session)
+  // Escape key closes modal cleanly
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
+  // Deterministic Document Statement Reference per open session
   const statementId = useMemo(() => {
     const now = new Date();
     const yr = now.getFullYear();
@@ -59,94 +86,77 @@ export const FinancialStatementModal = ({
     const now = new Date();
     const dateStr = now.toLocaleDateString('id-ID', {
       day: 'numeric',
-      month: 'long',
+      month: 'short',
       year: 'numeric'
     });
     const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
     return `${dateStr}, ${timeStr} WIB`;
   }, [isOpen]);
 
-  // Determine date bounds
+  // Compute exact YYYY-MM-DD bounds for selected period
   const { dateRange, periodLabel } = useMemo(() => {
     const now = new Date();
-    const currentYear = now.getFullYear();
-    const currentMonth = now.getMonth();
-
-    if (periodOption === 'cycle' && activeCycle) {
+    if (periodOption === 'cycle' && activeCycle?.startDate && activeCycle?.endDate) {
+      const start = getLocalDateString(activeCycle.startDate);
+      const end = getLocalDateString(activeCycle.endDate);
       return {
-        dateRange: { start: activeCycle.startDate, end: activeCycle.endDate },
-        periodLabel: activeCycle.label || `${activeCycle.startDate} s/d ${activeCycle.endDate}`
+        dateRange: { start, end },
+        periodLabel: activeCycle.label || `${formatStatementDate(start)} – ${formatStatementDate(end)}`
       };
     }
 
     if (periodOption === 'this_month') {
-      const start = getLocalDateString(new Date(currentYear, currentMonth, 1));
-      const end = getLocalDateString(new Date(currentYear, currentMonth + 1, 0));
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
       return {
-        dateRange: { start, end },
-        periodLabel: `1 - ${now.getDate()} ${INDONESIAN_MONTHS[currentMonth]} ${currentYear}`
+        dateRange: { start: getLocalDateString(start), end: getLocalDateString(end) },
+        periodLabel: `${INDONESIAN_MONTHS[now.getMonth()]} ${now.getFullYear()}`
       };
     }
 
     if (periodOption === 'last_month') {
-      const prevMonth = currentMonth === 0 ? 11 : currentMonth - 1;
-      const prevYear = currentMonth === 0 ? currentYear - 1 : currentYear;
-      const start = getLocalDateString(new Date(prevYear, prevMonth, 1));
-      const end = getLocalDateString(new Date(prevYear, prevMonth + 1, 0));
+      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const end = new Date(now.getFullYear(), now.getMonth(), 0);
       return {
-        dateRange: { start, end },
-        periodLabel: `Bulan ${INDONESIAN_MONTHS[prevMonth]} ${prevYear}`
+        dateRange: { start: getLocalDateString(start), end: getLocalDateString(end) },
+        periodLabel: `${INDONESIAN_MONTHS[start.getMonth()]} ${start.getFullYear()}`
       };
     }
 
     if (periodOption === 'custom') {
+      const start = customStart <= customEnd ? customStart : customEnd;
+      const end = customStart <= customEnd ? customEnd : customStart;
       return {
-        dateRange: { start: customStart, end: customEnd },
-        periodLabel: `${customStart} s/d ${customEnd}`
+        dateRange: { start, end },
+        periodLabel: `${formatStatementDate(start)} – ${formatStatementDate(end)}`
       };
     }
 
-    // 'all'
     return {
       dateRange: null,
-      periodLabel: 'Semua Waktu (Keseluruhan Riwayat)'
+      periodLabel: 'Semua Riwayat Transaksi'
     };
   }, [periodOption, activeCycle, customStart, customEnd]);
 
   // Selected Account details
   const selectedAccount = useMemo(() => {
     if (selectedAccountId === 'all') return null;
-    return (data.accounts || []).find(a => a.id === selectedAccountId);
+    return (data.accounts || []).find((a) => a.id === selectedAccountId) || null;
   }, [selectedAccountId, data.accounts]);
 
-  // Filter and sort transactions (chronological for running balance calculation)
-  const { transactionsChronological, summary } = useMemo(() => {
-    let list = [...(data.transactions || [])];
+  // Core accounting calculation: running balance is computed on FULL period scope FIRST
+  // so filtering by type (Masuk / Keluar / Transfer) NEVER corrupts per-row running balances.
+  const { transactionsChronological, summary, isTypeFiltered } = useMemo(() => {
+    const matchAccountScope = (t) => {
+      if (!selectedAccount) return true;
+      return (
+        t.accountName === selectedAccount.name ||
+        t.accountId === selectedAccount.id ||
+        t.sourceAccountId === selectedAccount.id ||
+        (t.type === 'transfer' && t.toAccountName === selectedAccount.name)
+      );
+    };
 
-    // Filter by date
-    if (dateRange) {
-      list = list.filter(t => t.date >= dateRange.start && t.date <= dateRange.end);
-    }
-
-    // Filter by account
-    if (selectedAccountId !== 'all') {
-      const acc = (data.accounts || []).find(a => a.id === selectedAccountId);
-      if (acc) {
-        list = list.filter(
-          t => t.accountName === acc.name || t.accountId === acc.id || t.sourceAccountId === acc.id || (t.type === 'transfer' && t.toAccountName === acc.name)
-        );
-      }
-    }
-
-    // Filter by type
-    if (transactionType !== 'all') {
-      list = list.filter(t => t.type === transactionType);
-    }
-
-    // Sort ascending by date & time for running balance
-    list.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-
-    // Helper: signed cashflow impact of a transaction in the current account scope
     const getTxDelta = (tx) => {
       const amt = Number(tx.amount) || 0;
       if (tx.type === 'income' || tx.type === 'debt_in') return amt;
@@ -158,82 +168,92 @@ export const FinancialStatementModal = ({
       return 0;
     };
 
-    // Compute cash flow across filtered list
-    const totalInflow = list
-      .filter(t => getTxDelta(t) > 0)
-      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+    const scopeAllTxs = (data.transactions || []).filter(matchAccountScope);
 
-    const totalOutflow = list
-      .filter(t => getTxDelta(t) < 0)
-      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+    const periodTxs = scopeAllTxs
+      .filter((t) => {
+        if (!dateRange) return true;
+        const d = getLocalDateString(t.date);
+        return d && d >= dateRange.start && d <= dateRange.end;
+      })
+      .sort((a, b) => {
+        const da = getLocalDateString(a.date);
+        const db = getLocalDateString(b.date);
+        if (da !== db) return da.localeCompare(db);
+        const ca = String(a.createdAt || a.id || '');
+        const cb = String(b.createdAt || b.id || '');
+        return ca.localeCompare(cb);
+      });
 
-    const netCashflow = totalInflow - totalOutflow;
-
-    // Current balance of the selected scope
     const currentScopeBalance = selectedAccount
       ? Number(selectedAccount.balance) || 0
       : Number(totalBalance) || 0;
 
-    // Back-compute true ending/beginning balance for historical date ranges using ALL scope transactions
-    const scopeAllTxs = (data.transactions || []).filter((t) => {
-      if (!selectedAccount) return true;
-      return (
-        t.accountName === selectedAccount.name ||
-        t.accountId === selectedAccount.id ||
-        t.sourceAccountId === selectedAccount.id ||
-        (t.type === 'transfer' && t.toAccountName === selectedAccount.name)
-      );
-    });
-
     const postPeriodDelta = dateRange?.end
       ? scopeAllTxs
-          .filter((t) => t.date && t.date > dateRange.end)
+          .filter((t) => {
+            const d = getLocalDateString(t.date);
+            return d && d > dateRange.end;
+          })
           .reduce((sum, t) => sum + getTxDelta(t), 0)
       : 0;
 
     const endingBalance = currentScopeBalance - postPeriodDelta;
-
-    const fullPeriodDelta = dateRange
-      ? scopeAllTxs
-          .filter((t) => t.date >= dateRange.start && t.date <= dateRange.end)
-          .reduce((sum, t) => sum + getTxDelta(t), 0)
-      : scopeAllTxs.reduce((sum, t) => sum + getTxDelta(t), 0);
-
+    const fullPeriodDelta = periodTxs.reduce((sum, t) => sum + getTxDelta(t), 0);
     const beginningBalance = endingBalance - fullPeriodDelta;
 
-    // Calculate running balance per row
-    let currentRun = beginningBalance;
-    const withRunningBalance = list.map((tx, idx) => {
-      currentRun += getTxDelta(tx);
+    // Step 1: Compute accurate running balance across ALL mutations in the period
+    let running = beginningBalance;
+    const withRunning = periodTxs.map((tx) => {
+      const delta = getTxDelta(tx);
+      running += delta;
       return {
         ...tx,
-        rowNumber: idx + 1,
-        runningBalance: currentRun
+        delta,
+        runningBalance: running
       };
     });
 
+    // Step 2: Apply optional type filter AFTER running balances are anchored
+    const filtered = withRunning.filter((t) => {
+      if (transactionType === 'all') return true;
+      if (transactionType === 'income') return t.type === 'income' || t.type === 'debt_in';
+      if (transactionType === 'expense') return t.type === 'expense' || t.type === 'debt_out';
+      return t.type === transactionType;
+    });
+
+    const numbered = filtered.map((tx, idx) => ({
+      ...tx,
+      rowNumber: idx + 1
+    }));
+
+    // Summary totals reflect the FULL period scope (consistent with Saldo Awal & Akhir)
+    const totalInflow = periodTxs
+      .filter((t) => getTxDelta(t) > 0)
+      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+    const totalOutflow = periodTxs
+      .filter((t) => getTxDelta(t) < 0)
+      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+    const netCashflow = totalInflow - totalOutflow;
+
     return {
-      transactionsChronological: withRunningBalance,
+      transactionsChronological: numbered,
+      isTypeFiltered: transactionType !== 'all',
       summary: {
         beginningBalance,
         totalInflow,
         totalOutflow,
         netCashflow,
         endingBalance,
-        transactionCount: list.length
+        transactionCount: numbered.length,
+        fullPeriodCount: periodTxs.length
       }
     };
-  }, [
-    data.transactions,
-    data.accounts,
-    dateRange,
-    selectedAccountId,
-    selectedAccount,
-    transactionType,
-    totalBalance
-  ]);
+  }, [data.transactions, dateRange, selectedAccount, transactionType, totalBalance]);
 
-  // Print PDF Trigger via isolated iframe (prevents app CSS bleeding & multi-page overlaps)
+  // Isolated A4 Print PDF via clean iframe (fixes nested .statement-paper-sheet bug)
   const handlePrintPDF = () => {
     const printContent = document.getElementById('printable-financial-statement');
     if (!printContent) {
@@ -241,13 +261,9 @@ export const FinancialStatementModal = ({
       return;
     }
 
-    // Remove any previous temporary print iframe
     const existingFrame = document.getElementById('statement-print-frame');
-    if (existingFrame) {
-      existingFrame.remove();
-    }
+    if (existingFrame) existingFrame.remove();
 
-    // Create an invisible iframe
     const iframe = document.createElement('iframe');
     iframe.id = 'statement-print-frame';
     iframe.style.position = 'fixed';
@@ -260,11 +276,12 @@ export const FinancialStatementModal = ({
 
     const doc = iframe.contentWindow.document;
     doc.open();
-    doc.write('<!DOCTYPE html><html lang="id"><head><meta charset="utf-8" /><title>Rekening_Koran</title></head><body><div class="statement-paper-sheet" id="print-sheet-root"></div></body></html>');
+    doc.write(
+      '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8" /><title>Rekening Koran MyKuliahLife</title></head><body><div id="print-sheet-root"></div></body></html>'
+    );
     doc.close();
 
-    // Safely copy stylesheets using DOM elements
-    document.querySelectorAll('style, link[rel="stylesheet"]').forEach(el => {
+    document.querySelectorAll('style, link[rel="stylesheet"]').forEach((el) => {
       doc.head.appendChild(el.cloneNode(true));
     });
 
@@ -272,7 +289,7 @@ export const FinancialStatementModal = ({
     printStyle.textContent = `
       @page {
         size: A4 portrait;
-        margin: 10mm 10mm 12mm 10mm;
+        margin: 12mm;
       }
       *, *::before, *::after {
         box-sizing: border-box;
@@ -282,11 +299,11 @@ export const FinancialStatementModal = ({
         padding: 0 !important;
         background: #FFFFFF !important;
         color: #0F172A !important;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
+        font-family: 'Geist', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
-      .statement-paper-sheet {
+      .es-sheet {
         box-shadow: none !important;
         border: none !important;
         border-radius: 0 !important;
@@ -294,48 +311,46 @@ export const FinancialStatementModal = ({
         margin: 0 !important;
         max-width: 100% !important;
         width: 100% !important;
-        min-height: 0 !important;
+        min-width: 0 !important;
       }
-      .statement-watermark {
-        display: none !important;
+      .es-table-scroll {
+        overflow: visible !important;
+      }
+      .es-table {
+        min-width: 0 !important;
+        width: 100% !important;
+      }
+      .es-kpi-strip {
+        grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+      }
+      .es-meta-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      }
+      .es-accounts-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
       }
       .no-print {
         display: none !important;
       }
-      tr {
+      tr, .es-summary-block, .es-accounts-block, .es-footer {
         page-break-inside: avoid !important;
         break-inside: avoid !important;
       }
-      .statement-section,
-      .statement-section-card,
-      .statement-summary-cards,
-      .statement-accounts-grid,
-      .statement-footer-section {
-        page-break-inside: avoid !important;
-        break-inside: avoid !important;
-      }
-      thead {
-        display: table-header-group !important;
-      }
-      tfoot {
-        display: table-footer-group !important;
-      }
+      thead { display: table-header-group !important; }
+      tfoot { display: table-footer-group !important; }
     `;
     doc.head.appendChild(printStyle);
 
-    // Safely clone DOM nodes - completely eliminates innerHTML parsing & execution
     const sheetRoot = doc.getElementById('print-sheet-root');
     if (sheetRoot) {
       sheetRoot.appendChild(printContent.cloneNode(true));
     }
 
-    // Trigger print after iframe renders
     setTimeout(() => {
       try {
         iframe.contentWindow.focus();
         iframe.contentWindow.print();
-      } catch (err) {
-        console.error('Print iframe error, fallback to window.print()', err);
+      } catch {
         window.print();
       } finally {
         setTimeout(() => {
@@ -347,559 +362,452 @@ export const FinancialStatementModal = ({
     }, 250);
   };
 
-  // Excel CSV Export Trigger
-  const handleExportCSV = () => {
-    const profile = data.profile || {};
-    let csv = '\uFEFF'; // UTF-8 BOM for Microsoft Excel
-
-    // Bank Header
-    csv += 'MYKULIAHLIFE FINANCIAL OPERATING SYSTEM\r\n';
-    csv += 'REKENING KORAN RESMI (OFFICIAL FINANCIAL STATEMENT)\r\n';
-    csv += `Nomor Dokumen,${sanitizeCsvCell(statementId)}\r\n`;
-    csv += `Tanggal Cetak,${sanitizeCsvCell(printTimestamp)}\r\n`;
-    csv += `Periode Laporan,${sanitizeCsvCell(periodLabel)}\r\n`;
-    csv += `Status Verifikasi,TERVERIFIKASI SISTEM (DIGITALLY ENCRYPTED)\r\n`;
-    csv += '\r\n';
-
-    // Account Holder Info
-    csv += 'INFORMASI PEMILIK REKENING / NASABAH\r\n';
-    csv += `Nama Lengkap,${sanitizeCsvCell(profile.fullName || 'Mahasiswa MyKuliahLife')}\r\n`;
-    csv += `Email Mahasiswa,${sanitizeCsvCell(profile.email || '-')}\r\n`;
-    csv += `Perguruan Tinggi,${sanitizeCsvCell(profile.university || '-')}\r\n`;
-    csv += `Program Studi,${sanitizeCsvCell(`${profile.major || '-'} (Semester ${profile.semester || '-'})`)}\r\n`;
-    csv += `Rekening Terpilih,${sanitizeCsvCell(selectedAccount ? selectedAccount.name : 'Konsolidasi Semua Rekening')}\r\n`;
-    csv += '\r\n';
-
-    // Executive Summary
-    csv += 'RINGKASAN EKSEKUTIF ARUS KAS (IDR)\r\n';
-    csv += `Saldo Awal Periode,${sanitizeCsvCell(summary.beginningBalance)}\r\n`;
-    csv += `Total Pemasukan (Kredit +),${sanitizeCsvCell(summary.totalInflow)}\r\n`;
-    csv += `Total Pengeluaran (Debit -),${sanitizeCsvCell(summary.totalOutflow)}\r\n`;
-    csv += `Arus Kas Bersih (Net Cash Flow),${sanitizeCsvCell(summary.netCashflow)}\r\n`;
-    csv += `Saldo Akhir Periode,${sanitizeCsvCell(summary.endingBalance)}\r\n`;
-    csv += `Total Transaksi,${sanitizeCsvCell(summary.transactionCount)}\r\n`;
-    csv += '\r\n';
-
-    // Transaction Details
-    csv += 'RINCIAN MUTASI REKENING (TRANSACTION MUTATION)\r\n';
-    csv += 'No,Tanggal,Uraian Transaksi / Catatan,Kategori,Rekening,D/K,Nominal (IDR),Saldo Berjalan (IDR)\r\n';
-
-    transactionsChronological.forEach((tx) => {
-      const descText = (tx.merchant ? `${tx.merchant} - ` : '') + (tx.note || tx.category || 'Transaksi');
-      const escapedDesc = sanitizeCsvCell(descText);
-      const cat = sanitizeCsvCell(tx.category || '-');
-      const acc = sanitizeCsvCell(tx.accountName || '-');
-      const isIncomingRow = tx.type === 'income' || tx.type === 'debt_in' || (tx.type === 'transfer' && selectedAccount && tx.toAccountName === selectedAccount.name);
-      const isOutgoingRow = tx.type === 'expense' || tx.type === 'debt_out' || (tx.type === 'transfer' && selectedAccount && tx.accountName === selectedAccount.name);
-      const dk = sanitizeCsvCell(isIncomingRow ? 'Kredit (CR)' : isOutgoingRow ? 'Debit (DB)' : 'Transfer (TR)');
-      const amount = sanitizeCsvCell(tx.amount || 0);
-      const runBal = sanitizeCsvCell(tx.runningBalance || 0);
-      const rowNum = sanitizeCsvCell(tx.rowNumber);
-
-      csv += `${rowNum},${sanitizeCsvCell(tx.date)},${escapedDesc},${cat},${acc},${dk},${amount},${runBal}\r\n`;
-    });
-
-    csv += '\r\n';
-    csv += 'CATATAN & DISCLAIMER RESMI\r\n';
-    csv += '"Dokumen e-Statement ini diterbitkan secara sah dan otomatis oleh sistem MyKuliahLife Student Financial OS. Informasi mutasi dan saldo sesuai dengan database riil pengguna. Tidak memerlukan tanda tangan basah pejabat bank."\r\n';
-
-    // Download blob
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    const safeName = (profile.fullName || 'Mahasiswa').replace(/[^a-zA-Z0-9]/g, '_');
-    link.setAttribute('download', `Rekening_Koran_MyKuliahLife_${safeName}_${getLocalDateString(new Date())}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+  // Styled Multi-Sheet Excel (.xlsx) Export (Dynamic ExcelJS import)
+  const handleExportExcel = async () => {
+    if (isExportingExcel) return;
+    setIsExportingExcel(true);
+    try {
+      await exportStatementExcel({
+        statementId,
+        printTimestamp,
+        periodLabel,
+        profile: data.profile || {},
+        accounts: data.accounts || [],
+        selectedAccount,
+        summary,
+        transactions: transactionsChronological,
+        isTypeFiltered
+      });
+    } catch (err) {
+      console.error('Excel export failed:', err);
+    } finally {
+      setIsExportingExcel(false);
+    }
   };
 
   if (!isOpen) return null;
 
   const profile = data.profile || {};
+  const accountsList = data.accounts || [];
+  const docRefCode = `${statementId}-${periodOption}-${selectedAccount?.id || 'ALL'}`
+    .replace(/[^A-Za-z0-9-]/g, '')
+    .toUpperCase();
 
   return (
-    <div className="modal-overlay statement-modal-overlay" onClick={onClose} style={{ zIndex: 1300 }}>
-      <div
-        className="statement-modal-container"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* TOP CONTROLS TOOLBAR (Hidden in Print) */}
-        <div className="statement-control-bar no-print">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div className="statement-badge-icon">
-              <Building2 size={18} />
+    <div
+      className="es-overlay"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="es-modal-title"
+    >
+      <div className="es-shell" onClick={(e) => e.stopPropagation()}>
+        {/* 1. CLEAN STUDIO TOOLBAR */}
+        <header className="es-toolbar no-print">
+          <div className="es-toolbar-left">
+            <div className="es-toolbar-icon" aria-hidden="true">
+              <FileText size={17} />
             </div>
-            <div>
-              <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A', margin: 0 }}>
-                Rekening Koran & Laporan Bank
-              </h3>
-              <p style={{ fontSize: '11px', color: '#64748B', margin: '2px 0 0 0' }}>
-                Format e-statement resmi dengan kop surat, arus kas, & stempel digital
-              </p>
+            <div className="es-toolbar-text">
+              <h3 id="es-modal-title">Rekening Koran</h3>
+              <p>Ringkasan arus kas &amp; mutasi siap cetak A4</p>
             </div>
           </div>
 
-          <div className="statement-bar-actions">
+          <div className="es-toolbar-actions">
             <button
               type="button"
-              className="statement-action-btn statement-action-pdf"
-              onClick={handlePrintPDF}
-              title="Cetak langsung atau simpan sebagai dokumen PDF resmi"
+              className="es-btn-secondary"
+              onClick={handleExportExcel}
+              disabled={isExportingExcel}
+              title="Unduh laporan Excel rapi (.xlsx)"
             >
-              <Printer size={13} />
+              {isExportingExcel ? (
+                <Loader2 size={14} className="spin es-icon-emerald" />
+              ) : (
+                <FileSpreadsheet size={14} className="es-icon-emerald" />
+              )}
+              <span>{isExportingExcel ? 'Membuat...' : 'Excel (.xlsx)'}</span>
+            </button>
+            <button
+              type="button"
+              className="es-btn-primary"
+              onClick={handlePrintPDF}
+              title="Cetak atau simpan sebagai PDF A4"
+            >
+              <Printer size={14} />
               <span>Cetak / PDF</span>
             </button>
-
             <button
               type="button"
-              className="statement-action-btn statement-action-excel"
-              onClick={handleExportCSV}
-              title="Download file spreadsheet Excel (.csv)"
-            >
-              <FileSpreadsheet size={13} />
-              <span>Excel (.csv)</span>
-            </button>
-
-            <button
-              type="button"
+              className="es-close-btn"
               onClick={onClose}
-              className="fn-modal-close"
-              aria-label="Tutup"
-              title="Tutup"
+              aria-label="Tutup rekening koran"
             >
-              <X size={18} />
+              <X size={17} />
             </button>
           </div>
-        </div>
+        </header>
 
-        {/* FILTER CONTROLS BAR (Hidden in Print) */}
-        <div className="statement-filter-bar no-print">
-          <div className="statement-filter-group">
-            <span className="statement-filter-label">
-              <Calendar size={13} style={{ display: 'inline', marginRight: '4px' }} />
-              Periode:
+        {/* 2. COMPACT SCROLLABLE FILTER BAR */}
+        <div className="es-filters no-print">
+          <div className="es-filter-row">
+            <span className="es-filter-label">
+              <Calendar size={12} />
+              <span>Periode</span>
             </span>
-            <div className="statement-pills-wrap">
-              <button
-                type="button"
-                className={`statement-pill ${periodOption === 'cycle' ? 'active' : ''}`}
-                onClick={() => setPeriodOption('cycle')}
-              >
-                Siklus Berjalan
-              </button>
-              <button
-                type="button"
-                className={`statement-pill ${periodOption === 'this_month' ? 'active' : ''}`}
-                onClick={() => setPeriodOption('this_month')}
-              >
-                Bulan Ini
-              </button>
-              <button
-                type="button"
-                className={`statement-pill ${periodOption === 'last_month' ? 'active' : ''}`}
-                onClick={() => setPeriodOption('last_month')}
-              >
-                Bulan Lalu
-              </button>
-              <button
-                type="button"
-                className={`statement-pill ${periodOption === 'all' ? 'active' : ''}`}
-                onClick={() => setPeriodOption('all')}
-              >
-                Semua Transaksi
-              </button>
-              <button
-                type="button"
-                className={`statement-pill ${periodOption === 'custom' ? 'active' : ''}`}
-                onClick={() => setPeriodOption('custom')}
-              >
-                Custom Tanggal
-              </button>
+            <div className="es-pill-scroll" role="tablist" aria-label="Pilih periode laporan">
+              {[
+                { key: 'cycle', label: 'Siklus Berjalan' },
+                { key: 'this_month', label: 'Bulan Ini' },
+                { key: 'last_month', label: 'Bulan Lalu' },
+                { key: 'all', label: 'Semua' },
+                { key: 'custom', label: 'Kustom' }
+              ].map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={periodOption === opt.key}
+                  className={`es-pill ${periodOption === opt.key ? 'active' : ''}`}
+                  onClick={() => setPeriodOption(opt.key)}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           </div>
 
           {periodOption === 'custom' && (
-            <div className="statement-custom-date-inputs">
+            <div className="es-custom-dates">
               <input
                 type="date"
+                aria-label="Tanggal mulai"
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="statement-date-input"
+                className="es-date-input"
               />
-              <span style={{ fontSize: '12px', color: '#64748B' }}>s/d</span>
+              <span className="es-date-sep">s.d.</span>
               <input
                 type="date"
+                aria-label="Tanggal selesai"
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="statement-date-input"
+                className="es-date-input"
               />
             </div>
           )}
 
-          <div className="statement-filter-group" style={{ marginTop: '8px' }}>
-            <span className="statement-filter-label">
-              <CreditCard size={13} style={{ display: 'inline', marginRight: '4px' }} />
-              Rekening:
+          <div className="es-filter-row">
+            <span className="es-filter-label">
+              <CreditCard size={12} />
+              <span>Rekening</span>
             </span>
-            <div className="statement-pills-wrap">
+            <div className="es-pill-scroll" role="tablist" aria-label="Pilih rekening">
               <button
                 type="button"
-                className={`statement-pill ${selectedAccountId === 'all' ? 'active' : ''}`}
+                role="tab"
+                aria-selected={selectedAccountId === 'all'}
+                className={`es-pill ${selectedAccountId === 'all' ? 'active' : ''}`}
                 onClick={() => setSelectedAccountId('all')}
               >
-                Semua Rekening ({data.accounts?.length || 0})
+                Semua ({accountsList.length})
               </button>
-              {(data.accounts || []).map(acc => (
+              {accountsList.map((acc) => (
                 <button
                   key={acc.id}
                   type="button"
-                  className={`statement-pill ${selectedAccountId === acc.id ? 'active' : ''}`}
+                  role="tab"
+                  aria-selected={selectedAccountId === acc.id}
+                  className={`es-pill ${selectedAccountId === acc.id ? 'active' : ''}`}
                   onClick={() => setSelectedAccountId(acc.id)}
                 >
-                  {acc.icon || '💳'} {acc.name}
+                  {acc.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="es-filter-row">
+            <span className="es-filter-label">
+              <Filter size={12} />
+              <span>Jenis</span>
+            </span>
+            <div className="es-pill-scroll" role="tablist" aria-label="Filter jenis mutasi">
+              {[
+                { key: 'all', label: 'Semua' },
+                { key: 'income', label: 'Masuk' },
+                { key: 'expense', label: 'Keluar' },
+                { key: 'transfer', label: 'Transfer' }
+              ].map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={transactionType === opt.key}
+                  className={`es-pill ${transactionType === opt.key ? 'active' : ''}`}
+                  onClick={() => setTransactionType(opt.key)}
+                >
+                  {opt.label}
                 </button>
               ))}
             </div>
           </div>
         </div>
 
-        {/* PRINTABLE A4 DOCUMENT PAPER */}
-        <div className="statement-scroll-area">
-          <div className="statement-preview-hint no-print">
-            <span>📄</span>
-            <span>Format Resmi A4 • Gunakan tombol "Cetak / Simpan PDF" untuk unduh dokumen utuh</span>
-          </div>
+        {/* 3. LIGHT EDITORIAL PREVIEW CANVAS */}
+        <div className="es-canvas">
+          <div id="printable-financial-statement" className="es-sheet">
+            <div className="es-sheet-accent" aria-hidden="true" />
 
-          <div id="printable-financial-statement" className="statement-paper-sheet">
-            {/* WATERMARK */}
-            <div className="statement-watermark">
-              MYKULIAHLIFE OFFICIAL STATEMENT
-            </div>
-
-            {/* 1. BANK / COMPANY OFFICIAL HEADER */}
-            <div className="statement-header-box">
-              <div className="statement-header-left">
-                <div className="statement-logo-wrap">
-                  <div className="statement-logo-emblem">
-                    <img src="/logo.png" alt="MyKuliahLife Logo" className="statement-logo-img" />
-                  </div>
-                  <div>
-                    <div className="statement-company-name">
-                      MYKULIAHLIFE FINANCIAL OS
-                    </div>
-                    <div className="statement-company-dept">
-                      Student Financial Intelligence & Cashflow Management
-                    </div>
-                    <div className="statement-company-address">
-                      Layanan Rekening Koran & Rekapitulasi Finansial Terverifikasi
-                    </div>
-                  </div>
+            {/* A. Modern Swiss Letterhead */}
+            <div className="es-doc-head">
+              <div className="es-brand-group">
+                <img src="/logo.png" alt="MyKuliahLife" className="es-brand-logo" />
+                <div>
+                  <div className="es-brand-name">MyKuliahLife</div>
+                  <div className="es-brand-sub">Laporan Keuangan Mahasiswa</div>
                 </div>
               </div>
 
-              <div className="statement-header-right">
-                <div className="statement-title-badge">
-                  REKENING KORAN / E-STATEMENT
+              <div className="es-doc-meta">
+                <div className="es-doc-kicker">E-Statement</div>
+                <div className="es-doc-id">{statementId}</div>
+                <div className="es-doc-period">{periodLabel}</div>
+                <div className="es-doc-printed">Dicetak {printTimestamp}</div>
+              </div>
+            </div>
+
+            {/* B. Clean Stacked Owner Metadata Grid (Zero colon collision) */}
+            <div className="es-meta-grid">
+              <div className="es-meta-cell">
+                <span className="es-meta-k">Pemilik Akun</span>
+                <span className="es-meta-v is-strong">{profile.fullName || 'Mahasiswa'}</span>
+              </div>
+              <div className="es-meta-cell">
+                <span className="es-meta-k">Institusi</span>
+                <span className="es-meta-v">{profile.university || '–'}</span>
+              </div>
+              <div className="es-meta-cell">
+                <span className="es-meta-k">Program Studi</span>
+                <span className="es-meta-v">
+                  {profile.major || 'Mahasiswa'}
+                  {profile.semester ? ` · Sem. ${profile.semester}` : ''}
+                </span>
+              </div>
+              <div className="es-meta-cell">
+                <span className="es-meta-k">Cakupan Rekening</span>
+                <span className="es-meta-v is-strong">
+                  {selectedAccount
+                    ? `${selectedAccount.name}${selectedAccount.accountNumber ? ` (${selectedAccount.accountNumber})` : ''}`
+                    : `Semua Rekening (${accountsList.length} akun)`}
+                </span>
+              </div>
+              <div className="es-meta-cell">
+                <span className="es-meta-k">Kontak / Penyimpanan</span>
+                <span className="es-meta-v">{profile.email || 'Penyimpanan Lokal'}</span>
+              </div>
+              <div className="es-meta-cell">
+                <span className="es-meta-k">Mata Uang &amp; Mutasi</span>
+                <span className="es-meta-v">
+                  IDR · {summary.fullPeriodCount} transaksi
+                </span>
+              </div>
+            </div>
+
+            {/* C. Restrained Monochrome Cash Flow Strip (Replaces rainbow boxes) */}
+            <section className="es-summary-block" aria-label="Ringkasan Arus Kas">
+              <div className="es-sec-head">
+                <h4>Ringkasan Arus Kas</h4>
+                <span>{periodLabel}</span>
+              </div>
+              <div className="es-kpi-strip">
+                <div className="es-kpi-cell">
+                  <span className="es-kpi-k">Saldo Awal</span>
+                  <span className="es-kpi-v">Rp {formatIdr(summary.beginningBalance)}</span>
+                  <span className="es-kpi-sub">Posisi pembukaan</span>
                 </div>
-                <div className="statement-meta-row">
-                  <span className="statement-meta-key">No. Dokumen:</span>
-                  <span className="statement-meta-val">{statementId}</span>
+                <div className="es-kpi-cell">
+                  <span className="es-kpi-k">Pemasukan</span>
+                  <span className="es-kpi-v is-in">+Rp {formatIdr(summary.totalInflow)}</span>
+                  <span className="es-kpi-sub">Total kredit</span>
                 </div>
-                <div className="statement-meta-row">
-                  <span className="statement-meta-key">Tgl Cetak:</span>
-                  <span className="statement-meta-val">{printTimestamp}</span>
+                <div className="es-kpi-cell">
+                  <span className="es-kpi-k">Pengeluaran</span>
+                  <span className="es-kpi-v is-out">-Rp {formatIdr(summary.totalOutflow)}</span>
+                  <span className="es-kpi-sub">Total debit</span>
                 </div>
-                <div className="statement-meta-row">
-                  <span className="statement-meta-key">Periode:</span>
-                  <span className="statement-meta-val highlight">{periodLabel}</span>
-                </div>
-                <div className="statement-meta-row">
-                  <span className="statement-meta-key">Status:</span>
-                  <span className="statement-meta-val verified">
-                    <CheckCircle2 size={12} style={{ display: 'inline', marginRight: '3px' }} />
-                    TERVERIFIKASI SISTEM
+                <div className="es-kpi-cell">
+                  <span className="es-kpi-k">Arus Bersih</span>
+                  <span className={`es-kpi-v ${summary.netCashflow > 0 ? 'is-in' : summary.netCashflow < 0 ? 'is-out' : ''}`}>
+                    {summary.netCashflow > 0 ? '+' : summary.netCashflow < 0 ? '-' : ''}Rp {formatIdr(Math.abs(summary.netCashflow))}
+                  </span>
+                  <span className="es-kpi-sub">
+                    {summary.netCashflow > 0 ? 'Surplus' : summary.netCashflow < 0 ? 'Defisit' : 'Seimbang'}
                   </span>
                 </div>
-              </div>
-            </div>
-
-            <div className="statement-divider-thick" />
-
-            {/* 2. CUSTOMER & ACCOUNT DETAILS */}
-            <div className="statement-section-card">
-              <div className="statement-info-grid">
-                <div className="statement-info-col">
-                  <div className="statement-field">
-                    <span className="statement-field-label">Nama Mahasiswa / Nasabah:</span>
-                    <span className="statement-field-value bold">{profile.fullName || 'Mahasiswa MyKuliahLife'}</span>
-                  </div>
-                  <div className="statement-field">
-                    <span className="statement-field-label">Email Mahasiswa:</span>
-                    <span className="statement-field-value">{profile.email || '-'}</span>
-                  </div>
-                  <div className="statement-field">
-                    <span className="statement-field-label">Perguruan Tinggi:</span>
-                    <span className="statement-field-value">{profile.university || '-'}</span>
-                  </div>
-                </div>
-
-                <div className="statement-info-col">
-                  <div className="statement-field">
-                    <span className="statement-field-label">Program Studi & Semester:</span>
-                    <span className="statement-field-value">
-                      {profile.major || 'Mahasiswa Aktif'} {profile.semester ? `• Semester ${profile.semester}` : ''}
-                    </span>
-                  </div>
-                  <div className="statement-field">
-                    <span className="statement-field-label">Cakupan Rekening:</span>
-                    <span className="statement-field-value bold">
-                      {selectedAccount ? `${selectedAccount.icon || '💳'} ${selectedAccount.name}` : `Konsolidasi Semua Akun (${data.accounts?.length || 0} Rekening)`}
-                    </span>
-                  </div>
-                  <div className="statement-field">
-                    <span className="statement-field-label">Mata Uang:</span>
-                    <span className="statement-field-value">IDR (Indonesian Rupiah)</span>
-                  </div>
+                <div className="es-kpi-cell is-ending">
+                  <span className="es-kpi-k">Saldo Akhir</span>
+                  <span className="es-kpi-v is-primary">Rp {formatIdr(summary.endingBalance)}</span>
+                  <span className="es-kpi-sub">Posisi penutupan</span>
                 </div>
               </div>
-            </div>
+            </section>
 
-            {/* 3. EXECUTIVE CASH FLOW & BALANCE SUMMARY */}
-            <div className="statement-section">
-              <div className="statement-section-title">
-                1. RINGKASAN EKSEKUTIF ARUS KAS (EXECUTIVE CASH FLOW SUMMARY)
-              </div>
-              <div className="statement-summary-cards">
-                <div className="statement-summary-box">
-                  <div className="statement-summary-label">Saldo Awal Periode</div>
-                  <div className="statement-summary-num">
-                    Rp {summary.beginningBalance.toLocaleString('id-ID')}
-                  </div>
-                  <div className="statement-summary-sub">Posisi awal buku</div>
+            {/* D. Balanced Accounts Breakdown */}
+            {selectedAccountId === 'all' && accountsList.length > 0 && (
+              <section className="es-accounts-block" aria-label="Posisi Saldo per Rekening">
+                <div className="es-sec-head">
+                  <h4>Posisi Saldo per Rekening</h4>
+                  <span>{accountsList.length} akun aktif</span>
                 </div>
-
-                <div className="statement-summary-box income">
-                  <div className="statement-summary-label">
-                    <ArrowDownLeft size={13} style={{ display: 'inline', marginRight: '3px' }} />
-                    Total Pemasukan (CR)
-                  </div>
-                  <div className="statement-summary-num text-success">
-                    +Rp {summary.totalInflow.toLocaleString('id-ID')}
-                  </div>
-                  <div className="statement-summary-sub">Uang saku, gaji, transfer</div>
-                </div>
-
-                <div className="statement-summary-box expense">
-                  <div className="statement-summary-label">
-                    <ArrowUpRight size={13} style={{ display: 'inline', marginRight: '3px' }} />
-                    Total Pengeluaran (DB)
-                  </div>
-                  <div className="statement-summary-num text-danger">
-                    -Rp {summary.totalOutflow.toLocaleString('id-ID')}
-                  </div>
-                  <div className="statement-summary-sub">Belanja & kebutuhan</div>
-                </div>
-
-                <div className="statement-summary-box net">
-                  <div className="statement-summary-label">Arus Kas Bersih</div>
-                  <div className={`statement-summary-num ${summary.netCashflow >= 0 ? 'text-success' : 'text-danger'}`}>
-                    {summary.netCashflow >= 0 ? '+' : ''}Rp {summary.netCashflow.toLocaleString('id-ID')}
-                  </div>
-                  <div className="statement-summary-sub">
-                    {summary.netCashflow >= 0 ? 'Surplus (Hemat)' : 'Defisit (Ekstra)'}
-                  </div>
-                </div>
-
-                <div className="statement-summary-box ending">
-                  <div className="statement-summary-label">Saldo Akhir Periode</div>
-                  <div className="statement-summary-num text-primary">
-                    Rp {summary.endingBalance.toLocaleString('id-ID')}
-                  </div>
-                  <div className="statement-summary-sub">Total saldo aktif</div>
-                </div>
-              </div>
-            </div>
-
-            {/* 4. SNAPSHOT SALDO PER REKENING (Jika konsolidasi) */}
-            {selectedAccountId === 'all' && (data.accounts || []).length > 0 && (
-              <div className="statement-section">
-                <div className="statement-section-title">
-                  2. POSISI SALDO PER REKENING / DOMPET (ACCOUNTS BREAKDOWN)
-                </div>
-                <div className="statement-accounts-grid">
-                  {(data.accounts || []).map((acc) => (
-                    <div key={acc.id} className="statement-account-item">
-                      <div className="statement-account-left">
-                        <span className="statement-account-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          <img src={getAccountTypeIcon(acc.type)} alt={acc.name} style={{ width: '22px', height: '22px', objectFit: 'contain' }} />
-                        </span>
-                        <div className="statement-account-info">
-                          <div className="statement-account-name">
-                            {acc.name}
-                            {acc.isPrimary && <span className="statement-badge-primary">Utama</span>}
+                <div className="es-accounts-grid">
+                  {accountsList.map((acc) => (
+                    <div key={acc.id} className="es-acc-item">
+                      <div className="es-acc-left">
+                        <img
+                          src={getAccountTypeIcon(acc.type)}
+                          alt=""
+                          className="es-acc-icon"
+                        />
+                        <div className="es-acc-meta">
+                          <div className="es-acc-name">
+                            <span>{acc.name}</span>
+                            {acc.isPrimary && <span className="es-acc-primary">Utama</span>}
                           </div>
-                          <div className="statement-account-type">
-                            {acc.type || 'Bank'}{acc.accountNumber ? ` • ${acc.accountNumber}` : ''}
+                          <div className="es-acc-type">
+                            {getAccountTypeLabel(acc.type)}
+                            {acc.accountNumber ? ` · ${acc.accountNumber}` : ''}
                           </div>
                         </div>
                       </div>
-                      <div className="statement-account-balance">
-                        Rp {(Number(acc.balance) || 0).toLocaleString('id-ID')}
-                      </div>
+                      <span className="es-acc-bal">Rp {formatIdr(acc.balance)}</span>
                     </div>
                   ))}
                 </div>
-              </div>
+              </section>
             )}
 
-            {/* 5. RINCIAN MUTASI REKENING (TRANSACTION MUTATION TABLE) */}
-            <div className="statement-section">
-              <div className="statement-section-title">
-                {selectedAccountId === 'all' ? '3.' : '2.'} RINCIAN MUTASI TRANSAKSI (DETAILED TRANSACTION STATEMENT)
+            {/* E. Clean Financial Ledger Table */}
+            <section className="es-ledger-block" aria-label="Rincian Mutasi Transaksi">
+              <div className="es-sec-head">
+                <h4>Rincian Mutasi Transaksi</h4>
+                <span>
+                  {isTypeFiltered
+                    ? `Menampilkan ${summary.transactionCount} dari ${summary.fullPeriodCount} mutasi`
+                    : `${summary.transactionCount} mutasi`}
+                </span>
               </div>
 
               {transactionsChronological.length === 0 ? (
-                <div className="statement-empty-notice">
-                  Tidak ada catatan mutasi transaksi pada periode yang dipilih.
+                <div className="es-empty">
+                  Tidak ada mutasi transaksi yang cocok dengan filter periode ini.
                 </div>
               ) : (
-                <table className="statement-table">
-                  <thead>
-                    <tr>
-                      <th style={{ width: '35px', textAlign: 'center' }}>No</th>
-                      <th style={{ width: '85px' }}>Tanggal</th>
-                      <th>Uraian Transaksi / Catatan</th>
-                      <th>Kategori</th>
-                      <th>Rekening</th>
-                      <th style={{ width: '50px', textAlign: 'center' }}>D/K</th>
-                      <th style={{ textAlign: 'right', width: '120px' }}>Nominal (IDR)</th>
-                      <th style={{ textAlign: 'right', width: '130px' }}>Saldo Berjalan (IDR)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {transactionsChronological.map((tx) => {
-                      const isTransfer = tx.type === 'transfer';
-                      const isOutgoing = tx.type === 'expense' || tx.type === 'debt_out' || (isTransfer && selectedAccount && tx.accountName === selectedAccount.name);
-                      const isIncoming = tx.type === 'income' || tx.type === 'debt_in' || (isTransfer && selectedAccount && tx.toAccountName === selectedAccount.name);
+                <div className="es-table-scroll">
+                  <table className="es-table">
+                    <thead>
+                      <tr>
+                        <th className="col-no">#</th>
+                        <th className="col-date">Tanggal</th>
+                        <th>Uraian</th>
+                        <th>Kategori</th>
+                        <th>Rekening</th>
+                        <th className="col-kind">Jenis</th>
+                        <th className="col-num">Nominal</th>
+                        <th className="col-num">Saldo</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {transactionsChronological.map((tx) => {
+                        const isTransfer = tx.type === 'transfer';
+                        const isIncoming = tx.delta > 0;
+                        const isOutgoing = tx.delta < 0;
+                        const title = isTransfer
+                          ? selectedAccount
+                            ? tx.accountName === selectedAccount.name
+                              ? `Transfer ke ${tx.toAccountName || 'Akun Lain'}`
+                              : `Transfer dari ${tx.accountName || 'Akun Lain'}`
+                            : `${tx.accountName || '-'} → ${tx.toAccountName || 'Akun Lain'}`
+                          : tx.merchant || tx.category || 'Transaksi';
+                        const showSubNote = tx.note && tx.note.trim() !== title.trim();
 
-                      const desc = isTransfer
-                        ? (selectedAccount
-                            ? (tx.accountName === selectedAccount.name ? `Transfer ke ${tx.toAccountName || 'Akun Lain'}` : `Transfer dari ${tx.accountName || 'Akun Lain'}`)
-                            : `${tx.merchant || 'Transfer Antar Akun'}: ${tx.accountName} ➔ ${tx.toAccountName || 'Akun Lain'}`)
-                        : ((tx.merchant ? `${tx.merchant} ` : '') + (tx.note || tx.category || 'Transaksi'));
-
-                      return (
-                        <tr key={tx.id}>
-                          <td style={{ textAlign: 'center', color: '#64748B' }}>{tx.rowNumber}</td>
-                          <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{tx.date}</td>
-                          <td>
-                            <div style={{ fontWeight: 700, color: '#0F172A' }}>{desc}</div>
-                            {tx.note && !isTransfer && (
-                              <div style={{ fontSize: '10px', color: '#64748B' }}>{tx.note}</div>
-                            )}
-                            {isTransfer && tx.note && (
-                              <div style={{ fontSize: '10px', color: '#64748B' }}>Catatan: {tx.note}</div>
-                            )}
-                          </td>
-                          <td>
-                            <span className="statement-cat-tag" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                              <CategoryIcon category={tx.category} icon={tx.icon} size={15} />
-                              <span>{tx.category || (isTransfer ? 'Transfer Antar Akun' : 'Lainnya')}</span>
-                            </span>
-                          </td>
-                          <td style={{ fontSize: '11px', color: '#475569' }}>
-                            {isTransfer
-                              ? (tx.toAccountName ? `${tx.accountName} ➔ ${tx.toAccountName}` : tx.accountName)
-                              : (tx.accountName || '-')}
-                          </td>
-                          <td style={{ textAlign: 'center' }}>
-                            <span className={`statement-dk-badge ${isIncoming ? 'credit' : isOutgoing ? 'debit' : 'credit'}`} style={isTransfer && !selectedAccount ? { background: '#EFF6FF', color: '#2563EB' } : {}}>
-                              {isIncoming ? 'CR' : isOutgoing ? 'DB' : 'TR'}
-                            </span>
-                          </td>
-                          <td
-                            style={{
-                              textAlign: 'right',
-                              fontWeight: 800,
-                              color: isIncoming ? '#047857' : isOutgoing ? '#B91C1C' : '#2563EB',
-                              whiteSpace: 'nowrap'
-                            }}
-                          >
-                            {isIncoming ? '+' : isOutgoing ? '-' : ''}Rp {(Number(tx.amount) || 0).toLocaleString('id-ID')}
-                          </td>
-                          <td
-                            style={{
-                              textAlign: 'right',
-                              fontWeight: 700,
-                              color: '#0F172A',
-                              whiteSpace: 'nowrap',
-                              fontFamily: 'monospace',
-                              fontSize: '11.5px'
-                            }}
-                          >
-                            Rp {(tx.runningBalance || 0).toLocaleString('id-ID')}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                  <tfoot>
-                    <tr style={{ background: '#F8FAFC', fontWeight: 800 }}>
-                      <td colSpan={6} style={{ textAlign: 'right', padding: '10px' }}>
-                        Total Pengeluaran / Debit:
-                      </td>
-                      <td style={{ textAlign: 'right', color: '#B91C1C', padding: '10px' }}>
-                        -Rp {summary.totalOutflow.toLocaleString('id-ID')}
-                      </td>
-                      <td style={{ textAlign: 'right', color: '#0F172A', padding: '10px' }}>
-                        Saldo: Rp {summary.endingBalance.toLocaleString('id-ID')}
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
+                        return (
+                          <tr key={tx.id}>
+                            <td className="col-no">{tx.rowNumber}</td>
+                            <td className="col-date">{formatStatementDate(tx.date)}</td>
+                            <td>
+                              <div className="es-tx-title">{title}</div>
+                              {showSubNote && <div className="es-tx-note">{tx.note}</div>}
+                            </td>
+                            <td>
+                              <span className="es-cat-chip">
+                                <CategoryIcon category={tx.category} icon={tx.icon} size={13} />
+                                <span>{tx.category || (isTransfer ? 'Transfer' : 'Lainnya')}</span>
+                              </span>
+                            </td>
+                            <td className="es-col-acc">
+                              {isTransfer && tx.toAccountName
+                                ? `${tx.accountName} → ${tx.toAccountName}`
+                                : tx.accountName || '-'}
+                            </td>
+                            <td className="col-kind">
+                              <span className={`es-kind-pill ${isIncoming ? 'in' : isOutgoing ? 'out' : 'tr'}`}>
+                                {isIncoming ? 'Kredit' : isOutgoing ? 'Debit' : 'Transfer'}
+                              </span>
+                            </td>
+                            <td className={`col-num es-amt ${isIncoming ? 'in' : isOutgoing ? 'out' : 'tr'}`}>
+                              {isIncoming ? '+' : isOutgoing ? '-' : ''}Rp {formatIdr(tx.amount)}
+                            </td>
+                            <td className="col-num es-bal">
+                              Rp {formatIdr(tx.runningBalance)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan={6} className="es-tfoot-label">
+                          Ringkasan Periode ({summary.fullPeriodCount} mutasi)
+                        </td>
+                        <td className="col-num es-tfoot-net">
+                          <span className="es-tfoot-in">+Rp {formatIdr(summary.totalInflow)}</span>
+                          <span className="es-tfoot-out">-Rp {formatIdr(summary.totalOutflow)}</span>
+                        </td>
+                        <td className="col-num es-tfoot-end">
+                          Rp {formatIdr(summary.endingBalance)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
               )}
-            </div>
+            </section>
 
-            {/* 6. OFFICIAL FOOTER, DISCLAIMER & DIGITAL SEAL */}
-            <div className="statement-footer-section">
-              <div className="statement-disclaimer-box">
-                <div className="statement-disclaimer-title">
-                  <ShieldCheck size={14} style={{ display: 'inline', marginRight: '4px', color: '#1665D8' }} />
-                  Catatan Keabsahan & Otentikasi Digital (Digital Authentication Notice)
+            {/* F. Restrained Modern Footer (Replaces fake rubber stamp seal) */}
+            <footer className="es-footer">
+              <div className="es-footer-note">
+                <div className="es-footer-title">
+                  <ShieldCheck size={13} />
+                  <span>Catatan Dokumen</span>
                 </div>
-                <p className="statement-disclaimer-text">
-                  Dokumen Rekening Koran (<em>e-Statement</em>) ini diterbitkan secara otomatis dan terenkripsi oleh sistem <strong>MyKuliahLife Financial Operating System</strong>. Seluruh data transaksi, mutasi, dan posisi saldo bersumber langsung dari catatan riil pembukuan mahasiswa bersangkutan. Dokumen ini diakui sah tanpa tanda tangan basah dan dapat digunakan sebagai bukti rekapitulasi keuangan resmi untuk keperluan beasiswa, pelaporan orang tua, organisasi kampus, ataupun audit pribadi.
+                <p>
+                  Laporan ini disusun otomatis oleh MyKuliahLife berdasarkan catatan transaksi yang tercatat pada akun pengguna untuk periode {periodLabel}.
                 </p>
-                <div className="statement-doc-hash">
-                  DOC REF: {`${statementId}-${periodOption}-${selectedAccount?.id || 'ALL'}`.replace(/[^A-Za-z0-9-]/g, '').toUpperCase()} • {transactionsChronological.length} MUTASI
+                <div className="es-footer-ref">
+                  Ref: {docRefCode} · {summary.fullPeriodCount} mutasi tercatat
                 </div>
               </div>
 
-              {/* Digital Stamp Seal */}
-              <div className="statement-seal-container">
-                <div className="statement-digital-seal">
-                  <div className="seal-circle-outer">
-                    <div className="seal-circle-inner">
-                      <div className="seal-star">★ ★ ★</div>
-                      <div className="seal-main-text">MYKULIAHLIFE</div>
-                      <div className="seal-sub-text">OFFICIAL STATEMENT</div>
-                      <div className="seal-check">✓ VERIFIED</div>
-                    </div>
-                  </div>
-                </div>
-                <div style={{ textAlign: 'center', marginTop: '6px' }}>
-                  <div style={{ fontSize: '9.5px', fontWeight: 700, color: '#1E293B' }}>
-                    SISTEM KEUANGAN TERPADU
-                  </div>
-                  <div style={{ fontSize: '8.5px', color: '#64748B' }}>
-                    Digital Certified 2026
-                  </div>
-                </div>
+              <div className="es-footer-badge">
+                <span className="es-verified-pill">
+                  <CheckCircle2 size={12} />
+                  <span>Sistem Terverifikasi</span>
+                </span>
+                <span className="es-footer-ts">{printTimestamp}</span>
               </div>
-            </div>
+            </footer>
           </div>
         </div>
       </div>
