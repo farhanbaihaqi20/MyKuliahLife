@@ -4,7 +4,18 @@
  */
 export const formatRupiahNumber = (val) => {
   if (val === null || val === undefined || val === '') return '';
-  const digitsOnly = String(val).replace(/\D/g, '');
+  if (typeof val === 'number') {
+    if (!Number.isFinite(val)) return '';
+    return Math.round(Math.abs(val)).toLocaleString('id-ID');
+  }
+  const str = String(val).trim();
+  if (/^-?\d+\.\d+$/.test(str)) {
+    const parsed = Number(str);
+    if (Number.isFinite(parsed)) {
+      return Math.round(Math.abs(parsed)).toLocaleString('id-ID');
+    }
+  }
+  const digitsOnly = str.replace(/\D/g, '');
   if (!digitsOnly) return '';
   return Number(digitsOnly).toLocaleString('id-ID');
 };
@@ -15,7 +26,15 @@ export const formatRupiahNumber = (val) => {
  */
 export const parseRupiahNumber = (str) => {
   if (str === null || str === undefined || str === '') return 0;
-  const digitsOnly = String(str).replace(/\D/g, '');
+  if (typeof str === 'number') {
+    return Number.isFinite(str) ? Math.round(Math.abs(str)) : 0;
+  }
+  const trimmed = String(str).trim();
+  if (/^-?\d+\.\d+$/.test(trimmed)) {
+    const parsed = Number(trimmed);
+    if (Number.isFinite(parsed)) return Math.round(Math.abs(parsed));
+  }
+  const digitsOnly = trimmed.replace(/\D/g, '');
   return digitsOnly ? parseInt(digitsOnly, 10) : 0;
 };
 
@@ -55,8 +74,8 @@ export const formatCompactRupiah = (val, isVisible = true) => {
 export const getLocalDateString = (date = new Date()) => {
   if (!date) return '';
   if (typeof date === 'string') {
-    if (/^\d{4}-\d{2}-\d{2}/.test(date)) {
-      return date.split('T')[0];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+      return date.trim();
     }
   }
   const d = date instanceof Date ? date : new Date(date);

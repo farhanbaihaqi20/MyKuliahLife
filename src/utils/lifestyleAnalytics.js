@@ -350,7 +350,10 @@ export const classifyTransaction = (tx) => {
 const computeAvgFuelEfficiency = (fuelLogs = []) => {
   const valid = [...(fuelLogs || [])]
     .filter((l) => l && Number(l.odometer) > 0 && Number(l.liters) > 0)
-    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    .sort((a, b) =>
+      String(a.date || '').localeCompare(String(b.date || '')) ||
+      (Number(a.odometer) - Number(b.odometer))
+    );
 
   let totalDist = 0;
   let totalLiters = 0;

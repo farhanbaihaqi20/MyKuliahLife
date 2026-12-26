@@ -49,7 +49,7 @@ export const AccountDetailModal = ({
   const accountTransactions = useMemo(() => {
     if (!account) return [];
     const txs = (data?.transactions || []).filter(
-      (t) => t.accountName === account.name || t.toAccountName === account.name
+      (t) => t.accountName === account.name || (t.type === 'transfer' && t.toAccountName === account.name)
     );
     if (txFilter === 'all') return txs;
     if (txFilter === 'expense') {

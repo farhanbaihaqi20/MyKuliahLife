@@ -121,7 +121,7 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
         amount: rawAmount,
         category: type === 'transfer' ? 'Transfer Antar Akun' : category,
         accountName,
-        toAccountName: type === 'transfer' ? toAccountName : undefined,
+        toAccountName: type === 'transfer' ? toAccountName : null,
         merchant: type === 'transfer' ? (merchant.trim() || `Transfer ke ${toAccountName}`) : (merchant.trim() || '-'),
         note: note.trim(),
         date,

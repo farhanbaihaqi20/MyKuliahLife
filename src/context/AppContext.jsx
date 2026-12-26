@@ -153,11 +153,10 @@ const reconcileUserData = (cloudData, cached, userId) => {
       if (createdAt && t.date) {
         const createdLocal = new Date(createdAt);
         const localCreatedDate = getLocalDateString(createdLocal);
-        if (localCreatedDate && localCreatedDate !== t.date) {
-          const [ty, tm, td] = t.date.split('-').map(Number);
-          const targetDateObj = new Date(ty, tm - 1, td);
-          const diffDays = Math.round((createdLocal.getTime() - targetDateObj.getTime()) / (1000 * 60 * 60 * 24));
-          if (diffDays === 1) {
+        if (!isNaN(createdLocal.getTime()) && localCreatedDate && localCreatedDate !== t.date) {
+          const utcCreatedDate = createdLocal.toISOString().slice(0, 10);
+          const tzOffsetHours = Math.ceil(-createdLocal.getTimezoneOffset() / 60);
+          if (tzOffsetHours > 0 && utcCreatedDate === t.date && createdLocal.getHours() < tzOffsetHours) {
             txDate = localCreatedDate;
           }
         }
@@ -297,9 +296,9 @@ const reconcileUserData = (cloudData, cached, userId) => {
     cloudData.dailyHabits = (Array.isArray(cloudData.dailyHabits) && cloudData.dailyHabits.length > 0)
       ? cloudData.dailyHabits
       : ((Array.isArray(cached?.dailyHabits) && cached.dailyHabits.length > 0) ? cached.dailyHabits : DEFAULT_DAILY_HABITS);
-    cloudData.habitLogs = (Array.isArray(cloudData.habitLogs) && cloudData.habitLogs.length > 0) ? cloudData.habitLogs : (cached?.habitLogs || []);
-    cloudData.symptomLogs = (Array.isArray(cloudData.symptomLogs) && cloudData.symptomLogs.length > 0) ? cloudData.symptomLogs : (cached?.symptomLogs || []);
-    cloudData.focusBreathLogs = (Array.isArray(cloudData.focusBreathLogs) && cloudData.focusBreathLogs.length > 0) ? cloudData.focusBreathLogs : (cached?.focusBreathLogs || []);
+    cloudData.habitLogs = Array.isArray(cloudData.habitLogs) ? cloudData.habitLogs : (cached?.habitLogs || []);
+    cloudData.symptomLogs = Array.isArray(cloudData.symptomLogs) ? cloudData.symptomLogs : (cached?.symptomLogs || []);
+    cloudData.focusBreathLogs = Array.isArray(cloudData.focusBreathLogs) ? cloudData.focusBreathLogs : (cached?.focusBreathLogs || []);
     cloudData.wellnessPreferences = {
       ...DEFAULT_WELLNESS_PREFERENCES,
       ...(cached?.wellnessPreferences || {}),
@@ -940,14 +939,14 @@ export const AppProvider = ({ children }) => {
             setData(resolvedData);
             saveLocalData(resolvedData, newUser.id);
             setIsOnboardingOpen(false);
-          } else {
+          } else if (event === 'SIGNED_IN' || loadedUserIdRef.current !== newUser.id) {
             setData(CLEAN_DATA);
             setIsOnboardingOpen(true);
           }
           setGuestModeType('none');
           loadedUserIdRef.current = newUser.id;
         } finally {
-          if (mounted) {
+          if (mounted && !migrationInFlightRef.current) {
             setIsAuthLoading(false);
           }
         }
@@ -1081,12 +1080,13 @@ export const AppProvider = ({ children }) => {
                 },
                 profile: {
                   ...prev.profile,
-                  ...rawCloudData.profile
+                  ...rawCloudData.profile,
+                  avatarUrl: rawCloudData.profile?.avatarUrl || prev.profile?.avatarUrl || null
                 },
-                accounts: rawCloudData.accounts && rawCloudData.accounts.length > 0 ? rawCloudData.accounts : prev.accounts,
-                transactions: rawCloudData.transactions && rawCloudData.transactions.length > 0 ? rawCloudData.transactions : prev.transactions,
+                accounts: Array.isArray(rawCloudData.accounts) ? rawCloudData.accounts : prev.accounts,
+                transactions: Array.isArray(rawCloudData.transactions) ? rawCloudData.transactions : prev.transactions,
                 bills:
-                  rawCloudData.bills && rawCloudData.bills.length > 0
+                  Array.isArray(rawCloudData.bills)
                     ? rawCloudData.bills.map((cb) => {
                         const localMatch = (prev.bills || []).find((lb) => lb.id === cb.id);
                         return {
@@ -1103,7 +1103,18 @@ export const AppProvider = ({ children }) => {
                         };
                       })
                     : prev.bills,
-                savingsTargets: rawCloudData.savingsTargets && rawCloudData.savingsTargets.length > 0 ? rawCloudData.savingsTargets : prev.savingsTargets,
+                savingsTargets:
+                  Array.isArray(rawCloudData.savingsTargets)
+                    ? rawCloudData.savingsTargets.map((ct) => {
+                        const localMatch = (prev.savingsTargets || []).find((lt) => lt.id === ct.id);
+                        return {
+                          ...ct,
+                          history: Array.isArray(ct.history) && ct.history.length > 0
+                            ? ct.history
+                            : (Array.isArray(localMatch?.history) ? localMatch.history : [])
+                        };
+                      })
+                    : prev.savingsTargets,
                 debts: Array.isArray(rawCloudData.debts) ? rawCloudData.debts : prev.debts
               };
 
@@ -1397,6 +1408,15 @@ export const AppProvider = ({ children }) => {
         saveLocalData(resolvedData, user.id);
       }
 
+      if (!rawCloudData) {
+        setSyncStatus({
+          mode: 'error',
+          message: 'Gagal memuat data terbaru dari Cloud',
+          lastSynced: new Date().toLocaleTimeString('id-ID')
+        });
+        return { success: false, mode: 'error', message: 'Gagal memuat data dari Cloud' };
+      }
+
       setSyncStatus({
         mode: 'online',
         message: 'Tersinkron Aman ke Cloud',
@@ -1522,8 +1542,8 @@ export const AppProvider = ({ children }) => {
     if (user?.id) {
       try {
         await storageService.removeAvatar(user.id);
-        await authService.updateUserMetadata({ avatar_url: null });
         await profileService.updateProfile(user.id, { avatarUrl: null });
+        await authService.updateUserMetadata({ avatar_url: null });
       } catch (err) {
         console.warn('Failed to remove avatar from storage or db:', err);
       }
@@ -1598,27 +1618,26 @@ export const AppProvider = ({ children }) => {
   // Semester Management (Centrally in Profile)
   const changeActiveSemester = async (targetSem) => {
     const semNum = Number(targetSem);
-    if (!semNum) return;
+    if (!Number.isFinite(semNum) || semNum < 1) return;
 
-    let nextUnlocked = [];
-    setData(prev => {
-      const currentUnlocked = Array.isArray(prev.unlockedSemesters) && prev.unlockedSemesters.length > 0
-        ? prev.unlockedSemesters
-        : [prev.activeSemester || 1];
-      nextUnlocked = Array.from(new Set([...currentUnlocked, semNum])).sort((a, b) => a - b);
+    const prev = dataRef.current || CLEAN_DATA;
+    const currentUnlocked = Array.isArray(prev.unlockedSemesters) && prev.unlockedSemesters.length > 0
+      ? prev.unlockedSemesters
+      : [prev.activeSemester || 1];
+    const nextUnlocked = Array.from(new Set([...currentUnlocked, semNum])).sort((a, b) => a - b);
 
-      const updated = {
-        ...prev,
-        activeSemester: semNum,
-        unlockedSemesters: nextUnlocked,
-        profile: {
-          ...prev.profile,
-          semester: semNum
-        }
-      };
-      saveLocalData(updated, user?.id);
-      return updated;
-    });
+    const updated = {
+      ...prev,
+      activeSemester: semNum,
+      unlockedSemesters: nextUnlocked,
+      profile: {
+        ...prev.profile,
+        semester: semNum
+      }
+    };
+    dataRef.current = updated;
+    setData(updated);
+    saveLocalData(updated, user?.id);
 
     setViewSemester(semNum);
 
@@ -1633,27 +1652,26 @@ export const AppProvider = ({ children }) => {
 
   const unlockNewSemester = async (targetSem) => {
     const semNum = Number(targetSem);
-    if (!semNum) return;
+    if (!Number.isFinite(semNum) || semNum < 1) return;
 
-    let nextUnlocked = [];
-    setData(prev => {
-      const currentUnlocked = Array.isArray(prev.unlockedSemesters) && prev.unlockedSemesters.length > 0
-        ? prev.unlockedSemesters
-        : [prev.activeSemester || 1];
-      nextUnlocked = Array.from(new Set([...currentUnlocked, semNum])).sort((a, b) => a - b);
+    const prev = dataRef.current || CLEAN_DATA;
+    const currentUnlocked = Array.isArray(prev.unlockedSemesters) && prev.unlockedSemesters.length > 0
+      ? prev.unlockedSemesters
+      : [prev.activeSemester || 1];
+    const nextUnlocked = Array.from(new Set([...currentUnlocked, semNum])).sort((a, b) => a - b);
 
-      const updated = {
-        ...prev,
-        activeSemester: semNum,
-        unlockedSemesters: nextUnlocked,
-        profile: {
-          ...prev.profile,
-          semester: semNum
-        }
-      };
-      saveLocalData(updated, user?.id);
-      return updated;
-    });
+    const updated = {
+      ...prev,
+      activeSemester: semNum,
+      unlockedSemesters: nextUnlocked,
+      profile: {
+        ...prev.profile,
+        semester: semNum
+      }
+    };
+    dataRef.current = updated;
+    setData(updated);
+    saveLocalData(updated, user?.id);
 
     setViewSemester(semNum);
 
@@ -1692,12 +1710,19 @@ export const AppProvider = ({ children }) => {
       primaryFocus: profile.primaryFocus || 'all'
     };
 
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const rawAccounts = initialAccounts && initialAccounts.length > 0 ? initialAccounts : CLEAN_DATA.accounts;
+    const normalizedAccounts = rawAccounts.map((a) => ({
+      ...a,
+      id: a.id && uuidRegex.test(a.id) ? a.id : generateUUID()
+    }));
+
     const newData = {
       ...CLEAN_DATA,
       activeSemester: sem,
       unlockedSemesters: [sem],
       profile: normalizedProfile,
-      accounts: initialAccounts && initialAccounts.length > 0 ? initialAccounts : CLEAN_DATA.accounts,
+      accounts: normalizedAccounts,
       budget: {
         ...CLEAN_DATA.budget,
         startDayOfMonth: safeDay,
@@ -1741,7 +1766,7 @@ export const AppProvider = ({ children }) => {
   }, [startDayOfMonth]);
 
   const setStartDayOfMonth = (newDay) => {
-    const day = Number(newDay);
+    const day = Math.min(Math.max(Math.round(Number(newDay)) || 1, 1), 28);
     setData(prev => {
       const nextData = {
         ...prev,
@@ -1948,7 +1973,7 @@ export const AppProvider = ({ children }) => {
   // --- ACCOUNTS CRUD ---
   const addAccount = (acc) => {
     const accId = generateUUID();
-    const willBePrimary = Boolean(acc.isPrimary) || (data.accounts || []).length === 0;
+    const willBePrimary = Boolean(acc.isPrimary) || (Array.isArray(dataRef.current.accounts) ? dataRef.current.accounts : []).length === 0;
     const newAccount = {
       id: accId,
       name: acc.name,
@@ -1970,7 +1995,7 @@ export const AppProvider = ({ children }) => {
     }));
     if (user?.id) {
       if (willBePrimary) {
-        data.accounts.filter(a => a.isPrimary).forEach(a => {
+        (Array.isArray(dataRef.current.accounts) ? dataRef.current.accounts : []).filter(a => a.isPrimary).forEach(a => {
           cloudService.updateAccount(a.id, { isPrimary: false });
         });
       }
@@ -2010,83 +2035,89 @@ export const AppProvider = ({ children }) => {
       }))
     }));
     if (user?.id) {
-      (data.accounts || []).forEach(a => {
+      (Array.isArray(dataRef.current.accounts) ? dataRef.current.accounts : []).forEach(a => {
         cloudService.updateAccount(a.id, { isPrimary: a.id === accId });
       });
     }
   };
 
   const deleteAccount = (accId) => {
+    const prevAccounts = Array.isArray(dataRef.current.accounts) ? dataRef.current.accounts : [];
+    const remaining = prevAccounts.filter(a => a.id !== accId);
+    const wasPrimary = prevAccounts.find(a => a.id === accId)?.isPrimary;
+    let promotedAccountId = null;
+    if (wasPrimary && remaining.length > 0) {
+      remaining[0] = { ...remaining[0], isPrimary: true };
+      promotedAccountId = remaining[0].id;
+    }
+
     setData(prev => {
-      const prevAccounts = Array.isArray(prev.accounts) ? prev.accounts : [];
-      const remaining = prevAccounts.filter(a => a.id !== accId);
-      const wasPrimary = prevAccounts.find(a => a.id === accId)?.isPrimary;
-      if (wasPrimary && remaining.length > 0) {
-        remaining[0] = { ...remaining[0], isPrimary: true };
-      }
-      return {
+      const next = {
         ...prev,
         accounts: remaining
       };
+      dataRef.current = next;
+      return next;
     });
     if (user?.id) {
       cloudService.deleteAccount(accId);
+      if (promotedAccountId) {
+        cloudService.updateAccount(promotedAccountId, { isPrimary: true });
+      }
     }
   };
 
   // --- TRANSACTIONS CRUD ---
   const addTransaction = async (tx) => {
+    const txAmount = Number(tx.amount);
+    if (!Number.isFinite(txAmount) || txAmount < 0) return null;
+
     const txId = tx.id || generateUUID();
     const newTx = {
       id: txId,
       date: tx.date || getLocalDateString(),
       type: tx.type, // 'expense' | 'income' | 'transfer'
       category: tx.category,
-      amount: Number(tx.amount),
+      amount: txAmount,
       accountName: tx.accountName,
-      toAccountName: tx.toAccountName,
+      toAccountName: tx.type === 'transfer' ? (tx.toAccountName || null) : null,
       merchant: tx.merchant || '-',
       note: tx.note || '',
       icon: tx.icon || '💸',
       createdAt: tx.createdAt || new Date().toISOString()
     };
 
-    let finalAccounts = [];
-
-    setData(prev => {
-      const updatedAccounts = (prev.accounts || []).map(acc => {
-        let balance = Number(acc.balance) || 0;
-        if (acc.name === tx.accountName) {
-          if (tx.type === 'expense') {
-            balance = Math.max(0, balance - newTx.amount);
-          } else if (tx.type === 'income') {
-            balance += newTx.amount;
-          } else if (tx.type === 'transfer') {
-            balance = Math.max(0, balance - newTx.amount);
-          }
-          return { ...acc, balance, updated: 'Baru saja' };
-        }
-        if (tx.type === 'transfer' && acc.name === tx.toAccountName) {
+    const prev = dataRef.current || CLEAN_DATA;
+    const finalAccounts = (Array.isArray(prev.accounts) ? prev.accounts : []).map(acc => {
+      let balance = Number(acc.balance) || 0;
+      if (acc.name === tx.accountName) {
+        if (tx.type === 'expense') {
+          balance -= newTx.amount;
+        } else if (tx.type === 'income') {
           balance += newTx.amount;
-          return { ...acc, balance, updated: 'Baru saja' };
+        } else if (tx.type === 'transfer') {
+          balance -= newTx.amount;
         }
-        return acc;
-      });
-
-      finalAccounts = updatedAccounts;
-
-      const nextData = {
-        ...prev,
-        accounts: updatedAccounts,
-        transactions: [newTx, ...(prev.transactions || [])]
-      };
-
-      if (!isAuthLoading) {
-        saveLocalData(nextData, user?.id);
+        return { ...acc, balance, updated: 'Baru saja' };
       }
-
-      return nextData;
+      if (tx.type === 'transfer' && acc.name === tx.toAccountName) {
+        balance += newTx.amount;
+        return { ...acc, balance, updated: 'Baru saja' };
+      }
+      return acc;
     });
+
+    const nextData = {
+      ...prev,
+      accounts: finalAccounts,
+      transactions: [newTx, ...(Array.isArray(prev.transactions) ? prev.transactions : [])]
+    };
+    dataRef.current = nextData;
+    setData(nextData);
+
+    if (!isAuthLoading) {
+      saveLocalData(nextData, user?.id);
+    }
 
     if (user?.id) {
       await cloudService.insertTransaction(user.id, newTx, finalAccounts);
@@ -2101,119 +2132,107 @@ export const AppProvider = ({ children }) => {
   };
 
   const deleteTransaction = async (txId, rollbackBalance = true) => {
-    const targetTxSnapshot = (data.transactions || []).find(t => String(t.id) === String(txId));
-    let computedAccounts = data.accounts || [];
-    if (targetTxSnapshot && rollbackBalance) {
-      computedAccounts = (data.accounts || []).map(acc => {
+    const prev = dataRef.current || CLEAN_DATA;
+    const targetTx = (Array.isArray(prev.transactions) ? prev.transactions : []).find(t => String(t.id) === String(txId));
+    if (!targetTx) return;
+
+    let updatedAccounts = Array.isArray(prev.accounts) ? prev.accounts : [];
+    if (rollbackBalance) {
+      updatedAccounts = updatedAccounts.map(acc => {
         let balance = Number(acc.balance) || 0;
-        if (acc.name === targetTxSnapshot.accountName) {
-          if (targetTxSnapshot.type === 'expense' || targetTxSnapshot.type === 'debt_out') {
-            balance += targetTxSnapshot.amount;
-          } else if (targetTxSnapshot.type === 'income' || targetTxSnapshot.type === 'debt_in') {
-            balance = Math.max(0, balance - targetTxSnapshot.amount);
-          } else if (targetTxSnapshot.type === 'transfer') {
-            balance += targetTxSnapshot.amount;
+        if (acc.name === targetTx.accountName) {
+          if (targetTx.type === 'expense' || targetTx.type === 'debt_out') {
+            balance += Number(targetTx.amount) || 0;
+          } else if (targetTx.type === 'income' || targetTx.type === 'debt_in') {
+            balance -= Number(targetTx.amount) || 0;
+          } else if (targetTx.type === 'transfer') {
+            balance += Number(targetTx.amount) || 0;
           }
           return { ...acc, balance, updated: 'Baru saja' };
         }
-        if (targetTxSnapshot.type === 'transfer' && acc.name === targetTxSnapshot.toAccountName) {
-          balance = Math.max(0, balance - targetTxSnapshot.amount);
+        if (targetTx.type === 'transfer' && acc.name === targetTx.toAccountName) {
+          balance -= Number(targetTx.amount) || 0;
           return { ...acc, balance, updated: 'Baru saja' };
         }
         return acc;
       });
     }
 
-    setData(prev => {
-      const targetTx = (prev.transactions || []).find(t => String(t.id) === String(txId));
-      if (!targetTx) return prev;
-
-      let updatedAccounts = prev.accounts || [];
-      if (rollbackBalance) {
-        updatedAccounts = (prev.accounts || []).map(acc => {
-          let balance = Number(acc.balance) || 0;
-          if (acc.name === targetTx.accountName) {
-            if (targetTx.type === 'expense' || targetTx.type === 'debt_out') {
-              balance += targetTx.amount;
-            } else if (targetTx.type === 'income' || targetTx.type === 'debt_in') {
-              balance = Math.max(0, balance - targetTx.amount);
-            } else if (targetTx.type === 'transfer') {
-              balance += targetTx.amount;
-            }
-            return { ...acc, balance, updated: 'Baru saja' };
-          }
-          if (targetTx.type === 'transfer' && acc.name === targetTx.toAccountName) {
-            balance = Math.max(0, balance - targetTx.amount);
-            return { ...acc, balance, updated: 'Baru saja' };
-          }
-          return acc;
-        });
-      }
-
-      let updatedDebts = prev.debts || [];
-      if (targetTx.debtId) {
-        const debtIndex = updatedDebts.findIndex(d => String(d.id) === String(targetTx.debtId));
-        if (debtIndex !== -1) {
-          const d = updatedDebts[debtIndex];
-          if (targetTx.category === 'Pelunasan Piutang' || targetTx.category === 'Bayar Utang') {
-            const newPayments = (d.payments || []).filter(p => String(p.id) !== String(targetTx.id));
-            const newRemaining = Math.min(Number(d.totalAmount) || 0, (Number(d.remainingAmount) || 0) + Number(targetTx.amount));
-            const updatedD = {
-              ...d,
-              remainingAmount: newRemaining,
-              status: newRemaining > 0 ? 'active' : d.status,
-              payments: newPayments
-            };
-            updatedDebts = [...updatedDebts];
-            updatedDebts[debtIndex] = updatedD;
-            if (user?.id) {
-              cloudService.updateDebt(d.id, {
-                remainingAmount: newRemaining,
-                status: updatedD.status,
-                payments: newPayments
-              }, user.id).catch(err => console.warn(err));
-            }
-          }
+    let updatedDebts = Array.isArray(prev.debts) ? prev.debts : [];
+    let debtToSync = null;
+    if (targetTx.debtId) {
+      const debtIndex = updatedDebts.findIndex(d => String(d.id) === String(targetTx.debtId));
+      if (debtIndex !== -1) {
+        const d = updatedDebts[debtIndex];
+        if (targetTx.category === 'Pelunasan Piutang' || targetTx.category === 'Bayar Utang') {
+          const newPayments = (d.payments || []).filter(
+            p => String(p.id) !== String(targetTx.id) && String(p.transactionId) !== String(targetTx.id)
+          );
+          const newRemaining = Math.min(Number(d.totalAmount) || 0, (Number(d.remainingAmount) || 0) + (Number(targetTx.amount) || 0));
+          const updatedD = {
+            ...d,
+            remainingAmount: newRemaining,
+            status: newRemaining > 0 ? 'active' : d.status,
+            settledDate: newRemaining > 0 ? null : d.settledDate,
+            payments: newPayments
+          };
+          updatedDebts = [...updatedDebts];
+          updatedDebts[debtIndex] = updatedD;
+          debtToSync = {
+            id: d.id,
+            remainingAmount: newRemaining,
+            status: updatedD.status,
+            settledDate: updatedD.settledDate,
+            payments: newPayments
+          };
         }
       }
+    }
 
-      let updatedBills = prev.bills || [];
-      const linkedBill = updatedBills.find((b) => b.paidTransactionId && String(b.paidTransactionId) === String(txId));
-      if (linkedBill) {
-        updatedBills = updatedBills.map((b) =>
-          b.id === linkedBill.id
-            ? {
-                ...b,
-                isPaid: false,
-                paidAt: null,
-                paidAccountName: null,
-                paidAmount: null,
-                paidTransactionId: null
-              }
-            : b
-        );
-        if (user?.id) {
-          cloudService.toggleBill(linkedBill.id, false).catch((err) => console.warn(err));
-        }
-      }
+    let updatedBills = Array.isArray(prev.bills) ? prev.bills : [];
+    const linkedBill = updatedBills.find((b) => b.paidTransactionId && String(b.paidTransactionId) === String(txId));
+    if (linkedBill) {
+      updatedBills = updatedBills.map((b) =>
+        b.id === linkedBill.id
+          ? {
+              ...b,
+              isPaid: false,
+              paidAt: null,
+              paidAccountName: null,
+              paidAmount: null,
+              paidTransactionId: null
+            }
+          : b
+      );
+    }
 
-      const nextData = {
-        ...prev,
-        accounts: updatedAccounts,
-        debts: updatedDebts,
-        bills: updatedBills,
-        transactions: (prev.transactions || []).filter(t => String(t.id) !== String(txId))
-      };
+    const nextData = {
+      ...prev,
+      accounts: updatedAccounts,
+      debts: updatedDebts,
+      bills: updatedBills,
+      transactions: (Array.isArray(prev.transactions) ? prev.transactions : []).filter(t => String(t.id) !== String(txId))
+    };
+    dataRef.current = nextData;
+    setData(nextData);
 
-      if (!isAuthLoading) {
-        saveLocalData(nextData, user?.id);
-      }
-
-      return nextData;
-    });
+    if (!isAuthLoading) {
+      saveLocalData(nextData, user?.id);
+    }
 
     if (user?.id) {
-      await cloudService.deleteTransaction(user.id, txId, computedAccounts);
+      if (debtToSync) {
+        cloudService.updateDebt(debtToSync.id, {
+          remainingAmount: debtToSync.remainingAmount,
+          status: debtToSync.status,
+          settledDate: debtToSync.settledDate,
+          payments: debtToSync.payments
+        }, user.id).catch(err => console.warn(err));
+      }
+      if (linkedBill) {
+        cloudService.toggleBill(linkedBill.id, false).catch((err) => console.warn(err));
+      }
+      await cloudService.deleteTransaction(user.id, txId, updatedAccounts);
       setSyncStatus({
         mode: 'online',
         message: 'Tersinkron Aman ke Cloud',
@@ -2223,70 +2242,71 @@ export const AppProvider = ({ children }) => {
   };
 
   const editTransaction = async (txId, updatedFields) => {
-    let finalAccounts = [];
-    let savedNewTx = null;
+    const prev = dataRef.current || CLEAN_DATA;
+    const oldTx = (Array.isArray(prev.transactions) ? prev.transactions : []).find(t => String(t.id) === String(txId));
+    if (!oldTx) {
+      console.warn('Transaction to edit not found in current state:', txId);
+      return;
+    }
 
-    setData(prev => {
-      const oldTx = (prev.transactions || []).find(t => String(t.id) === String(txId));
-      if (!oldTx) {
-        console.warn('Transaction to edit not found in current state:', txId);
-        return prev;
+    const nextAmount = updatedFields.amount !== undefined ? Number(updatedFields.amount) : Number(oldTx.amount);
+    if (!Number.isFinite(nextAmount) || nextAmount < 0) return;
+
+    // Rollback old transaction effect on balances
+    const tempAccounts = (Array.isArray(prev.accounts) ? prev.accounts : []).map(acc => {
+      let balance = Number(acc.balance) || 0;
+      if (acc.name === oldTx.accountName) {
+        if (oldTx.type === 'expense' || oldTx.type === 'debt_out') balance += Number(oldTx.amount) || 0;
+        else if (oldTx.type === 'income' || oldTx.type === 'debt_in') balance -= Number(oldTx.amount) || 0;
+        else if (oldTx.type === 'transfer') balance += Number(oldTx.amount) || 0;
       }
-
-      // Rollback old transaction effect on balances
-      const tempAccounts = (prev.accounts || []).map(acc => {
-        let balance = Number(acc.balance) || 0;
-        if (acc.name === oldTx.accountName) {
-          if (oldTx.type === 'expense' || oldTx.type === 'debt_out') balance += oldTx.amount;
-          else if (oldTx.type === 'income' || oldTx.type === 'debt_in') balance = Math.max(0, balance - oldTx.amount);
-          else if (oldTx.type === 'transfer') balance += oldTx.amount;
-        }
-        if (oldTx.type === 'transfer' && acc.name === oldTx.toAccountName) {
-          balance = Math.max(0, balance - oldTx.amount);
-        }
-        return { ...acc, balance };
-      });
-
-      // Build updated transaction object
-      const newTx = {
-        ...oldTx,
-        ...updatedFields,
-        amount: Number(updatedFields.amount !== undefined ? updatedFields.amount : oldTx.amount)
-      };
-      savedNewTx = newTx;
-
-      // Apply new transaction effect on balances
-      const updatedAccounts = tempAccounts.map(acc => {
-        let balance = Number(acc.balance) || 0;
-        if (acc.name === newTx.accountName) {
-          if (newTx.type === 'expense' || newTx.type === 'debt_out') balance = Math.max(0, balance - newTx.amount);
-          else if (newTx.type === 'income' || newTx.type === 'debt_in') balance += newTx.amount;
-          else if (newTx.type === 'transfer') balance = Math.max(0, balance - newTx.amount);
-        }
-        if (newTx.type === 'transfer' && acc.name === newTx.toAccountName) {
-          balance += newTx.amount;
-        }
-        return { ...acc, balance, updated: 'Baru saja' };
-      });
-
-      finalAccounts = updatedAccounts;
-
-      const nextData = {
-        ...prev,
-        accounts: updatedAccounts,
-        transactions: (prev.transactions || []).map(t => String(t.id) === String(txId) ? newTx : t)
-      };
-
-      if (!isAuthLoading) {
-        saveLocalData(nextData, user?.id);
+      if (oldTx.type === 'transfer' && acc.name === oldTx.toAccountName) {
+        balance -= Number(oldTx.amount) || 0;
       }
-
-      return nextData;
+      return { ...acc, balance };
     });
 
+    // Build updated transaction object
+    const nextType = updatedFields.type !== undefined ? updatedFields.type : oldTx.type;
+    const newTx = {
+      ...oldTx,
+      ...updatedFields,
+      type: nextType,
+      toAccountName: nextType === 'transfer'
+        ? (updatedFields.toAccountName !== undefined ? updatedFields.toAccountName : oldTx.toAccountName)
+        : null,
+      amount: nextAmount
+    };
+
+    // Apply new transaction effect on balances
+    const finalAccounts = tempAccounts.map(acc => {
+      let balance = Number(acc.balance) || 0;
+      if (acc.name === newTx.accountName) {
+        if (newTx.type === 'expense' || newTx.type === 'debt_out') balance -= newTx.amount;
+        else if (newTx.type === 'income' || newTx.type === 'debt_in') balance += newTx.amount;
+        else if (newTx.type === 'transfer') balance -= newTx.amount;
+      }
+      if (newTx.type === 'transfer' && acc.name === newTx.toAccountName) {
+        balance += newTx.amount;
+      }
+      return { ...acc, balance, updated: 'Baru saja' };
+    });
+
+    const nextData = {
+      ...prev,
+      accounts: finalAccounts,
+      transactions: (Array.isArray(prev.transactions) ? prev.transactions : []).map(t => String(t.id) === String(txId) ? newTx : t)
+    };
+    dataRef.current = nextData;
+    setData(nextData);
+
+    if (!isAuthLoading) {
+      saveLocalData(nextData, user?.id);
+    }
+
     // Sync directly to Supabase cloud
-    if (user?.id && savedNewTx) {
-      await cloudService.updateTransaction(user.id, txId, savedNewTx, finalAccounts);
+    if (user?.id) {
+      await cloudService.updateTransaction(user.id, txId, newTx, finalAccounts);
       setSyncStatus({
         mode: 'online',
         message: 'Tersinkron Aman ke Cloud',
@@ -2703,18 +2723,20 @@ export const AppProvider = ({ children }) => {
 
   const recordDebtPayment = async (debtId, payment) => {
     const payAmount = Number(payment.amount || 0);
-    if (payAmount <= 0) return { success: false };
+    if (!Number.isFinite(payAmount) || payAmount <= 0) return { success: false };
 
-    const currentDebtsSnapshot = Array.isArray(data.debts) ? data.debts : [];
+    const currentDebtsSnapshot = Array.isArray(dataRef.current.debts) ? dataRef.current.debts : [];
     const targetDebtSnapshot = currentDebtsSnapshot.find(d => String(d.id) === String(debtId));
     if (!targetDebtSnapshot) return { success: false };
 
     const paymentDate = payment.date || getLocalDateString();
-    const accountName = payment.accountName || data.accounts?.[0]?.name || 'Dompet Utama (Cash)';
+    const accountName = payment.accountName || dataRef.current.accounts?.[0]?.name || 'Dompet Utama (Cash)';
     const note = payment.note || '';
+    const paymentTxId = generateUUID();
 
     const newPayment = {
-      id: generateUUID(),
+      id: paymentTxId,
+      transactionId: paymentTxId,
       amount: payAmount,
       date: paymentDate,
       accountName,
@@ -2728,7 +2750,7 @@ export const AppProvider = ({ children }) => {
     const shadowTx =
       targetDebtSnapshot.type === 'receivable'
         ? {
-            id: generateUUID(),
+            id: paymentTxId,
             date: paymentDate,
             type: 'debt_in',
             category: 'Pelunasan Piutang',
@@ -2740,7 +2762,7 @@ export const AppProvider = ({ children }) => {
             debtId: debtId
           }
         : {
-            id: generateUUID(),
+            id: paymentTxId,
             date: paymentDate,
             type: 'debt_out',
             category: 'Bayar Utang',
@@ -2753,13 +2775,13 @@ export const AppProvider = ({ children }) => {
           };
 
     // Compute updated accounts synchronously BEFORE setData (React 18 batching safety)
-    const computedAccounts = (data.accounts || []).map(acc => {
+    const computedAccounts = (Array.isArray(dataRef.current.accounts) ? dataRef.current.accounts : []).map(acc => {
       let balance = Number(acc.balance) || 0;
       if (acc.name === accountName) {
         if (shadowTx.type === 'debt_in') {
           balance += payAmount;
         } else if (shadowTx.type === 'debt_out') {
-          balance = Math.max(0, balance - payAmount);
+          balance -= payAmount;
         }
         return { ...acc, balance, updated: 'Baru saja' };
       }
@@ -2953,8 +2975,9 @@ export const AppProvider = ({ children }) => {
           return { success: false, error: cloudRes.error || 'Gagal menghapus catatan di server cloud.' };
         }
 
-        // 2. Explicitly delete any legacy linked transactions matched heuristically
-        for (const txId of linkedTxIds) {
+        // 2. Explicitly delete only legacy linked transactions matched heuristically (no debtId)
+        const legacyOnlyTxIds = linkedTxs.filter(t => !t.debtId).map(t => t.id);
+        for (const txId of legacyOnlyTxIds) {
           await cloudService.deleteTransaction(user.id, txId, computedAccounts);
         }
 
@@ -3011,8 +3034,16 @@ export const AppProvider = ({ children }) => {
     };
 
     const tankCap = Number(currSettings.tankCapacity) || 4.2;
+    const baseTankLevel = (
+      currSettings.currentTankLevel !== null &&
+      currSettings.currentTankLevel !== undefined &&
+      currSettings.currentTankLevel !== '' &&
+      Number.isFinite(Number(currSettings.currentTankLevel))
+    )
+      ? Number(currSettings.currentTankLevel)
+      : 50;
     const addedPercent = (calculatedLiters / tankCap) * 100;
-    const newTankLevel = Math.min(100, Math.round((Number(currSettings.currentTankLevel) || 50) + addedPercent));
+    const newTankLevel = Math.min(100, Math.round(baseTankLevel + addedPercent));
     const newOdo = logData.odometer !== undefined && logData.odometer !== null && logData.odometer !== ''
       ? Number(logData.odometer)
       : (currSettings.currentOdometer || 0);
@@ -3113,10 +3144,18 @@ export const AppProvider = ({ children }) => {
     };
 
     const tankCap = Number(currSettings.tankCapacity) || 4.2;
+    const baseTankLevel = (
+      currSettings.currentTankLevel !== null &&
+      currSettings.currentTankLevel !== undefined &&
+      currSettings.currentTankLevel !== '' &&
+      Number.isFinite(Number(currSettings.currentTankLevel))
+    )
+      ? Number(currSettings.currentTankLevel)
+      : 50;
     const oldLiters = Number(oldLog.liters) || 0;
     const diffLiters = calculatedLiters - oldLiters;
     const diffPercent = (diffLiters / tankCap) * 100;
-    const newTankLevel = Math.max(0, Math.min(100, Math.round((Number(currSettings.currentTankLevel) || 50) + diffPercent)));
+    const newTankLevel = Math.max(0, Math.min(100, Math.round(baseTankLevel + diffPercent)));
 
     const nextLog = {
       ...oldLog,
@@ -3125,15 +3164,17 @@ export const AppProvider = ({ children }) => {
       liters: calculatedLiters,
       pricePerLiter: fuelPrice,
       tankLevel: newTankLevel,
-      odometer: updatedData.odometer !== undefined && updatedData.odometer !== null && updatedData.odometer !== ''
-        ? Number(updatedData.odometer)
-        : null
+      odometer: updatedData.odometer === undefined
+        ? oldLog.odometer
+        : (updatedData.odometer !== null && updatedData.odometer !== '' && Number.isFinite(Number(updatedData.odometer))
+            ? Number(updatedData.odometer)
+            : null)
     };
 
-    // Calculate max odometer from all logs
+    // Keep currentOdometer at the highest recorded value without accidentally overwriting downward
     const allLogs = (data.fuelLogs || []).map(fl => fl.id === logId ? nextLog : fl);
     const allOdos = allLogs.map(l => Number(l.odometer)).filter(n => !isNaN(n) && n > 0);
-    const maxOdo = allOdos.length > 0 ? Math.max(...allOdos) : (currSettings.currentOdometer || 0);
+    const maxOdo = Math.max(Number(currSettings.currentOdometer) || 0, ...allOdos);
 
     const updatedFuelSettings = {
       ...currSettings,
@@ -3221,28 +3262,27 @@ export const AppProvider = ({ children }) => {
       }
     }
 
-    let updatedFuelSettings = null;
-    setData(prev => {
-      const remainingLogs = (prev.fuelLogs || []).filter(fl => fl.id !== logId);
-      const allOdos = remainingLogs.map(l => Number(l.odometer)).filter(n => !isNaN(n) && n > 0);
-      const currSettings = prev.fuelSettings || {};
-      const maxOdo = allOdos.length > 0 ? Math.max(...allOdos) : (currSettings.currentOdometer || 0);
+    const prev = dataRef.current || CLEAN_DATA;
+    const remainingLogs = (Array.isArray(prev.fuelLogs) ? prev.fuelLogs : []).filter(fl => fl.id !== logId);
+    const allOdos = remainingLogs.map(l => Number(l.odometer)).filter(n => !isNaN(n) && n > 0);
+    const currSettings = prev.fuelSettings || {};
+    const maxOdo = Math.max(Number(currSettings.currentOdometer) || 0, ...allOdos);
 
-      updatedFuelSettings = {
-        ...currSettings,
-        currentOdometer: maxOdo
-      };
+    const updatedFuelSettings = {
+      ...currSettings,
+      currentOdometer: maxOdo
+    };
 
-      const nextData = {
-        ...prev,
-        fuelLogs: remainingLogs,
-        fuelSettings: updatedFuelSettings
-      };
-      if (!isAuthLoading) {
-        saveLocalData(nextData, user?.id);
-      }
-      return nextData;
-    });
+    const nextData = {
+      ...prev,
+      fuelLogs: remainingLogs,
+      fuelSettings: updatedFuelSettings
+    };
+    dataRef.current = nextData;
+    setData(nextData);
+    if (!isAuthLoading) {
+      saveLocalData(nextData, user?.id);
+    }
 
     if (linkedTxId) {
       await deleteTransaction(linkedTxId, true);
@@ -3250,9 +3290,7 @@ export const AppProvider = ({ children }) => {
 
     if (user?.id) {
       await cloudService.deleteFuelLog(logId);
-      if (updatedFuelSettings) {
-        await cloudService.upsertFuelSettings(user.id, updatedFuelSettings);
-      }
+      await cloudService.upsertFuelSettings(user.id, updatedFuelSettings);
       setSyncStatus({
         mode: 'online',
         message: 'Tersinkron Aman ke Cloud',
@@ -3262,34 +3300,33 @@ export const AppProvider = ({ children }) => {
   };
 
   const updateFuelSettings = (newFields) => {
-    let merged = null;
-    setData(prev => {
-      const curr = prev.fuelSettings || {
-        motorName: 'Motor Saya',
-        motorType: 'Matic',
-        tankCapacity: 4.2,
-        currentTankLevel: 50,
-        currentOdometer: 0,
-        provinceSlug: 'jawa-timur',
-        provinceName: 'Jawa Timur',
-        lastPriceSync: null,
-        fuelPrices: DEFAULT_FUEL_PRICES
-      };
-      merged = {
-        ...curr,
-        ...newFields,
-        fuelPrices: newFields.fuelPrices ? { ...curr.fuelPrices, ...newFields.fuelPrices } : curr.fuelPrices
-      };
-      const nextData = {
-        ...prev,
-        fuelSettings: merged
-      };
-      if (!isAuthLoading) {
-        saveLocalData(nextData, user?.id);
-      }
-      return nextData;
-    });
-    if (user?.id && merged) {
+    const prev = dataRef.current || CLEAN_DATA;
+    const curr = prev.fuelSettings || {
+      motorName: 'Motor Saya',
+      motorType: 'Matic',
+      tankCapacity: 4.2,
+      currentTankLevel: 50,
+      currentOdometer: 0,
+      provinceSlug: 'jawa-timur',
+      provinceName: 'Jawa Timur',
+      lastPriceSync: null,
+      fuelPrices: DEFAULT_FUEL_PRICES
+    };
+    const merged = {
+      ...curr,
+      ...newFields,
+      fuelPrices: newFields.fuelPrices ? { ...curr.fuelPrices, ...newFields.fuelPrices } : curr.fuelPrices
+    };
+    const nextData = {
+      ...prev,
+      fuelSettings: merged
+    };
+    dataRef.current = nextData;
+    setData(nextData);
+    if (!isAuthLoading) {
+      saveLocalData(nextData, user?.id);
+    }
+    if (user?.id) {
       cloudService.upsertFuelSettings(user.id, merged);
     }
     return merged;
@@ -3488,63 +3525,62 @@ export const AppProvider = ({ children }) => {
       ? { ...currSettings, currentOdometer: odometerVal }
       : currSettings;
 
+    const prev = dataRef.current || CLEAN_DATA;
     const motorType = currSettings.motorType || 'Matic';
-    const effectiveList = buildEffectiveSchedules(data.maintenanceSchedules || [], motorType);
+    const effectiveList = buildEffectiveSchedules(prev.maintenanceSchedules || [], motorType);
     const effectiveMap = new Map(effectiveList.map(s => [s.componentKey, s]));
     const schedulesToUpsert = [];
+    const currSchedules = Array.isArray(prev.maintenanceSchedules) ? [...prev.maintenanceSchedules] : [];
 
-    setData(prev => {
-      const currSchedules = Array.isArray(prev.maintenanceSchedules) ? [...prev.maintenanceSchedules] : [];
+    items.forEach(item => {
+      if (!item?.componentKey) return;
+      const base =
+        currSchedules.find(s => s.componentKey === item.componentKey) ||
+        effectiveMap.get(item.componentKey);
+      if (!base) return;
 
-      items.forEach(item => {
-        if (!item?.componentKey) return;
-        const base =
-          currSchedules.find(s => s.componentKey === item.componentKey) ||
-          effectiveMap.get(item.componentKey);
-        if (!base) return;
+      const isNewerDate =
+        !base.lastServiceDate || String(dateStr) >= String(base.lastServiceDate);
+      const isNewerKm =
+        odometerVal === null ||
+        base.lastServiceKm === null ||
+        base.lastServiceKm === undefined ||
+        odometerVal >= Number(base.lastServiceKm);
 
-        const isNewerDate =
-          !base.lastServiceDate || String(dateStr) >= String(base.lastServiceDate);
-        const isNewerKm =
-          odometerVal === null ||
-          base.lastServiceKm === null ||
-          base.lastServiceKm === undefined ||
-          odometerVal >= Number(base.lastServiceKm);
-
-        if (isNewerDate && isNewerKm) {
-          const updatedSched = {
-            ...base,
-            id: base.id || generateUUID(),
-            lastServiceDate: dateStr,
-            lastServiceKm: odometerVal !== null ? odometerVal : base.lastServiceKm,
-            lastBrand:
-              item.brand ||
-              (item.componentKey === 'oil_engine' || item.componentKey === 'oil_gear' ? oilBrand : '') ||
-              base.lastBrand ||
-              '',
-            isActive: true
-          };
-          const idx = currSchedules.findIndex(s => s.componentKey === item.componentKey);
-          if (idx >= 0) {
-            currSchedules[idx] = updatedSched;
-          } else {
-            currSchedules.push(updatedSched);
-          }
-          schedulesToUpsert.push(updatedSched);
+      if (isNewerDate && isNewerKm) {
+        const updatedSched = {
+          ...base,
+          id: base.id || generateUUID(),
+          lastServiceDate: dateStr,
+          lastServiceKm: odometerVal !== null ? odometerVal : base.lastServiceKm,
+          lastBrand:
+            item.brand ||
+            (item.componentKey === 'oil_engine' || item.componentKey === 'oil_gear' ? oilBrand : '') ||
+            base.lastBrand ||
+            '',
+          isActive: true
+        };
+        const idx = currSchedules.findIndex(s => s.componentKey === item.componentKey);
+        if (idx >= 0) {
+          currSchedules[idx] = updatedSched;
+        } else {
+          currSchedules.push(updatedSched);
         }
-      });
-
-      const nextData = {
-        ...prev,
-        maintenanceLogs: [newLog, ...(prev.maintenanceLogs || [])],
-        maintenanceSchedules: currSchedules,
-        fuelSettings: updatedFuelSettings
-      };
-      if (!isAuthLoading) {
-        saveLocalData(nextData, user?.id);
+        schedulesToUpsert.push(updatedSched);
       }
-      return nextData;
     });
+
+    const nextData = {
+      ...prev,
+      maintenanceLogs: [newLog, ...(Array.isArray(prev.maintenanceLogs) ? prev.maintenanceLogs : [])],
+      maintenanceSchedules: currSchedules,
+      fuelSettings: updatedFuelSettings
+    };
+    dataRef.current = nextData;
+    setData(nextData);
+    if (!isAuthLoading) {
+      saveLocalData(nextData, user?.id);
+    }
 
     if (user?.id) {
       cloudService.insertMaintenanceLog(user.id, newLog);
@@ -3569,15 +3605,24 @@ export const AppProvider = ({ children }) => {
     if (!oldLog) return null;
 
     const dateStr = updatedData.date || oldLog.date || getLocalDateString();
-    const totalCost = Math.max(0, Number(updatedData.totalCost) || 0);
-    const odometerVal =
-      updatedData.odometer !== undefined && updatedData.odometer !== null && updatedData.odometer !== ''
-        ? Math.max(0, Math.round(Number(updatedData.odometer)))
-        : null;
+    const totalCost = updatedData.totalCost !== undefined
+      ? Math.max(0, Number(updatedData.totalCost) || 0)
+      : Math.max(0, Number(oldLog.totalCost) || 0);
+    const odometerVal = updatedData.odometer === undefined
+      ? oldLog.odometer
+      : (updatedData.odometer !== null && updatedData.odometer !== '' && Number.isFinite(Number(updatedData.odometer))
+          ? Math.max(0, Math.round(Number(updatedData.odometer)))
+          : null);
     const items = Array.isArray(updatedData.items) ? updatedData.items : oldLog.items || [];
-    const workshopName = (updatedData.workshopName || '').trim() || 'Bengkel Motor';
-    const oilBrand = (updatedData.oilBrand || '').trim();
-    const note = (updatedData.note || '').trim();
+    const workshopName = updatedData.workshopName !== undefined
+      ? ((updatedData.workshopName || '').trim() || 'Bengkel Motor')
+      : (oldLog.workshopName || 'Bengkel Motor');
+    const oilBrand = updatedData.oilBrand !== undefined
+      ? (updatedData.oilBrand || '').trim()
+      : (oldLog.oilBrand || '');
+    const note = updatedData.note !== undefined
+      ? (updatedData.note || '').trim()
+      : (oldLog.note || '');
     const targetAccountName = updatedData.accountName || oldLog.accountName || data.accounts?.[0]?.name || 'Tunai';
 
     let nextTxId = oldLog.transactionId || null;
@@ -3758,22 +3803,22 @@ export const AppProvider = ({ children }) => {
   };
 
   const deleteDoctorVisit = async (visitId) => {
-    const target = (data.doctorVisits || []).find(v => String(v.id) === String(visitId));
-    setData(prev => ({
-      ...prev,
-      doctorVisits: (Array.isArray(prev.doctorVisits) ? prev.doctorVisits : []).filter(v => String(v.id) !== String(visitId)),
-      // Lepaskan tautan obat yang merujuk kunjungan ini
-      medications: (Array.isArray(prev.medications) ? prev.medications : []).map(m =>
-        String(m.doctorVisitId) === String(visitId) ? { ...m, doctorVisitId: null } : m
-      ),
-      // Hapus transaksi biaya tertaut (jika ada)
-      transactions: target?.transactionId
-        ? (Array.isArray(prev.transactions) ? prev.transactions : []).filter(t => String(t.id) !== String(target.transactionId))
-        : prev.transactions
-    }));
-    if (target?.transactionId && user?.id) {
-      cloudService.deleteTransaction(user.id, target.transactionId, data.accounts || []).catch(err => console.warn(err));
+    const target = (Array.isArray(dataRef.current.doctorVisits) ? dataRef.current.doctorVisits : []).find(v => String(v.id) === String(visitId));
+    if (target?.transactionId) {
+      await deleteTransaction(target.transactionId, true);
     }
+    setData(prev => {
+      const next = {
+        ...prev,
+        doctorVisits: (Array.isArray(prev.doctorVisits) ? prev.doctorVisits : []).filter(v => String(v.id) !== String(visitId)),
+        // Lepaskan tautan obat yang merujuk kunjungan ini
+        medications: (Array.isArray(prev.medications) ? prev.medications : []).map(m =>
+          String(m.doctorVisitId) === String(visitId) ? { ...m, doctorVisitId: null } : m
+        )
+      };
+      dataRef.current = next;
+      return next;
+    });
     if (user?.id) {
       cloudService.deleteDoctorVisit(visitId, user.id).catch(err => console.warn(err));
     }
@@ -3838,17 +3883,18 @@ export const AppProvider = ({ children }) => {
   };
 
   const deleteMedication = async (medId) => {
-    const target = (data.medications || []).find(m => String(m.id) === String(medId));
-    setData(prev => ({
-      ...prev,
-      medications: (Array.isArray(prev.medications) ? prev.medications : []).filter(m => String(m.id) !== String(medId)),
-      transactions: target?.transactionId
-        ? (Array.isArray(prev.transactions) ? prev.transactions : []).filter(t => String(t.id) !== String(target.transactionId))
-        : prev.transactions
-    }));
-    if (target?.transactionId && user?.id) {
-      cloudService.deleteTransaction(user.id, target.transactionId, data.accounts || []).catch(err => console.warn(err));
+    const target = (Array.isArray(dataRef.current.medications) ? dataRef.current.medications : []).find(m => String(m.id) === String(medId));
+    if (target?.transactionId) {
+      await deleteTransaction(target.transactionId, true);
     }
+    setData(prev => {
+      const next = {
+        ...prev,
+        medications: (Array.isArray(prev.medications) ? prev.medications : []).filter(m => String(m.id) !== String(medId))
+      };
+      dataRef.current = next;
+      return next;
+    });
     if (user?.id) {
       cloudService.deleteMedication(medId, user.id).catch(err => console.warn(err));
     }
@@ -3856,13 +3902,33 @@ export const AppProvider = ({ children }) => {
 
   const logMedicationDose = (medId, { date, time, status = 'taken' }) => {
     const todayStr = date || getLocalDateString();
-    const prevMeds = Array.isArray(dataRef.current.medications) ? dataRef.current.medications : [];
+    const prev = dataRef.current || CLEAN_DATA;
+    const prevMeds = Array.isArray(prev.medications) ? prev.medications : [];
     const targetMed = prevMeds.find(m => String(m.id) === String(medId));
     if (!targetMed) return;
 
     const oldLogs = Array.isArray(targetMed.doseLogs) ? targetMed.doseLogs : [];
     const existingIdx = oldLogs.findIndex(l => l.date === todayStr && l.time === time);
-    const prevStatus = existingIdx >= 0 ? oldLogs[existingIdx]?.status : null;
+    const prevEntry = existingIdx >= 0 ? oldLogs[existingIdx] : null;
+    const prevStatus = prevEntry?.status || null;
+
+    let stock = targetMed.stockRemaining;
+    let stockDeducted = false;
+    if (stock !== null && stock !== undefined) {
+      const numStock = Number(stock);
+      if (status === 'taken' && prevStatus !== 'taken') {
+        if (numStock > 0) {
+          stock = numStock - 1;
+          stockDeducted = true;
+        } else {
+          stock = 0;
+        }
+      } else if (status !== 'taken' && prevStatus === 'taken') {
+        stock = prevEntry?.stockDeducted ? numStock + 1 : numStock;
+      } else if (status === 'taken' && prevStatus === 'taken') {
+        stockDeducted = Boolean(prevEntry?.stockDeducted);
+      }
+    }
 
     let logs = [...oldLogs];
     if (status === 'pending') {
@@ -3872,7 +3938,8 @@ export const AppProvider = ({ children }) => {
         date: todayStr,
         time,
         status,
-        takenAt: status === 'taken' ? new Date().toISOString() : null
+        takenAt: status === 'taken' ? new Date().toISOString() : null,
+        ...(status === 'taken' ? { stockDeducted } : {})
       };
       if (existingIdx >= 0) {
         logs[existingIdx] = entry;
@@ -3881,27 +3948,13 @@ export const AppProvider = ({ children }) => {
       }
     }
 
-    let stock = targetMed.stockRemaining;
-    if (stock !== null && stock !== undefined) {
-      if (status === 'taken' && prevStatus !== 'taken') {
-        stock = Math.max(0, Number(stock) - 1);
-      } else if (status !== 'taken' && prevStatus === 'taken') {
-        stock = Number(stock) + 1;
-      }
-    }
-
     const updatedMed = { ...targetMed, doseLogs: logs, stockRemaining: stock };
-
-    setData(prev => {
-      const next = {
-        ...prev,
-        medications: (Array.isArray(prev.medications) ? prev.medications : []).map(m =>
-          String(m.id) === String(medId) ? updatedMed : m
-        )
-      };
-      dataRef.current = next;
-      return next;
-    });
+    const next = {
+      ...prev,
+      medications: prevMeds.map(m => String(m.id) === String(medId) ? updatedMed : m)
+    };
+    dataRef.current = next;
+    setData(next);
 
     if (user?.id) {
       cloudService.updateMedication(medId, {
@@ -3913,21 +3966,18 @@ export const AppProvider = ({ children }) => {
 
   const refillMedicationStock = (medId, addAmount = 10) => {
     const delta = Math.max(1, Number(addAmount) || 0);
-    const prevMeds = Array.isArray(dataRef.current.medications) ? dataRef.current.medications : [];
+    const prev = dataRef.current || CLEAN_DATA;
+    const prevMeds = Array.isArray(prev.medications) ? prev.medications : [];
     const targetMed = prevMeds.find(m => String(m.id) === String(medId));
     if (!targetMed) return;
     const nextStock = (Number(targetMed.stockRemaining) || 0) + delta;
 
-    setData(prev => {
-      const next = {
-        ...prev,
-        medications: (Array.isArray(prev.medications) ? prev.medications : []).map(m =>
-          String(m.id) === String(medId) ? { ...m, stockRemaining: nextStock } : m
-        )
-      };
-      dataRef.current = next;
-      return next;
-    });
+    const next = {
+      ...prev,
+      medications: prevMeds.map(m => String(m.id) === String(medId) ? { ...m, stockRemaining: nextStock } : m)
+    };
+    dataRef.current = next;
+    setData(next);
     if (user?.id) {
       cloudService.updateMedication(medId, { stockRemaining: nextStock }, user.id).catch(err => console.warn(err));
     }

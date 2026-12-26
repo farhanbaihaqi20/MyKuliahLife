@@ -57,7 +57,7 @@ export const collectExistingTimes = (medications = [], excludeMedId = null) => {
     if (excludeMedId && String(med.id) === String(excludeMedId)) return;
     if (med.status && med.status !== 'active') return;
     if (med.endDate && med.endDate < todayStr) return;
-    (med.scheduleTimes || []).forEach(t => times.push(t));
+    (med.scheduleTimes || []).filter(Boolean).forEach(t => times.push(t));
   });
   return times;
 };
@@ -219,8 +219,11 @@ export const canAddTime = (times = [], newTime) => {
   if (times.includes(newTime)) return false;
   const mins = toMinutes(newTime);
   const sorted = [...times].map(toMinutes).sort((a, b) => a - b);
-  // Jarak minimum antar dosis: 60 menit (aturan umum)
-  return sorted.every(t => Math.abs(t - mins) >= 60);
+  // Jarak minimum antar dosis: 60 menit (termasuk lintas tengah malam)
+  return sorted.every(t => {
+    const diff = Math.abs(t - mins);
+    return Math.min(diff, 1440 - diff) >= 60;
+  });
 };
 
 export const FREQ_OPTIONS = [

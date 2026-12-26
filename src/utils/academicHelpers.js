@@ -48,7 +48,7 @@ export const computeAttendanceStats = (course) => {
       : 100;
 
   const remainingAlpaAllowance = Math.max(0, 3 - absentCount);
-  const isDisqualified = absentCount >= 4 || (totalMeetingsRecorded >= 4 && currentRate < 75);
+  const isDisqualified = absentCount >= 4;
   const isNearDanger = !isDisqualified && (absentCount >= 2 || (totalMeetingsRecorded >= 3 && currentRate < 82));
 
   // Find the first unrecorded meeting (1..16) for 1-tap Today Check-in

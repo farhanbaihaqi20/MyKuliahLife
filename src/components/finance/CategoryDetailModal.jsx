@@ -105,7 +105,7 @@ export const CategoryDetailModal = ({
               <h3 className="cat-modal-title">{category.name}</h3>
               <div className="cat-modal-cycle">
                 <Calendar size={11} />
-                <span>{financialCycle?.periodLabel || 'Siklus Ini'}</span>
+                <span>{financialCycle?.label || 'Siklus Ini'}</span>
               </div>
             </div>
           </div>

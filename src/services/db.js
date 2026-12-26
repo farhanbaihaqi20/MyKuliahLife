@@ -241,11 +241,10 @@ export const loadLocalData = (userId = null) => {
           if (createdAt && t.date) {
             const createdLocal = new Date(createdAt);
             const localCreatedDate = getLocalDateString(createdLocal);
-            if (localCreatedDate && localCreatedDate !== t.date) {
-              const [ty, tm, td] = t.date.split('-').map(Number);
-              const targetDateObj = new Date(ty, tm - 1, td);
-              const diffDays = Math.round((createdLocal.getTime() - targetDateObj.getTime()) / (1000 * 60 * 60 * 24));
-              if (diffDays === 1) {
+            if (!isNaN(createdLocal.getTime()) && localCreatedDate && localCreatedDate !== t.date) {
+              const utcCreatedDate = createdLocal.toISOString().slice(0, 10);
+              const tzOffsetHours = Math.ceil(-createdLocal.getTimezoneOffset() / 60);
+              if (tzOffsetHours > 0 && utcCreatedDate === t.date && createdLocal.getHours() < tzOffsetHours) {
                 txDate = localCreatedDate;
               }
             }
@@ -259,7 +258,10 @@ export const loadLocalData = (userId = null) => {
         });
       }
       // Ensure consistency for activeSemester and unlockedSemesters
-      const safeActiveSemester = Math.min(Math.max(Number(parsed.activeSemester || parsed.profile?.semester || 1), 1), 14);
+      const safeActiveSemester = Math.min(
+        Math.max(Number(parsed.activeSemester) || Number(parsed.profile?.semester) || 1, 1),
+        14
+      );
       parsed.activeSemester = safeActiveSemester;
       if (parsed.profile && typeof parsed.profile === 'object') {
         parsed.profile.semester = safeActiveSemester;
@@ -288,6 +290,10 @@ export const loadLocalData = (userId = null) => {
         assignments: Array.isArray(parsed.assignments) ? parsed.assignments : [],
         courseNotes: Array.isArray(parsed.courseNotes) ? parsed.courseNotes : [],
         semesters: Array.isArray(parsed.semesters) ? parsed.semesters : [],
+        fuelLogs: Array.isArray(parsed.fuelLogs) ? parsed.fuelLogs : [],
+        fuelSettings: (typeof parsed.fuelSettings === 'object' && parsed.fuelSettings !== null && !Array.isArray(parsed.fuelSettings))
+          ? { ...CLEAN_DATA.fuelSettings, ...parsed.fuelSettings }
+          : CLEAN_DATA.fuelSettings,
         bills: Array.isArray(parsed.bills) ? parsed.bills : [],
         savingsTargets: Array.isArray(parsed.savingsTargets) ? parsed.savingsTargets : [],
         debts: Array.isArray(parsed.debts) ? parsed.debts : [],
@@ -336,7 +342,7 @@ export const saveLocalData = (data, userId = null) => {
     const key = getStorageKey(userId);
     localStorage.setItem(key, JSON.stringify(data));
     const legacyKey = getLegacyStorageKey(userId);
-    localStorage.setItem(legacyKey, JSON.stringify(data));
+    localStorage.removeItem(legacyKey);
   } catch (e) {
     console.error('Error saving local storage data:', e);
   }

@@ -660,17 +660,15 @@ export const dataSyncService = {
         })),
         transactions: (transactionsRes.data || []).map(t => {
           let txDate = t.date;
-          // Auto-heal UTC timezone bug if transaction was created in early morning (00:00 - 07:00 WIB)
+          // Auto-heal UTC timezone bug ONLY when transaction was actually created in early morning local time
           if (t.created_at && t.date) {
             const createdLocal = new Date(t.created_at);
             const localCreatedDate = getLocalDateString(createdLocal);
-            if (localCreatedDate && localCreatedDate !== t.date) {
-              const [ty, tm, td] = t.date.split('-').map(Number);
-              const targetDateObj = new Date(ty, tm - 1, td);
-              const diffDays = Math.round((createdLocal.getTime() - targetDateObj.getTime()) / (1000 * 60 * 60 * 24));
-              if (diffDays === 1) {
+            if (!isNaN(createdLocal.getTime()) && localCreatedDate && localCreatedDate !== t.date) {
+              const utcCreatedDate = createdLocal.toISOString().slice(0, 10);
+              const tzOffsetHours = Math.ceil(-createdLocal.getTimezoneOffset() / 60);
+              if (tzOffsetHours > 0 && utcCreatedDate === t.date && createdLocal.getHours() < tzOffsetHours) {
                 txDate = localCreatedDate;
-                // Auto-heal in Supabase database asynchronously
                 supabase.from('transactions').update({ date: localCreatedDate }).eq('id', t.id).then();
               }
             }
@@ -785,7 +783,12 @@ export const dataSyncService = {
           motorName: fuelSettingsRes.data.motor_name || 'Motor Saya',
           motorType: fuelSettingsRes.data.motor_type || 'Matic',
           tankCapacity: Number(fuelSettingsRes.data.tank_capacity) || 4.2,
-          currentTankLevel: Number.isFinite(Number(fuelSettingsRes.data.current_tank_level))
+          currentTankLevel: (
+            fuelSettingsRes.data.current_tank_level !== null &&
+            fuelSettingsRes.data.current_tank_level !== undefined &&
+            fuelSettingsRes.data.current_tank_level !== '' &&
+            Number.isFinite(Number(fuelSettingsRes.data.current_tank_level))
+          )
             ? Number(fuelSettingsRes.data.current_tank_level)
             : 50,
           currentOdometer: Number(fuelSettingsRes.data.current_odometer) || 0,
@@ -910,7 +913,9 @@ export const dataSyncService = {
 
       // 2. Akun / Dompet
       if (initialAccounts && initialAccounts.length > 0) {
+        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
         const accPayload = initialAccounts.map(a => ({
+          ...(a.id && uuidRegex.test(a.id) ? { id: a.id } : {}),
           user_id: userId,
           name: a.name,
           type: a.type || 'bank',
@@ -1237,14 +1242,17 @@ export const cloudService = {
       }
       if (error) console.error('Cloud insert transaction error:', error);
 
-      // Sync account balance
       if (updatedAccounts && updatedAccounts.length > 0) {
         for (const acc of updatedAccounts) {
           const accIsUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(acc.id);
           if (accIsUUID) {
-            await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('id', acc.id);
+            let balQuery = supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('id', acc.id);
+            if (userId) balQuery = balQuery.eq('user_id', userId);
+            const { error: balErr } = await balQuery;
+            if (balErr) console.error('Cloud balance update error (insertTransaction):', balErr);
           } else {
-            await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('user_id', userId).eq('name', acc.name);
+            const { error: balErr } = await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('user_id', userId).eq('name', acc.name);
+            if (balErr) console.error('Cloud balance update error (insertTransaction):', balErr);
           }
         }
       }
@@ -1284,7 +1292,11 @@ export const cloudService = {
       if (fields.type !== undefined) payload.type = fields.type;
       if (fields.category !== undefined) payload.category = fields.category;
       if (fields.accountName !== undefined) payload.account_name = fields.accountName;
-      if (fields.toAccountName !== undefined) payload.to_account_name = fields.toAccountName;
+      if (fields.toAccountName !== undefined) {
+        payload.to_account_name = fields.toAccountName;
+      } else if (fields.type && fields.type !== 'transfer') {
+        payload.to_account_name = null;
+      }
       if (fields.merchant !== undefined) payload.merchant = fields.merchant;
       if (fields.note !== undefined) payload.note = fields.note;
       if (fields.icon !== undefined) payload.icon = fields.icon;
@@ -1300,7 +1312,9 @@ export const cloudService = {
 
         if (error && error.message && error.message.includes('to_account_name')) {
           delete payload.to_account_name;
-          const retry = await supabase.from('transactions').update(payload).eq('id', txId).select();
+          let retryQuery = supabase.from('transactions').update(payload).eq('id', txId);
+          if (userId) retryQuery = retryQuery.eq('user_id', userId);
+          const retry = await retryQuery.select();
           error = retry.error;
           updatedRows = retry.data;
         }
@@ -1365,9 +1379,13 @@ export const cloudService = {
         for (const acc of updatedAccounts) {
           const accIsUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(acc.id);
           if (accIsUUID) {
-            await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('id', acc.id);
+            let balQuery = supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('id', acc.id);
+            if (userId) balQuery = balQuery.eq('user_id', userId);
+            const { error: balErr } = await balQuery;
+            if (balErr) console.error('Cloud balance update error (updateTransaction):', balErr);
           } else if (userId) {
-            await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('user_id', userId).eq('name', acc.name);
+            const { error: balErr } = await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('user_id', userId).eq('name', acc.name);
+            if (balErr) console.error('Cloud balance update error (updateTransaction):', balErr);
           }
         }
       }
@@ -1407,9 +1425,13 @@ export const cloudService = {
         for (const acc of updatedAccounts) {
           const accIsUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(acc.id);
           if (accIsUUID) {
-            await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('id', acc.id);
+            let balQuery = supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('id', acc.id);
+            if (userId) balQuery = balQuery.eq('user_id', userId);
+            const { error: balErr } = await balQuery;
+            if (balErr) console.error('Cloud balance update error (deleteTransaction):', balErr);
           } else if (userId) {
-            await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('user_id', userId).eq('name', acc.name);
+            const { error: balErr } = await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('user_id', userId).eq('name', acc.name);
+            if (balErr) console.error('Cloud balance update error (deleteTransaction):', balErr);
           }
         }
       }
@@ -1587,8 +1609,6 @@ export const cloudService = {
         console.error('Cloud update fuel log error:', error);
       } else if ((!updatedRows || updatedRows.length === 0) && userId) {
         // Fallback: If record does not exist yet in cloud (e.g. created offline), insert it now
-        delete payload.transaction_id;
-        delete payload.account_name;
         const insertPayload = {
           id: logId,
           user_id: userId,
@@ -1598,11 +1618,22 @@ export const cloudService = {
           liters: Number(log.liters) || 0,
           price_per_liter: Number(log.pricePerLiter) || 10000,
           station: log.station || '',
-          odometer: log.odometer !== null && log.odometer !== '' ? Number(log.odometer) : null,
-          tank_level: log.tankLevel !== null && log.tankLevel !== '' ? Number(log.tankLevel) : 100,
-          note: log.note || ''
+          odometer: (log.odometer !== null && log.odometer !== undefined && log.odometer !== '' && Number.isFinite(Number(log.odometer)))
+            ? Number(log.odometer)
+            : null,
+          tank_level: (log.tankLevel !== null && log.tankLevel !== undefined && log.tankLevel !== '' && Number.isFinite(Number(log.tankLevel)))
+            ? Number(log.tankLevel)
+            : 100,
+          note: log.note || '',
+          account_name: log.accountName || null,
+          transaction_id: log.transactionId || null
         };
-        await supabase.from('fuel_logs').insert(insertPayload);
+        let { error: insErr } = await supabase.from('fuel_logs').insert(insertPayload);
+        if (insErr && insErr.message && (insErr.message.includes('transaction_id') || insErr.message.includes('account_name'))) {
+          delete insertPayload.transaction_id;
+          delete insertPayload.account_name;
+          await supabase.from('fuel_logs').insert(insertPayload);
+        }
       }
     } catch (e) {
       console.error('Catch updateFuelLog:', e);
@@ -1627,7 +1658,14 @@ export const cloudService = {
         motor_name: settings.motorName || 'Motor Saya',
         motor_type: settings.motorType || 'Matic',
         tank_capacity: Number(settings.tankCapacity) || 4.2,
-        current_tank_level: Number(settings.currentTankLevel) ?? 50,
+        current_tank_level: (
+          settings.currentTankLevel !== null &&
+          settings.currentTankLevel !== undefined &&
+          settings.currentTankLevel !== '' &&
+          Number.isFinite(Number(settings.currentTankLevel))
+        )
+          ? Number(settings.currentTankLevel)
+          : 50,
         current_odometer: Number(settings.currentOdometer) || 0,
         province_slug: settings.provinceSlug || 'jawa-timur',
         province_name: settings.provinceName || 'Jawa Timur',
@@ -1897,50 +1935,56 @@ export const cloudService = {
   // =========================================================================
   async syncUserWellness(userId, wellnessData) {
     if (!isSupabaseConfigured() || !supabase || !userId || !wellnessData) return;
-    try {
-      const basePayload = {
-        user_id: userId,
-        water_intake_target: Number(wellnessData.waterIntakeTarget) || 2000,
-        water_intake_logs: Array.isArray(wellnessData.waterIntakeLogs) ? wellnessData.waterIntakeLogs : [],
-        sleep_logs: Array.isArray(wellnessData.sleepLogs) ? wellnessData.sleepLogs : [],
-        bmi_logs: Array.isArray(wellnessData.bmiLogs) ? wellnessData.bmiLogs : [],
-        mood_logs: Array.isArray(wellnessData.moodLogs) ? wellnessData.moodLogs : [],
-        updated_at: new Date().toISOString()
-      };
+    if (!this._wellnessSyncQueue) this._wellnessSyncQueue = new Map();
+    const prevChain = this._wellnessSyncQueue.get(userId) || Promise.resolve();
+    const runTask = async () => {
+      try {
+        const basePayload = {
+          user_id: userId,
+          water_intake_target: Number(wellnessData.waterIntakeTarget) || 2000,
+          water_intake_logs: Array.isArray(wellnessData.waterIntakeLogs) ? wellnessData.waterIntakeLogs : [],
+          sleep_logs: Array.isArray(wellnessData.sleepLogs) ? wellnessData.sleepLogs : [],
+          bmi_logs: Array.isArray(wellnessData.bmiLogs) ? wellnessData.bmiLogs : [],
+          mood_logs: Array.isArray(wellnessData.moodLogs) ? wellnessData.moodLogs : [],
+          updated_at: new Date().toISOString()
+        };
 
-      const v2Payload = {
-        ...basePayload,
-        daily_habits: Array.isArray(wellnessData.dailyHabits) ? wellnessData.dailyHabits : [],
-        habit_logs: Array.isArray(wellnessData.habitLogs) ? wellnessData.habitLogs : [],
-        symptom_logs: Array.isArray(wellnessData.symptomLogs) ? wellnessData.symptomLogs : [],
-        focus_breath_logs: Array.isArray(wellnessData.focusBreathLogs) ? wellnessData.focusBreathLogs : [],
-        wellness_preferences: (wellnessData.wellnessPreferences && typeof wellnessData.wellnessPreferences === 'object')
-          ? wellnessData.wellnessPreferences
-          : {}
-      };
+        const v2Payload = {
+          ...basePayload,
+          daily_habits: Array.isArray(wellnessData.dailyHabits) ? wellnessData.dailyHabits : [],
+          habit_logs: Array.isArray(wellnessData.habitLogs) ? wellnessData.habitLogs : [],
+          symptom_logs: Array.isArray(wellnessData.symptomLogs) ? wellnessData.symptomLogs : [],
+          focus_breath_logs: Array.isArray(wellnessData.focusBreathLogs) ? wellnessData.focusBreathLogs : [],
+          wellness_preferences: (wellnessData.wellnessPreferences && typeof wellnessData.wellnessPreferences === 'object')
+            ? wellnessData.wellnessPreferences
+            : {}
+        };
 
-      const { error } = await supabase
-        .from('user_wellness')
-        .upsert(v2Payload, { onConflict: 'user_id' });
+        const { error } = await supabase
+          .from('user_wellness')
+          .upsert(v2Payload, { onConflict: 'user_id' });
 
-      if (error) {
-        const msg = String(error.message || '');
-        const code = String(error.code || '');
-        // Graceful fallback jika migrasi v2 belum di-push ke Supabase remote
-        if (code === '42703' || code === 'PGRST204' || msg.includes('column') || msg.includes('schema cache')) {
-          const { error: fallbackErr } = await supabase
-            .from('user_wellness')
-            .upsert(basePayload, { onConflict: 'user_id' });
-          if (fallbackErr) {
-            console.warn('Supabase syncUserWellness fallback error:', fallbackErr);
+        if (error) {
+          const msg = String(error.message || '');
+          const code = String(error.code || '');
+          if (code === '42703' || code === 'PGRST204' || msg.includes('column') || msg.includes('schema cache')) {
+            const { error: fallbackErr } = await supabase
+              .from('user_wellness')
+              .upsert(basePayload, { onConflict: 'user_id' });
+            if (fallbackErr) {
+              console.warn('Supabase syncUserWellness fallback error:', fallbackErr);
+            }
+          } else {
+            console.warn('Supabase syncUserWellness error:', error);
           }
-        } else {
-          console.warn('Supabase syncUserWellness error:', error);
         }
+      } catch (e) {
+        console.warn('Catch syncUserWellness:', e);
       }
-    } catch (e) {
-      console.warn('Catch syncUserWellness:', e);
-    }
+    };
+    const nextChain = prevChain.then(runTask, runTask);
+    this._wellnessSyncQueue.set(userId, nextChain);
+    return nextChain;
   },
 
   // =========================================================================

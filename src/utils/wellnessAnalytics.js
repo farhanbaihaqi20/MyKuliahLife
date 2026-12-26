@@ -244,8 +244,11 @@ export const build7DayMetrics = ({
     const moodLog = (moodLogs || []).find((l) => l.date === dateStr) || null;
     const moodVal = moodLog ? Number(moodLog.mood) || 0 : 0;
 
+    const validHabitIds = new Set((dailyHabits || []).map((h) => h.id));
     const hLog = (habitLogs || []).find((l) => l.date === dateStr);
-    const habitCompleted = Array.isArray(hLog?.completedIds) ? hLog.completedIds.length : 0;
+    const habitCompleted = Array.isArray(hLog?.completedIds)
+      ? hLog.completedIds.filter((id) => validHabitIds.has(id)).length
+      : 0;
     const habitPct = totalHabits > 0 ? Math.min(100, Math.round((habitCompleted / totalHabits) * 100)) : 0;
 
     // Approximate meds for that day
@@ -430,6 +433,7 @@ export const generateSmartInsights = ({
   const hydratedMoods = [];
   const dryMoods = [];
   moodByDate.forEach((mv, dateStr) => {
+    if (!mv) return;
     const totalW = waterByDate.get(dateStr) || 0;
     if (totalW >= safeTarget * 0.8) hydratedMoods.push(mv);
     else if (totalW > 0 && totalW < safeTarget * 0.5) dryMoods.push(mv);
@@ -503,7 +507,9 @@ export const generateSmartInsights = ({
  */
 export const calculateRemBedtimes = (wakeTimeHHMM = '06:30') => {
   const [wh, wm] = String(wakeTimeHHMM || '06:30').split(':').map(Number);
-  const wakeTotalMins = ((wh || 6) * 60 + (wm || 30)) % 1440;
+  const safeH = Number.isFinite(wh) ? wh : 6;
+  const safeM = Number.isFinite(wm) ? wm : 30;
+  const wakeTotalMins = (safeH * 60 + safeM) % 1440;
   const onsetMins = 15;
 
   const plans = [

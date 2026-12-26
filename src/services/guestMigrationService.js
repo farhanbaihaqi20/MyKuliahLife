@@ -475,6 +475,7 @@ export const buildMigrationPayloads = (userId, guestData) => {
     }));
 
   // Wellness JSONB payload
+  const waterTarget = Number(data.waterIntakeTarget);
   const hasWellness =
     (Array.isArray(data.waterIntakeLogs) && data.waterIntakeLogs.length > 0) ||
     (Array.isArray(data.sleepLogs) && data.sleepLogs.length > 0) ||
@@ -483,7 +484,7 @@ export const buildMigrationPayloads = (userId, guestData) => {
     (Array.isArray(data.habitLogs) && data.habitLogs.length > 0) ||
     (Array.isArray(data.symptomLogs) && data.symptomLogs.length > 0) ||
     (Array.isArray(data.focusBreathLogs) && data.focusBreathLogs.length > 0) ||
-    Number(data.waterIntakeTarget) !== 2000;
+    (Number.isFinite(waterTarget) && waterTarget !== 2000);
 
   const wellnessPayload = hasWellness
     ? {
@@ -539,6 +540,9 @@ export const checkCloudAccountHasData = async (userId) => {
       supabase.from('courses').select('id', { count: 'exact', head: true }).eq('user_id', userId),
       supabase.from('debts').select('id', { count: 'exact', head: true }).eq('user_id', userId)
     ]);
+
+    const firstErr = [profRes, accRes, txRes, courseRes, debtRes].find((r) => r?.error)?.error;
+    if (firstErr) throw firstErr;
 
     if (profRes?.data?.id) return true;
     if ((accRes?.count || 0) > 0) return true;
@@ -701,7 +705,8 @@ export const migrateGuestDataToCloud = async (userId, guestData, { onProgress, l
     report('Mengunggah foto profil...');
     try {
       const blob = await dataUrlToBlob(localAvatar);
-      const uploadedUrl = await storageService.uploadAvatar(userId, blob);
+      const uploadRes = await storageService.uploadAvatar(userId, blob);
+      const uploadedUrl = typeof uploadRes === 'string' ? uploadRes : uploadRes?.publicUrl;
       if (uploadedUrl) {
         await supabase.from('profiles').update({ avatar_url: uploadedUrl }).eq('id', userId);
       }

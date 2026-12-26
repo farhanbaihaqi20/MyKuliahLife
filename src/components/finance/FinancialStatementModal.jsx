@@ -17,7 +17,7 @@ import {
   ArrowDownLeft,
   Sparkles
 } from 'lucide-react';
-import { formatRupiahNumber } from '../../utils/formatters';
+import { formatRupiahNumber, getLocalDateString } from '../../utils/formatters';
 import { sanitizeCsvCell } from '../../utils/security';
 import { CategoryIcon } from '../common/CategoryIcon';
 import { getAccountTypeIcon, getAccountBrandInfo } from '../../utils/accountBrand';
@@ -40,9 +40,9 @@ export const FinancialStatementModal = ({
   const [customStart, setCustomStart] = useState(() => {
     const d = new Date();
     d.setDate(1);
-    return d.toISOString().slice(0, 10);
+    return getLocalDateString(d);
   });
-  const [customEnd, setCustomEnd] = useState(() => new Date().toISOString().slice(0, 10));
+  const [customEnd, setCustomEnd] = useState(() => getLocalDateString(new Date()));
   const [selectedAccountId, setSelectedAccountId] = useState('all');
   const [transactionType, setTransactionType] = useState('all'); // 'all' | 'expense' | 'income'
 
@@ -80,8 +80,8 @@ export const FinancialStatementModal = ({
     }
 
     if (periodOption === 'this_month') {
-      const start = new Date(currentYear, currentMonth, 1).toISOString().slice(0, 10);
-      const end = new Date(currentYear, currentMonth + 1, 0).toISOString().slice(0, 10);
+      const start = getLocalDateString(new Date(currentYear, currentMonth, 1));
+      const end = getLocalDateString(new Date(currentYear, currentMonth + 1, 0));
       return {
         dateRange: { start, end },
         periodLabel: `1 - ${now.getDate()} ${INDONESIAN_MONTHS[currentMonth]} ${currentYear}`
@@ -91,8 +91,8 @@ export const FinancialStatementModal = ({
     if (periodOption === 'last_month') {
       const prevMonth = currentMonth === 0 ? 11 : currentMonth - 1;
       const prevYear = currentMonth === 0 ? currentYear - 1 : currentYear;
-      const start = new Date(prevYear, prevMonth, 1).toISOString().slice(0, 10);
-      const end = new Date(prevYear, prevMonth + 1, 0).toISOString().slice(0, 10);
+      const start = getLocalDateString(new Date(prevYear, prevMonth, 1));
+      const end = getLocalDateString(new Date(prevYear, prevMonth + 1, 0));
       return {
         dateRange: { start, end },
         periodLabel: `Bulan ${INDONESIAN_MONTHS[prevMonth]} ${prevYear}`
@@ -380,7 +380,7 @@ export const FinancialStatementModal = ({
     const link = document.createElement('a');
     link.setAttribute('href', url);
     const safeName = (profile.fullName || 'Mahasiswa').replace(/[^a-zA-Z0-9]/g, '_');
-    link.setAttribute('download', `Rekening_Koran_MyKuliahLife_${safeName}_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `Rekening_Koran_MyKuliahLife_${safeName}_${getLocalDateString(new Date())}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

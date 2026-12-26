@@ -131,8 +131,12 @@ const parseLocalIsoDate = (isoStr) => {
 
 const addMonthsToDate = (dateObj, months) => {
   const d = new Date(dateObj.getTime());
+  const origDay = d.getDate();
   const targetMonth = d.getMonth() + Number(months || 0);
+  d.setDate(1);
   d.setMonth(targetMonth);
+  const maxDayInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(origDay, maxDayInMonth));
   d.setHours(0, 0, 0, 0);
   return d;
 };
@@ -319,6 +323,26 @@ export const evaluateScheduleStatus = (schedule, currentOdometer = 0, todayIso =
   } else if (timePct !== null) {
     usagePct = timePct;
     dominantTrigger = 'time';
+  } else {
+    return {
+      ...schedule,
+      status: 'untracked',
+      statusLabel: 'Belum Dicatat',
+      sortPriority: 3,
+      usagePct: 0,
+      barPct: 0,
+      kmPct: null,
+      timePct: null,
+      kmUsed: null,
+      kmRemaining: null,
+      nextServiceKm: null,
+      daysUsed: null,
+      daysRemaining: null,
+      nextServiceDate: null,
+      dominantTrigger: null,
+      primaryCountdownText: 'Atur interval servis',
+      secondaryCountdownText: 'Belum ada batas interval KM/waktu'
+    };
   }
 
   const barPct = Math.min(100, Math.max(0, usagePct));
@@ -449,7 +473,7 @@ export const computeMaintenanceOverview = (
     String(b.date || '').localeCompare(String(a.date || ''))
   );
   const totalSpent = sortedLogs.reduce((sum, l) => sum + (Number(l.totalCost) || 0), 0);
-  const currentYear = String(new Date().getFullYear());
+  const currentYear = todayIso ? String(todayIso).slice(0, 4) : String(new Date().getFullYear());
   const thisYearSpent = sortedLogs
     .filter((l) => String(l.date || '').startsWith(currentYear))
     .reduce((sum, l) => sum + (Number(l.totalCost) || 0), 0);

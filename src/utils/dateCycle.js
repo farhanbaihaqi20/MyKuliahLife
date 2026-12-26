@@ -14,13 +14,15 @@ export const getFinancialCycle = (startDay = 1, referenceDate = new Date()) => {
   let endYear = currentYear;
   let endMonth = currentMonth;
 
-  if (startDay === 1) {
+  const safeStartDay = Math.min(Math.max(Math.round(Number(startDay)) || 1, 1), 28);
+
+  if (safeStartDay === 1) {
     // 1st to last day of current month
     startYear = currentYear;
     startMonth = currentMonth;
     endYear = currentYear;
     endMonth = currentMonth;
-  } else if (currentDay >= startDay) {
+  } else if (currentDay >= safeStartDay) {
     // Current cycle started this month on startDay
     startMonth = currentMonth;
     startYear = currentYear;
@@ -34,29 +36,29 @@ export const getFinancialCycle = (startDay = 1, referenceDate = new Date()) => {
     endYear = currentYear;
   }
 
-  // Calculate actual dates
-  const startDate = new Date(startYear, startMonth, startDay);
+  // Clamp start/end day to month lengths to prevent overflow
+  const clampedStartDay = Math.min(safeStartDay, new Date(startYear, startMonth + 1, 0).getDate());
+  const startDate = new Date(startYear, startMonth, clampedStartDay);
   
-  // End date is one day before startDay in next month
-  let endDay = startDay === 1
-    ? new Date(endYear, endMonth + 1, 0).getDate() // Last day of month
-    : startDay - 1;
+  // End date is one day before startDay in next month (or last day of month when startDay === 1)
+  const rawEndDay = safeStartDay === 1
+    ? new Date(endYear, endMonth + 1, 0).getDate()
+    : safeStartDay - 1;
+  const endDay = Math.min(rawEndDay, new Date(endYear, endMonth + 1, 0).getDate());
 
-  const endDate = new Date(endYear, endMonth, endDay, 23, 59, 59);
+  const endMidnight = new Date(endYear, endMonth, endDay);
 
-  // Total days in this cycle
+  // Total days in this cycle (inclusive of both startDate and endDate)
   const oneDayMs = 24 * 60 * 60 * 1000;
-  const totalDays = Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / oneDayMs) + 1);
+  const totalDays = Math.max(1, Math.round((endMidnight.getTime() - startDate.getTime()) / oneDayMs) + 1);
 
-  // Days remaining from today to endDate
+  // Days remaining from today to endDate (inclusive of today)
   const todayMs = new Date(currentYear, currentMonth, currentDay).getTime();
-  const daysRemaining = Math.max(1, Math.round((endDate.getTime() - todayMs) / oneDayMs) + 1);
+  const daysRemaining = Math.max(1, Math.round((endMidnight.getTime() - todayMs) / oneDayMs) + 1);
 
   // Format label: e.g. "1 Sep - 30 Sep 2026" or "25 Agu - 24 Sep 2026"
   const monthNamesId = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-  const label = startDay === 1
-    ? `1 ${monthNamesId[startMonth]} - ${endDay} ${monthNamesId[endMonth]} ${endYear}`
-    : `${startDay} ${monthNamesId[startMonth]} - ${endDay} ${monthNamesId[endMonth]} ${endYear}`;
+  const label = `${clampedStartDay} ${monthNamesId[startMonth]} - ${endDay} ${monthNamesId[endMonth]} ${endYear}`;
 
   const formatIsoDate = (dt) => {
     const y = dt.getFullYear();
@@ -66,15 +68,16 @@ export const getFinancialCycle = (startDay = 1, referenceDate = new Date()) => {
   };
 
   const isoStart = formatIsoDate(startDate);
-  const isoEnd = formatIsoDate(endDate);
+  const isoEnd = formatIsoDate(endMidnight);
 
   const isDateInCycle = (dateString) => {
     if (!dateString) return false;
-    return dateString >= isoStart && dateString <= isoEnd;
+    const dateOnly = String(dateString).split('T')[0];
+    return dateOnly >= isoStart && dateOnly <= isoEnd;
   };
 
   return {
-    startDay,
+    startDay: safeStartDay,
     startDate: isoStart,
     endDate: isoEnd,
     label,
