@@ -79,13 +79,23 @@ export const DonutChart = ({
                 strokeDashoffset={slice.strokeDashoffset}
                 strokeLinecap="butt"
                 onClick={() => onSliceClick && onSliceClick(slice)}
+                onKeyDown={(e) => {
+                  if (onSliceClick && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    onSliceClick(slice);
+                  }
+                }}
+                role={onSliceClick ? 'button' : undefined}
+                tabIndex={onSliceClick ? 0 : undefined}
+                aria-label={`${slice.label}: ${maskMoney(slice.amount, isBalanceVisible)} (${slice.percentage}%)`}
+                onFocus={() => setHoveredIdx(i)}
+                onBlur={() => setHoveredIdx(null)}
                 onMouseEnter={() => setHoveredIdx(i)}
                 onMouseLeave={() => setHoveredIdx(null)}
                 style={{
                   cursor: onSliceClick ? 'pointer' : 'default',
                   opacity: isDimmed ? 0.35 : 1,
-                  transition: 'stroke-width 0.18s ease, opacity 0.18s ease',
-                  outline: 'none'
+                  transition: 'stroke-width 0.18s ease, opacity 0.18s ease'
                 }}
               >
                 <title>
@@ -127,12 +137,16 @@ export const DonutChart = ({
           </span>
           <span
             style={{
-              fontSize: '16.5px',
+              fontSize: 'clamp(13px, 4vw, 16.5px)',
               fontWeight: 800,
               color: '#0F172A',
               marginTop: '3px',
               letterSpacing: '-0.4px',
-              fontVariantNumeric: 'tabular-nums'
+              fontVariantNumeric: 'tabular-nums',
+              maxWidth: '126px',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis'
             }}
           >
             {maskMoney(activeSlice ? activeSlice.amount : totalAmount, isBalanceVisible)}

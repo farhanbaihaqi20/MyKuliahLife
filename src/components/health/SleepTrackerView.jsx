@@ -184,7 +184,7 @@ export const SleepTrackerView = ({ onShowToast }) => {
                     className="sk-chart-fill"
                     style={{
                       height: `${Math.min(100, Math.round((d.sleepHours / 10) * 100))}%`,
-                      background: 'linear-gradient(180deg, #818CF8 0%, #4F46E5 100%)'
+                      background: 'linear-gradient(180deg, #3B82F6 0%, #1665D8 100%)'
                     }}
                   />
                 </div>

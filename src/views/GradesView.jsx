@@ -316,7 +316,7 @@ export const GradesView = () => {
             <div className="gr-hero-stat">
               <span className="gr-hero-stat-label">Progres SKS Kelulusan</span>
               <span className="gr-hero-stat-val">
-                {totalCumulativeSks} <span style={{ fontSize: '12px', color: '#94A3B8', fontWeight: 600 }}>/ 144 SKS</span>
+                {totalCumulativeSks} <span style={{ fontSize: '12px', color: 'rgba(255, 255, 255, 0.8)', fontWeight: 600 }}>/ 144 SKS</span>
               </span>
               <div className="gr-hero-bar-track">
                 <div className="gr-hero-bar-fill" style={{ width: `${sksProgressPct}%` }} />
@@ -328,12 +328,12 @@ export const GradesView = () => {
               <span className="gr-hero-stat-label">Target IPK Kelulusan</span>
               <span className="gr-hero-stat-val">
                 {targetGpaNum.toFixed(2)}{' '}
-                <span style={{ fontSize: '12px', color: '#94A3B8', fontWeight: 600 }}>target</span>
+                <span style={{ fontSize: '12px', color: 'rgba(255, 255, 255, 0.8)', fontWeight: 600 }}>target</span>
               </span>
               <div className="gr-hero-bar-track">
                 <div className="gr-hero-bar-fill is-emerald" style={{ width: `${gpaTargetPct}%` }} />
               </div>
-              <span className="gr-hero-stat-sub" style={{ color: '#6EE7B7' }}>
+              <span className="gr-hero-stat-sub" style={{ color: '#D1FAE5' }}>
                 {cumulativeGpa >= targetGpaNum ? 'Target tercapai' : `${gpaTargetPct}% menuju target`}
               </span>
             </div>

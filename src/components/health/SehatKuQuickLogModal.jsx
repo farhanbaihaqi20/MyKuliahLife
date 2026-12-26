@@ -79,15 +79,15 @@ export const SehatKuQuickLogModal = ({
           </div>
           <div className="sk-quick-btn-row">
             <button type="button" className="sk-tap-btn" onClick={() => handleQuickWater(200)}>
-              <span>🥛 +200 ml</span>
+              <span>+200 ml</span>
               <span className="sub">Gelas</span>
             </button>
             <button type="button" className="sk-tap-btn" onClick={() => handleQuickWater(350)}>
-              <span>🥤 +350 ml</span>
+              <span>+350 ml</span>
               <span className="sub">Mug</span>
             </button>
             <button type="button" className="sk-tap-btn" onClick={() => handleQuickWater(600)}>
-              <span>🍶 +600 ml</span>
+              <span>+600 ml</span>
               <span className="sub">Tumbler</span>
             </button>
           </div>

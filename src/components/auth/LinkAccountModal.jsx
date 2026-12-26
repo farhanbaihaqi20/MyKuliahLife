@@ -389,7 +389,6 @@ export const LinkAccountModal = () => {
                       type="button"
                       className="mkl-link-pw-toggle"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      tabIndex={-1}
                       aria-label="Tampilkan kata sandi"
                     >
                       {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}

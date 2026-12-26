@@ -79,15 +79,19 @@ export const DebtDetailModal = ({ isOpen, onClose, debt, onEdit, onPay, onDelete
     }
   }
 
-  const handleCopyReminder = () => {
+  const handleCopyReminder = async () => {
     const formattedDue = debt.dueDate ? formatShortDateId(debt.dueDate) : '';
     const text = isReceivable
       ? `Halo ${debt.personName}, maaf mengganggu waktunya. Mau sekadar mengingatkan catatan pinjaman sebesar Rp ${formatRupiahNumber(remaining)}${formattedDue ? ` dengan jatuh tempo ${formattedDue}` : ''}. Kalau sudah luang kabari ya, terima kasih banyak.`
       : `Halo ${debt.personName}, ini catatan utang saya sebesar Rp ${formatRupiahNumber(remaining)}${formattedDue ? ` dengan target pelunasan ${formattedDue}` : ''}. Segera saya lunasi ya, terima kasih sudah membantu.`;
 
-    navigator.clipboard.writeText(text);
-    setCopiedReminder(true);
-    setTimeout(() => setCopiedReminder(false), 2500);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedReminder(true);
+      setTimeout(() => setCopiedReminder(false), 2500);
+    } catch {
+      setCopiedReminder(false);
+    }
   };
 
   const handleDelete = async () => {

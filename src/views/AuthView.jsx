@@ -466,6 +466,7 @@ export const AuthView = () => {
                       onKeyDown={(e) => handleOtpKeyDown(idx, e)}
                       onPaste={handleOtpPaste}
                       disabled={otpLoading}
+                      aria-label={`Digit kode OTP ${idx + 1}`}
                       autoFocus={idx === 0}
                     />
                   ))}
@@ -745,7 +746,6 @@ export const AuthView = () => {
                       type="button"
                       className="auth-password-toggle"
                       onClick={() => setShowPassword(!showPassword)}
-                      tabIndex="-1"
                       aria-label="Tampilkan atau sembunyikan kata sandi"
                     >
                       {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}

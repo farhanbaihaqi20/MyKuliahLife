@@ -874,7 +874,7 @@ export const FinancialStatementModal = ({
                   Dokumen Rekening Koran (<em>e-Statement</em>) ini diterbitkan secara otomatis dan terenkripsi oleh sistem <strong>MyKuliahLife Financial Operating System</strong>. Seluruh data transaksi, mutasi, dan posisi saldo bersumber langsung dari catatan riil pembukuan mahasiswa bersangkutan. Dokumen ini diakui sah tanpa tanda tangan basah dan dapat digunakan sebagai bukti rekapitulasi keuangan resmi untuk keperluan beasiswa, pelaporan orang tua, organisasi kampus, ataupun audit pribadi.
                 </p>
                 <div className="statement-doc-hash">
-                  DOC REF: {`${statementId}-${periodPreset}-${selectedAccount?.id || 'ALL'}`.replace(/[^A-Za-z0-9-]/g, '').toUpperCase()} • {filteredTransactions.length} MUTASI
+                  DOC REF: {`${statementId}-${periodOption}-${selectedAccount?.id || 'ALL'}`.replace(/[^A-Za-z0-9-]/g, '').toUpperCase()} • {transactionsChronological.length} MUTASI
                 </div>
               </div>
 

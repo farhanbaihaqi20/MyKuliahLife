@@ -241,7 +241,7 @@ export const SehatKuInsightsView = ({ onShowToast }) => {
             series={metrics7d.series}
             valueKey="sleepHours"
             maxVal={10}
-            color="linear-gradient(180deg, #818CF8 0%, #4F46E5 100%)"
+            color="linear-gradient(180deg, #3B82F6 0%, #1665D8 100%)"
             unitFormatter={(v) => `${v}j`}
           />
         </article>

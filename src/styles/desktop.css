@@ -796,11 +796,11 @@
   }
 
   .desktop-kpi-tag.is-cyan {
-    color: #0284C7;
+    color: #0369A1;
   }
 
   .desktop-kpi-tag.is-emerald {
-    color: #059669;
+    color: #047857;
   }
 
   .desktop-live-dot {
@@ -1184,11 +1184,11 @@
   }
 
   .desktop-ledger-amount.income {
-    color: #059669;
+    color: #047857;
   }
 
   .desktop-ledger-amount.expense {
-    color: #DC2626;
+    color: #B91C1C;
   }
 
   .desktop-ledger-amount.transfer {

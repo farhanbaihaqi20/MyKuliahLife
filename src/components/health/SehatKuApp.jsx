@@ -262,8 +262,15 @@ export const SehatKuApp = ({ onExitToMkl }) => {
                   <div className="sk-sidebar-vital-score sk-num">{todayVitality?.score ?? 0}</div>
                   <div className="sk-sidebar-vital-meta">
                     <span className="sk-sidebar-vital-title">Vitalitas: {todayVitality?.statusLabel}</span>
-                    <span className="sk-sidebar-vital-sub">
-                      {wellnessStreak?.current > 0 ? `🔥 Streak ${wellnessStreak.current} hari` : 'Mulai check-in hari ini'}
+                    <span className="sk-sidebar-vital-sub" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      {wellnessStreak?.current > 0 ? (
+                        <>
+                          <Flame size={11} style={{ color: '#D97706', flexShrink: 0 }} aria-hidden="true" />
+                          <span>Streak {wellnessStreak.current} hari</span>
+                        </>
+                      ) : (
+                        'Mulai check-in hari ini'
+                      )}
                     </span>
                   </div>
                 </div>

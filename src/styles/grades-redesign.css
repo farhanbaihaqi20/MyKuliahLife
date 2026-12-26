@@ -25,21 +25,16 @@
   gap: 14px;
 }
 
-/* Sculpted Obsidian-Ink IPK Hero Card */
+/* Sculpted Royal Blue IPK Hero Card (Unified with Finance / Debt / Maintenance Heroes) */
 .gr-hero-card {
   position: relative;
   overflow: hidden;
   border-radius: 22px;
   padding: 20px;
   color: #FFFFFF;
-  background:
-    radial-gradient(400px 210px at 96% -16%, rgba(56, 189, 248, 0.22), transparent 68%),
-    radial-gradient(360px 210px at -8% 112%, rgba(37, 99, 235, 0.34), transparent 68%),
-    linear-gradient(135deg, #0B1220 0%, #111D35 55%, #162B54 100%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow:
-    0 18px 36px -18px rgba(15, 23, 42, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: var(--hero-card-bg, linear-gradient(145deg, #176BFF 0%, #1054C7 100%));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 12px 28px -12px rgba(22, 101, 216, 0.36);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -59,7 +54,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.07em;
-  color: #94A3B8;
+  color: rgba(255, 255, 255, 0.86);
   white-space: nowrap;
 }
 
@@ -193,7 +188,7 @@
 .gr-hero-stat-label {
   font-size: 11px;
   font-weight: 600;
-  color: #94A3B8;
+  color: rgba(255, 255, 255, 0.84);
 }
 
 .gr-hero-stat-val {
@@ -204,7 +199,7 @@
 
 .gr-hero-stat-sub {
   font-size: 11px;
-  color: #93C5FD;
+  color: rgba(255, 255, 255, 0.9);
   font-weight: 600;
 }
 
