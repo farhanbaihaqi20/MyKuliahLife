@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { X, Sparkles, Wallet, ChevronRight, Layers } from 'lucide-react';
 import { AccountDetailModal } from './AccountDetailModal';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 
 export const AccumulativeBalanceModal = ({ isOpen, onClose }) => {
   const {
@@ -15,6 +16,7 @@ export const AccumulativeBalanceModal = ({ isOpen, onClose }) => {
   } = useApp();
 
   const [selectedAccountForDetail, setSelectedAccountForDetail] = useState(null);
+  const [confirmState, setConfirmState] = useState(null);
 
   useEffect(() => {
     if (!isOpen || selectedAccountForDetail) return undefined;
@@ -212,10 +214,15 @@ export const AccumulativeBalanceModal = ({ isOpen, onClose }) => {
             alert('Kamu harus memiliki minimal satu dompet aktif!');
             return;
           }
-          if (window.confirm(`Hapus dompet "${accName}"?`)) {
-            deleteAccount(accId);
-            setSelectedAccountForDetail(null);
-          }
+          setConfirmState({
+            title: 'Hapus Dompet?',
+            description: `Dompet "${accName}" akan dihapus dari daftar akun Anda.`,
+            onConfirm: () => {
+              deleteAccount(accId);
+              setSelectedAccountForDetail(null);
+              setConfirmState(null);
+            }
+          });
         }}
         onQuickAdd={() => {
           setSelectedAccountForDetail(null);
@@ -223,6 +230,14 @@ export const AccumulativeBalanceModal = ({ isOpen, onClose }) => {
           setQuickAddType('expense');
           setIsQuickAddOpen(true);
         }}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmState)}
+        title={confirmState?.title}
+        description={confirmState?.description}
+        onConfirm={confirmState?.onConfirm}
+        onCancel={() => setConfirmState(null)}
       />
     </>
   );

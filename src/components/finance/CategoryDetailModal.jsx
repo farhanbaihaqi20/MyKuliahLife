@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { maskMoney, formatRupiahNumber } from '../../utils/formatters';
 import { CategoryIcon } from '../common/CategoryIcon';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 
 export const CategoryDetailModal = ({
   category,
@@ -26,6 +27,8 @@ export const CategoryDetailModal = ({
   const [filterPeriod, setFilterPeriod] = useState('cycle'); // 'cycle' | 'all'
 
   // Close cleanly with Escape key
+  const [confirmTx, setConfirmTx] = useState(null);
+
   useEffect(() => {
     if (!isOpen) return undefined;
     const onKey = (e) => {
@@ -303,11 +306,7 @@ export const CategoryDetailModal = ({
                           <button
                             type="button"
                             className="cat-tx-action-btn delete"
-                            onClick={() => {
-                              if (window.confirm(`Hapus transaksi "${txTitle}" senilai ${formatRupiahNumber(tx.amount)}?`)) {
-                                onDeleteTransaction(tx.id);
-                              }
-                            }}
+                            onClick={() => setConfirmTx({ id: tx.id, title: txTitle, amount: tx.amount })}
                             title="Hapus Transaksi"
                           >
                             <Trash2 size={11} />
@@ -334,6 +333,21 @@ export const CategoryDetailModal = ({
           </button>
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmTx)}
+        title="Hapus Transaksi?"
+        description={
+          confirmTx
+            ? `Transaksi "${confirmTx.title}" senilai Rp ${formatRupiahNumber(confirmTx.amount)} akan dihapus dan saldo dompet dikoreksi otomatis.`
+            : ''
+        }
+        onConfirm={() => {
+          if (confirmTx) onDeleteTransaction(confirmTx.id);
+          setConfirmTx(null);
+        }}
+        onCancel={() => setConfirmTx(null)}
+      />
     </div>
   );
 };

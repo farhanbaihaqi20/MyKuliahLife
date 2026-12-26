@@ -146,38 +146,65 @@ export const FinancialStatementModal = ({
     // Sort ascending by date & time for running balance
     list.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
-    // Compute cash flow
+    // Helper: signed cashflow impact of a transaction in the current account scope
+    const getTxDelta = (tx) => {
+      const amt = Number(tx.amount) || 0;
+      if (tx.type === 'income' || tx.type === 'debt_in') return amt;
+      if (tx.type === 'expense' || tx.type === 'debt_out') return -amt;
+      if (tx.type === 'transfer' && selectedAccount) {
+        if (tx.toAccountName === selectedAccount.name) return amt;
+        if (tx.accountName === selectedAccount.name) return -amt;
+      }
+      return 0;
+    };
+
+    // Compute cash flow across filtered list
     const totalInflow = list
-      .filter(t => t.type === 'income' || (selectedAccount && t.type === 'transfer' && t.toAccountName === selectedAccount.name))
+      .filter(t => getTxDelta(t) > 0)
       .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
 
     const totalOutflow = list
-      .filter(t => t.type === 'expense' || (selectedAccount && t.type === 'transfer' && t.accountName === selectedAccount.name))
+      .filter(t => getTxDelta(t) < 0)
       .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
 
     const netCashflow = totalInflow - totalOutflow;
 
-    // Current balance of the filtered scope
-    const endingBalance = selectedAccount
+    // Current balance of the selected scope
+    const currentScopeBalance = selectedAccount
       ? Number(selectedAccount.balance) || 0
       : Number(totalBalance) || 0;
 
-    const beginningBalance = endingBalance - netCashflow;
+    // Back-compute true ending/beginning balance for historical date ranges using ALL scope transactions
+    const scopeAllTxs = (data.transactions || []).filter((t) => {
+      if (!selectedAccount) return true;
+      return (
+        t.accountName === selectedAccount.name ||
+        t.accountId === selectedAccount.id ||
+        t.sourceAccountId === selectedAccount.id ||
+        (t.type === 'transfer' && t.toAccountName === selectedAccount.name)
+      );
+    });
+
+    const postPeriodDelta = dateRange?.end
+      ? scopeAllTxs
+          .filter((t) => t.date && t.date > dateRange.end)
+          .reduce((sum, t) => sum + getTxDelta(t), 0)
+      : 0;
+
+    const endingBalance = currentScopeBalance - postPeriodDelta;
+
+    const fullPeriodDelta = dateRange
+      ? scopeAllTxs
+          .filter((t) => t.date >= dateRange.start && t.date <= dateRange.end)
+          .reduce((sum, t) => sum + getTxDelta(t), 0)
+      : scopeAllTxs.reduce((sum, t) => sum + getTxDelta(t), 0);
+
+    const beginningBalance = endingBalance - fullPeriodDelta;
 
     // Calculate running balance per row
     let currentRun = beginningBalance;
     const withRunningBalance = list.map((tx, idx) => {
-      if (tx.type === 'income') {
-        currentRun += Number(tx.amount) || 0;
-      } else if (tx.type === 'expense') {
-        currentRun -= Number(tx.amount) || 0;
-      } else if (tx.type === 'transfer' && selectedAccount) {
-        if (tx.toAccountName === selectedAccount.name) {
-          currentRun += Number(tx.amount) || 0;
-        } else if (tx.accountName === selectedAccount.name) {
-          currentRun -= Number(tx.amount) || 0;
-        }
-      }
+      currentRun += getTxDelta(tx);
       return {
         ...tx,
         rowNumber: idx + 1,
@@ -362,7 +389,9 @@ export const FinancialStatementModal = ({
       const escapedDesc = sanitizeCsvCell(descText);
       const cat = sanitizeCsvCell(tx.category || '-');
       const acc = sanitizeCsvCell(tx.accountName || '-');
-      const dk = sanitizeCsvCell(tx.type === 'income' ? 'Kredit (CR)' : 'Debit (DB)');
+      const isIncomingRow = tx.type === 'income' || tx.type === 'debt_in' || (tx.type === 'transfer' && selectedAccount && tx.toAccountName === selectedAccount.name);
+      const isOutgoingRow = tx.type === 'expense' || tx.type === 'debt_out' || (tx.type === 'transfer' && selectedAccount && tx.accountName === selectedAccount.name);
+      const dk = sanitizeCsvCell(isIncomingRow ? 'Kredit (CR)' : isOutgoingRow ? 'Debit (DB)' : 'Transfer (TR)');
       const amount = sanitizeCsvCell(tx.amount || 0);
       const runBal = sanitizeCsvCell(tx.runningBalance || 0);
       const rowNum = sanitizeCsvCell(tx.rowNumber);
@@ -753,8 +782,8 @@ export const FinancialStatementModal = ({
                   <tbody>
                     {transactionsChronological.map((tx) => {
                       const isTransfer = tx.type === 'transfer';
-                      const isOutgoing = tx.type === 'expense' || (isTransfer && selectedAccount && tx.accountName === selectedAccount.name);
-                      const isIncoming = tx.type === 'income' || (isTransfer && selectedAccount && tx.toAccountName === selectedAccount.name);
+                      const isOutgoing = tx.type === 'expense' || tx.type === 'debt_out' || (isTransfer && selectedAccount && tx.accountName === selectedAccount.name);
+                      const isIncoming = tx.type === 'income' || tx.type === 'debt_in' || (isTransfer && selectedAccount && tx.toAccountName === selectedAccount.name);
 
                       const desc = isTransfer
                         ? (selectedAccount

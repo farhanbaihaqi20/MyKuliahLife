@@ -44,9 +44,20 @@ export const PayBillModal = ({
   const [recordTransaction, setRecordTransaction] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Initialize form state cleanly when opening for a bill
+  // Initialize form state cleanly when opening for a bill (never wipe draft on accounts ref change)
+  const wasOpenRef = React.useRef(false);
+  const lastBillIdRef = React.useRef(null);
   useEffect(() => {
-    if (!isOpen || !bill) return;
+    if (!isOpen || !bill) {
+      wasOpenRef.current = false;
+      lastBillIdRef.current = null;
+      return;
+    }
+    if (wasOpenRef.current && lastBillIdRef.current === bill.id) {
+      return;
+    }
+    wasOpenRef.current = true;
+    lastBillIdRef.current = bill.id;
 
     const billAmt = Number(bill.amount) || 0;
     setAmountStr(formatRupiahNumber(billAmt));

@@ -19,6 +19,7 @@ import {
 import confetti from 'canvas-confetti';
 import { useApp } from '../../context/AppContext';
 import { sanitizeUrl, isSafeExternalUrl } from '../../utils/security';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import {
   ATTENDANCE_STATUS_META,
   computeAttendanceStats,
@@ -62,6 +63,7 @@ export default function CourseDetailModal({
   const [activeSubTab, setActiveSubTab] = useState('attendance'); // attendance | tasks | notes | grade
   const [activeBrush, setActiveBrush] = useState('present');
   const [selectedGrade, setSelectedGrade] = useState('A');
+  const [confirmState, setConfirmState] = useState(null);
 
   // Inline Quick Add Task
   const [isAddingTask, setIsAddingTask] = useState(false);
@@ -216,14 +218,15 @@ export default function CourseDetailModal({
   };
 
   const handleDeleteThisCourse = () => {
-    if (
-      window.confirm(
-        `Hapus mata kuliah "${currentCourse.name}" beserta jadwal, tugas, dan presensinya?`
-      )
-    ) {
-      deleteCourse(currentCourse.id);
-      onClose();
-    }
+    setConfirmState({
+      title: 'Hapus Mata Kuliah?',
+      description: `Mata kuliah "${currentCourse.name}" beserta jadwal, tugas, dan presensinya akan dihapus.`,
+      onConfirm: () => {
+        deleteCourse(currentCourse.id);
+        setConfirmState(null);
+        onClose();
+      }
+    });
   };
 
   const pendingTaskCount = courseAssignments.filter((a) => a.status !== 'completed').length;
@@ -623,9 +626,14 @@ export default function CourseDetailModal({
                               type="button"
                               className="fn-icon-del-btn"
                               onClick={() => {
-                                if (window.confirm(`Hapus tugas "${asg.title}"?`)) {
-                                  deleteAssignment(asg.id);
-                                }
+                                setConfirmState({
+                                  title: 'Hapus Tugas?',
+                                  description: `Tugas "${asg.title}" akan dihapus permanen.`,
+                                  onConfirm: () => {
+                                    deleteAssignment(asg.id);
+                                    setConfirmState(null);
+                                  }
+                                });
                               }}
                               title="Hapus tugas"
                             >
@@ -754,9 +762,14 @@ export default function CourseDetailModal({
                           type="button"
                           className="fn-icon-del-btn"
                           onClick={() => {
-                            if (window.confirm(`Hapus catatan "${n.topic}"?`)) {
-                              deleteCourseNote(n.id);
-                            }
+                            setConfirmState({
+                              title: 'Hapus Catatan?',
+                              description: `Catatan "${n.topic}" akan dihapus permanen.`,
+                              onConfirm: () => {
+                                deleteCourseNote(n.id);
+                                setConfirmState(null);
+                              }
+                            });
                           }}
                           title="Hapus catatan"
                         >
@@ -856,6 +869,14 @@ export default function CourseDetailModal({
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmState)}
+        title={confirmState?.title}
+        description={confirmState?.description}
+        onConfirm={confirmState?.onConfirm}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   );
 }

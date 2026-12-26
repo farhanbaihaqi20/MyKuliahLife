@@ -96,11 +96,17 @@ export const authService = {
 
   // Keluar / Sign Out
   async signOut() {
-    if (!isSupabaseConfigured() || !supabase) return;
+    if (!isSupabaseConfigured() || !supabase) return { success: true };
     try {
-      await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        console.warn('Error during sign out:', error);
+        return { success: false, error };
+      }
+      return { success: true };
     } catch (err) {
       console.warn('Error during sign out:', err);
+      return { success: false, error: err };
     }
   },
 
@@ -754,7 +760,11 @@ export const dataSyncService = {
           amount: Number(b.amount),
           dueDate: b.due_date,
           category: b.category,
-          isPaid: Boolean(b.is_paid)
+          isPaid: Boolean(b.is_paid),
+          paidAt: b.paid_at || null,
+          paidAccountName: b.paid_account_name || null,
+          paidAmount: b.paid_amount !== null && b.paid_amount !== undefined ? Number(b.paid_amount) : null,
+          paidTransactionId: b.paid_transaction_id || null
         })),
         savingsTargets: (targetsRes.data || []).map(st => ({
           id: st.id,
@@ -763,7 +773,8 @@ export const dataSyncService = {
           currentAmount: Number(st.current_amount),
           deadline: st.deadline,
           category: st.category,
-          icon: st.icon || '🎯'
+          icon: st.icon || '🎯',
+          history: Array.isArray(st.history) ? st.history : []
         })),
         fuelLogs: (fuelLogsRes?.data || []).map(fl => ({
           id: fl.id,
@@ -1480,10 +1491,33 @@ export const cloudService = {
     }
   },
 
-  async toggleBill(billId, isPaid) {
+  async toggleBill(billId, isPaid, meta = null) {
     if (!isSupabaseConfigured() || !supabase || !billId) return;
     try {
-      const { error } = await supabase.from('bills').update({ is_paid: isPaid }).eq('id', billId);
+      const basePayload = { is_paid: Boolean(isPaid) };
+      const fullPayload = meta
+        ? {
+            ...basePayload,
+            paid_at: meta.paidAt ?? null,
+            paid_account_name: meta.paidAccountName ?? null,
+            paid_amount: meta.paidAmount !== null && meta.paidAmount !== undefined ? Number(meta.paidAmount) : null,
+            paid_transaction_id: meta.paidTransactionId ?? null
+          }
+        : (isPaid
+            ? basePayload
+            : {
+                ...basePayload,
+                paid_at: null,
+                paid_account_name: null,
+                paid_amount: null,
+                paid_transaction_id: null
+              });
+
+      let { error } = await supabase.from('bills').update(fullPayload).eq('id', billId);
+      if (error && (error.code === '42703' || error.code === 'PGRST204' || String(error.message || '').includes('paid_'))) {
+        const retry = await supabase.from('bills').update(basePayload).eq('id', billId);
+        error = retry.error;
+      }
       if (error) console.error('Cloud toggle bill error:', error);
     } catch (e) {
       console.error('Catch toggleBill:', e);
@@ -1521,10 +1555,16 @@ export const cloudService = {
     }
   },
 
-  async updateTargetAmount(targetId, currentAmount) {
+  async updateTargetAmount(targetId, currentAmount, history = undefined) {
     if (!isSupabaseConfigured() || !supabase || !targetId) return;
     try {
-      const { error } = await supabase.from('savings_targets').update({ current_amount: Number(currentAmount) }).eq('id', targetId);
+      const basePayload = { current_amount: Number(currentAmount) };
+      const fullPayload = Array.isArray(history) ? { ...basePayload, history } : basePayload;
+      let { error } = await supabase.from('savings_targets').update(fullPayload).eq('id', targetId);
+      if (error && (error.code === '42703' || error.code === 'PGRST204' || String(error.message || '').includes('history'))) {
+        const retry = await supabase.from('savings_targets').update(basePayload).eq('id', targetId);
+        error = retry.error;
+      }
       if (error) console.error('Cloud update target error:', error);
     } catch (e) {
       console.error('Catch updateTargetAmount:', e);

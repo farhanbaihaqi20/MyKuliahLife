@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { useApp } from '../context/AppContext';
 import { FinanceReportView } from '../components/finance/FinanceReportView';
 import { formatRupiahNumber, parseRupiahNumber, maskMoney, formatCompactRupiah, getRelativeDateInfo, getLocalDateString } from '../utils/formatters';
@@ -484,32 +485,54 @@ export const FinanceView = () => {
     setEditingAccount(null);
   };
 
+  const [confirmState, setConfirmState] = useState(null);
+
   const handleDeleteAccount = (accId, accName) => {
     if (data.accounts.length <= 1) {
       alert('Kamu harus memiliki minimal satu dompet aktif!');
       return;
     }
-    if (window.confirm(`Hapus dompet "${accName}"?`)) {
-      deleteAccount(accId);
-    }
+    setConfirmState({
+      title: 'Hapus Dompet?',
+      description: `Dompet "${accName}" akan dihapus dari daftar akun Anda.`,
+      onConfirm: () => {
+        deleteAccount(accId);
+        setConfirmState(null);
+      }
+    });
   };
 
   const handleDeleteTransaction = (txId, note, amount) => {
-    if (window.confirm(`Hapus transaksi "${note || 'Transaksi'}" sebesar Rp ${amount.toLocaleString('id-ID')}? Saldo dompet akan otomatis dikoreksi.`)) {
-      deleteTransaction(txId, true);
-    }
+    setConfirmState({
+      title: 'Hapus Transaksi?',
+      description: `Transaksi "${note || 'Transaksi'}" sebesar Rp ${Number(amount || 0).toLocaleString('id-ID')} akan dihapus. Saldo dompet akan otomatis dikoreksi.`,
+      onConfirm: () => {
+        deleteTransaction(txId, true);
+        setConfirmState(null);
+      }
+    });
   };
 
   const handleDeleteBill = (billId, title) => {
-    if (window.confirm(`Hapus tagihan "${title}"?`)) {
-      deleteBill(billId);
-    }
+    setConfirmState({
+      title: 'Hapus Tagihan?',
+      description: `Tagihan "${title}" akan dihapus permanen.`,
+      onConfirm: () => {
+        deleteBill(billId);
+        setConfirmState(null);
+      }
+    });
   };
 
   const handleDeleteTarget = (targetId, title) => {
-    if (window.confirm(`Hapus target celengan "${title}"?`)) {
-      deleteSavingsTarget(targetId);
-    }
+    setConfirmState({
+      title: 'Hapus Target Celengan?',
+      description: `Target celengan "${title}" akan dihapus permanen.`,
+      onConfirm: () => {
+        deleteSavingsTarget(targetId);
+        setConfirmState(null);
+      }
+    });
   };
 
   const desktopMeta = {
@@ -2417,6 +2440,14 @@ export const FinanceView = () => {
         onConfirmUnpay={async (billId, opts) => {
           await unpayBill(billId, opts);
         }}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmState)}
+        title={confirmState?.title}
+        description={confirmState?.description}
+        onConfirm={confirmState?.onConfirm}
+        onCancel={() => setConfirmState(null)}
       />
     </div>
   );

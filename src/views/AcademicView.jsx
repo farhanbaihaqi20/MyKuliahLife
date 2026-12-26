@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { useApp } from '../context/AppContext';
 import {
   Calendar,
@@ -71,6 +72,7 @@ export const AcademicView = () => {
   const [selectedDay, setSelectedDay] = useState(todayDayName);
 
   // Semester Picker & Course modals
+  const [confirmState, setConfirmState] = useState(null);
   const [isSemesterPickerOpen, setIsSemesterPickerOpen] = useState(false);
   const [selectedCourseForDetail, setSelectedCourseForDetail] = useState(null);
   const [selectedCourseForEdit, setSelectedCourseForEdit] = useState(null);
@@ -401,9 +403,14 @@ export const AcademicView = () => {
   };
 
   const handleDeleteNote = (noteId, topic) => {
-    if (window.confirm(`Hapus catatan "${topic}"?`)) {
-      deleteCourseNote(noteId);
-    }
+    setConfirmState({
+      title: 'Hapus Catatan?',
+      description: `Catatan "${topic}" akan dihapus permanen.`,
+      onConfirm: () => {
+        deleteCourseNote(noteId);
+        setConfirmState(null);
+      }
+    });
   };
 
   const desktopMeta = {
@@ -999,9 +1006,14 @@ export const AcademicView = () => {
                             type="button"
                             className="fn-icon-del-btn"
                             onClick={() => {
-                              if (window.confirm(`Hapus tugas "${asg.title}"?`)) {
-                                deleteAssignment(asg.id);
-                              }
+                              setConfirmState({
+                                title: 'Hapus Tugas?',
+                                description: `Tugas "${asg.title}" akan dihapus permanen.`,
+                                onConfirm: () => {
+                                  deleteAssignment(asg.id);
+                                  setConfirmState(null);
+                                }
+                              });
                             }}
                             title="Hapus tugas"
                             aria-label={`Hapus ${asg.title}`}
@@ -1900,13 +1912,14 @@ export const AcademicView = () => {
                 onClick={() => {
                   const c = selectedCourseForAction;
                   setSelectedCourseForAction(null);
-                  if (
-                    window.confirm(
-                      `Hapus matakuliah "${c.name}" beserta jadwal, tugas, dan presensinya?`
-                    )
-                  ) {
-                    deleteCourse(c.id);
-                  }
+                  setConfirmState({
+                    title: 'Hapus Mata Kuliah?',
+                    description: `Mata kuliah "${c.name}" beserta jadwal, tugas, dan presensinya akan dihapus.`,
+                    onConfirm: () => {
+                      deleteCourse(c.id);
+                      setConfirmState(null);
+                    }
+                  });
                 }}
               >
                 <Trash2 size={16} />
@@ -2062,6 +2075,14 @@ export const AcademicView = () => {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmState)}
+        title={confirmState?.title}
+        description={confirmState?.description}
+        onConfirm={confirmState?.onConfirm}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   );
 };

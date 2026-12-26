@@ -383,6 +383,27 @@ export const AppProvider = ({ children }) => {
   }, []);
   const [isResetPasswordModalOpen, setIsResetPasswordModalOpen] = useState(false);
   const [isCycleModalOpen, setIsCycleModalOpen] = useState(false);
+  const [currentDateKey, setCurrentDateKey] = useState(() => getLocalDateString());
+
+  // Refresh currentDateKey whenever the tab regains focus or crosses midnight
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const syncTodayKey = () => {
+      const next = getLocalDateString();
+      setCurrentDateKey(prev => (prev === next ? prev : next));
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncTodayKey();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', syncTodayKey);
+    const interval = setInterval(syncTodayKey, 60_000);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', syncTodayKey);
+      clearInterval(interval);
+    };
+  }, []);
 
   // Refs for native back-button history stack, modal-first close handling & race-free state sync
   const navRef = useRef(initialNav);
@@ -890,14 +911,12 @@ export const AppProvider = ({ children }) => {
         setIsResetPasswordModalOpen(true);
       }
 
-      // Purge sensitive auth tokens from address bar to prevent token leakage via Referrer or shoulder surfing
-      if (typeof window !== 'undefined' && (window.location.hash.includes('access_token') || window.location.hash.includes('type=recovery') || window.location.search.includes('code='))) {
-        try {
-          window.history.replaceState(null, document.title, window.location.pathname);
-        } catch {
-          // ignore
-        }
-      }
+      // Purge sensitive auth tokens from address bar after bootstrap completes (so pending migration checks still see callback params)
+      const shouldCleanAuthUrl =
+        typeof window !== 'undefined' &&
+        (window.location.hash.includes('access_token') ||
+          window.location.hash.includes('type=recovery') ||
+          window.location.search.includes('code='));
 
       if (newUser && (event === 'SIGNED_IN' || event === 'USER_UPDATED')) {
         try {
@@ -910,7 +929,16 @@ export const AppProvider = ({ children }) => {
           // Handle pending Guest -> Cloud migration (Email OTP or Google OAuth)
           if (getPendingGuestMigration()) {
             const handled = await executeGuestMigrationIfNeeded(newUser);
-            if (handled) return;
+            if (handled) {
+              if (shouldCleanAuthUrl) {
+                try {
+                  window.history.replaceState(null, document.title, window.location.pathname);
+                } catch {
+                  // ignore
+                }
+              }
+              return;
+            }
           }
 
           const rawCloudData = await dataSyncService.loadUserData(newUser.id);
@@ -948,6 +976,13 @@ export const AppProvider = ({ children }) => {
         } finally {
           if (mounted && !migrationInFlightRef.current) {
             setIsAuthLoading(false);
+          }
+          if (shouldCleanAuthUrl) {
+            try {
+              window.history.replaceState(null, document.title, window.location.pathname);
+            } catch {
+              // ignore
+            }
           }
         }
       } else if (event === 'SIGNED_OUT') {
@@ -1115,7 +1150,25 @@ export const AppProvider = ({ children }) => {
                         };
                       })
                     : prev.savingsTargets,
-                debts: Array.isArray(rawCloudData.debts) ? rawCloudData.debts : prev.debts
+                debts: Array.isArray(rawCloudData.debts) ? rawCloudData.debts : prev.debts,
+                fuelLogs: Array.isArray(rawCloudData.fuelLogs) ? rawCloudData.fuelLogs : prev.fuelLogs,
+                fuelSettings: rawCloudData.fuelSettings || prev.fuelSettings,
+                maintenanceSchedules: Array.isArray(rawCloudData.maintenanceSchedules) ? rawCloudData.maintenanceSchedules : prev.maintenanceSchedules,
+                maintenanceLogs: Array.isArray(rawCloudData.maintenanceLogs) ? rawCloudData.maintenanceLogs : prev.maintenanceLogs,
+                doctorVisits: Array.isArray(rawCloudData.doctorVisits) ? rawCloudData.doctorVisits : prev.doctorVisits,
+                medications: Array.isArray(rawCloudData.medications) ? rawCloudData.medications : prev.medications,
+                waterIntakeLogs: Array.isArray(rawCloudData.waterIntakeLogs) ? rawCloudData.waterIntakeLogs : prev.waterIntakeLogs,
+                waterIntakeTarget: Number(rawCloudData.waterIntakeTarget) || prev.waterIntakeTarget || 2000,
+                sleepLogs: Array.isArray(rawCloudData.sleepLogs) ? rawCloudData.sleepLogs : prev.sleepLogs,
+                bmiLogs: Array.isArray(rawCloudData.bmiLogs) ? rawCloudData.bmiLogs : prev.bmiLogs,
+                moodLogs: Array.isArray(rawCloudData.moodLogs) ? rawCloudData.moodLogs : prev.moodLogs,
+                dailyHabits: Array.isArray(rawCloudData.dailyHabits) && rawCloudData.dailyHabits.length > 0 ? rawCloudData.dailyHabits : prev.dailyHabits,
+                habitLogs: Array.isArray(rawCloudData.habitLogs) ? rawCloudData.habitLogs : prev.habitLogs,
+                symptomLogs: Array.isArray(rawCloudData.symptomLogs) ? rawCloudData.symptomLogs : prev.symptomLogs,
+                focusBreathLogs: Array.isArray(rawCloudData.focusBreathLogs) ? rawCloudData.focusBreathLogs : prev.focusBreathLogs,
+                wellnessPreferences: rawCloudData.wellnessPreferences
+                  ? { ...DEFAULT_WELLNESS_PREFERENCES, ...(prev.wellnessPreferences || {}), ...rawCloudData.wellnessPreferences }
+                  : prev.wellnessPreferences
               };
 
               saveLocalData(merged, user.id);
@@ -1294,7 +1347,16 @@ export const AppProvider = ({ children }) => {
       provider: 'email'
     });
     try {
-      await authService.signOut();
+      const signOutRes = await authService.signOut();
+      if (signOutRes?.success === false) {
+        preserveGuestOnSignOutRef.current = false;
+        const preservedGuest = loadLocalData(null) || CLEAN_DATA;
+        setSession(null);
+        setUser(null);
+        setSessionMode('guest');
+        setGuestModeType('guest');
+        setData(preservedGuest);
+      }
     } catch {
       // ensure fallback back to guest even if signOut had a network blip
       preserveGuestOnSignOutRef.current = false;
@@ -1759,11 +1821,11 @@ export const AppProvider = ({ children }) => {
     }
   };
 
-  // Financial Cycle Calculation
+  // Financial Cycle Calculation (refreshes automatically across midnight via currentDateKey)
   const startDayOfMonth = data.budget?.startDayOfMonth || 1;
   const financialCycle = useMemo(() => {
     return getFinancialCycle(startDayOfMonth, new Date());
-  }, [startDayOfMonth]);
+  }, [startDayOfMonth, currentDateKey]);
 
   const setStartDayOfMonth = (newDay) => {
     const day = Math.min(Math.max(Math.round(Number(newDay)) || 1, 1), 28);
@@ -1801,8 +1863,8 @@ export const AppProvider = ({ children }) => {
       .reduce((sum, t) => sum + t.amount, 0);
   }, [data.transactions, financialCycle]);
 
-  // Today's transaction summary
-  const todayDateStr = useMemo(() => getLocalDateString(), []);
+  // Today's transaction summary (refreshes automatically across midnight via currentDateKey)
+  const todayDateStr = currentDateKey;
 
   const todayTransactions = useMemo(() => {
     return (data.transactions || []).filter(t => {
@@ -1865,16 +1927,16 @@ export const AppProvider = ({ children }) => {
 
   // --- SEHATKU (HEALTH) COMPUTED ---
   const activeMedications = useMemo(() => {
-    const todayStr = getLocalDateString();
+    const todayStr = currentDateKey;
     return (data.medications || []).filter(m => {
       if (m.status !== 'active') return false;
       if (m.endDate && m.endDate < todayStr) return false;
       return true;
     });
-  }, [data.medications]);
+  }, [data.medications, currentDateKey]);
 
   const todayDoseSchedule = useMemo(() => {
-    const todayStr = getLocalDateString();
+    const todayStr = currentDateKey;
     const items = [];
     activeMedications.forEach(med => {
       (med.scheduleTimes || []).forEach(time => {
@@ -1892,29 +1954,29 @@ export const AppProvider = ({ children }) => {
       });
     });
     return items.sort((a, b) => String(a.time).localeCompare(String(b.time)));
-  }, [activeMedications]);
+  }, [activeMedications, currentDateKey]);
 
   const upcomingVisit = useMemo(() => {
-    const todayStr = getLocalDateString();
+    const todayStr = currentDateKey;
     const upcoming = (data.doctorVisits || [])
       .filter(v => v.nextVisitDate && v.nextVisitDate >= todayStr)
       .sort((a, b) => String(a.nextVisitDate).localeCompare(String(b.nextVisitDate)));
     return upcoming[0] || null;
-  }, [data.doctorVisits]);
+  }, [data.doctorVisits, currentDateKey]);
 
   // --- SEHATKU (WELLNESS) COMPUTED ---
   const todayWaterIntake = useMemo(() => {
-    const today = getLocalDateString();
+    const today = currentDateKey;
     return (data.waterIntakeLogs || [])
       .filter(l => l.date === today)
       .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-  }, [data.waterIntakeLogs]);
+  }, [data.waterIntakeLogs, currentDateKey]);
 
   const todaySleepLog = useMemo(() => {
-    const today = getLocalDateString();
+    const today = currentDateKey;
     const logs = (data.sleepLogs || []).filter(l => l.date === today);
     return logs.length > 0 ? logs[0] : null;
-  }, [data.sleepLogs]);
+  }, [data.sleepLogs, currentDateKey]);
 
   const latestBmi = useMemo(() => {
     const logs = [...(data.bmiLogs || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
@@ -1922,10 +1984,10 @@ export const AppProvider = ({ children }) => {
   }, [data.bmiLogs]);
 
   const todayMood = useMemo(() => {
-    const today = getLocalDateString();
+    const today = currentDateKey;
     const logs = (data.moodLogs || []).filter(l => l.date === today);
     return logs.length > 0 ? logs[0] : null;
-  }, [data.moodLogs]);
+  }, [data.moodLogs, currentDateKey]);
 
   const dailyHabits = useMemo(() => {
     return Array.isArray(data.dailyHabits) && data.dailyHabits.length > 0
@@ -1934,10 +1996,10 @@ export const AppProvider = ({ children }) => {
   }, [data.dailyHabits]);
 
   const todayHabitIds = useMemo(() => {
-    const today = getLocalDateString();
+    const today = currentDateKey;
     const found = (data.habitLogs || []).find(l => l.date === today);
     return Array.isArray(found?.completedIds) ? found.completedIds : [];
-  }, [data.habitLogs]);
+  }, [data.habitLogs, currentDateKey]);
 
   const wellnessPreferences = useMemo(() => ({
     ...DEFAULT_WELLNESS_PREFERENCES,
@@ -2004,23 +2066,89 @@ export const AppProvider = ({ children }) => {
   };
 
   const editAccount = (accId, updatedFields) => {
-    setData(prev => ({
+    const prev = dataRef.current || CLEAN_DATA;
+    const prevAccounts = Array.isArray(prev.accounts) ? prev.accounts : [];
+    const targetAcc = prevAccounts.find(a => a.id === accId);
+    if (!targetAcc) return;
+
+    const oldName = targetAcc.name;
+    const nextNameRaw = updatedFields.name !== undefined ? String(updatedFields.name).trim() : oldName;
+    if (!nextNameRaw) return;
+    const isDuplicateName = prevAccounts.some(
+      a => a.id !== accId && String(a.name || '').trim().toLowerCase() === nextNameRaw.toLowerCase()
+    );
+    const finalName = isDuplicateName ? oldName : nextNameRaw;
+    const didRename = finalName !== oldName;
+    const safeFields = { ...updatedFields, name: finalName };
+
+    const nextAccounts = prevAccounts.map(a => {
+      if (a.id === accId) {
+        return { ...a, ...safeFields };
+      }
+      if (safeFields.isPrimary) {
+        return { ...a, isPrimary: false };
+      }
+      return a;
+    });
+
+    const txsToSync = [];
+    const nextTransactions = didRename
+      ? (Array.isArray(prev.transactions) ? prev.transactions : []).map(t => {
+          const matchFrom = t.accountName === oldName;
+          const matchTo = t.type === 'transfer' && t.toAccountName === oldName;
+          if (!matchFrom && !matchTo) return t;
+          const updatedTx = {
+            ...t,
+            ...(matchFrom ? { accountName: finalName } : {}),
+            ...(matchTo ? { toAccountName: finalName } : {})
+          };
+          txsToSync.push(updatedTx);
+          return updatedTx;
+        })
+      : prev.transactions;
+
+    const debtsToSync = [];
+    const nextDebts = didRename
+      ? (Array.isArray(prev.debts) ? prev.debts : []).map(d => {
+          if (d.accountName !== oldName) return d;
+          const updatedDebt = { ...d, accountName: finalName };
+          debtsToSync.push(updatedDebt);
+          return updatedDebt;
+        })
+      : prev.debts;
+
+    const nextBills = didRename
+      ? (Array.isArray(prev.bills) ? prev.bills : []).map(b =>
+          b.paidAccountName === oldName ? { ...b, paidAccountName: finalName } : b
+        )
+      : prev.bills;
+
+    const nextData = {
       ...prev,
-      accounts: (Array.isArray(prev.accounts) ? prev.accounts : []).map(a => {
-        if (a.id === accId) {
-          return { ...a, ...updatedFields };
-        }
-        if (updatedFields.isPrimary) {
-          return { ...a, isPrimary: false };
-        }
-        return a;
-      })
-    }));
+      accounts: nextAccounts,
+      transactions: nextTransactions,
+      debts: nextDebts,
+      bills: nextBills
+    };
+    dataRef.current = nextData;
+    setData(nextData);
+
     if (user?.id) {
-      cloudService.updateAccount(accId, updatedFields);
-      if (updatedFields.isPrimary) {
-        (Array.isArray(dataRef.current.accounts) ? dataRef.current.accounts : []).filter(a => a.id !== accId && a.isPrimary).forEach(a => {
+      cloudService.updateAccount(accId, safeFields);
+      if (safeFields.isPrimary) {
+        prevAccounts.filter(a => a.id !== accId && a.isPrimary).forEach(a => {
           cloudService.updateAccount(a.id, { isPrimary: false });
+        });
+      }
+      if (didRename) {
+        txsToSync.forEach(t => {
+          cloudService.updateTransaction(user.id, t.id, {
+            accountName: t.accountName,
+            toAccountName: t.type === 'transfer' ? t.toAccountName : null
+          }, []).catch(err => console.warn('Sync renamed tx account error:', err));
+        });
+        debtsToSync.forEach(d => {
+          cloudService.updateDebt(d.id, { accountName: d.accountName }, user.id).catch(err => console.warn('Sync renamed debt account error:', err));
         });
       }
     }
@@ -2461,7 +2589,12 @@ export const AppProvider = ({ children }) => {
     }));
 
     if (user?.id) {
-      cloudService.toggleBill(billId, true);
+      cloudService.toggleBill(billId, true, {
+        paidAt: date,
+        paidAccountName: recordTransaction ? accountName || null : null,
+        paidAmount: payAmount,
+        paidTransactionId: createdTx?.id || null
+      });
     }
 
     return createdTx;
@@ -2566,35 +2699,28 @@ export const AppProvider = ({ children }) => {
     const target = prevTargets.find(st => st.id === targetId);
     if (!target || !Number.isFinite(depositAmount)) return;
     const finalAmount = (Number(target.currentAmount) || 0) + depositAmount;
+    const newHistory = [
+      {
+        id: `sh-${Date.now()}`,
+        amount: depositAmount,
+        date: getLocalDateString(),
+        note
+      },
+      ...(Array.isArray(target.history) ? target.history : [])
+    ];
 
-    setData(prev => {
-      const next = {
-        ...prev,
-        savingsTargets: (Array.isArray(prev.savingsTargets) ? prev.savingsTargets : []).map(st => {
-          if (st.id === targetId) {
-            const newHistory = [
-              {
-                id: `sh-${Date.now()}`,
-                amount: depositAmount,
-                date: getLocalDateString(),
-                note
-              },
-              ...(st.history || [])
-            ];
-            return {
-              ...st,
-              currentAmount: finalAmount,
-              history: newHistory
-            };
-          }
-          return st;
-        })
-      };
-      dataRef.current = next;
-      return next;
-    });
+    const next = {
+      ...dataRef.current,
+      savingsTargets: prevTargets.map(st =>
+        st.id === targetId
+          ? { ...st, currentAmount: finalAmount, history: newHistory }
+          : st
+      )
+    };
+    dataRef.current = next;
+    setData(next);
     if (user?.id) {
-      cloudService.updateTargetAmount(targetId, finalAmount);
+      cloudService.updateTargetAmount(targetId, finalAmount, newHistory);
     }
   };
 
@@ -3689,21 +3815,76 @@ export const AppProvider = ({ children }) => {
       ? { ...currSettings, currentOdometer: odometerVal }
       : currSettings;
 
-    setData(prev => {
-      const nextLogs = (prev.maintenanceLogs || []).map(l => (l.id === logId ? savedLog : l));
-      const nextData = {
-        ...prev,
-        maintenanceLogs: nextLogs,
-        fuelSettings: updatedFuelSettings
-      };
-      if (!isAuthLoading) {
-        saveLocalData(nextData, user?.id);
+    const prev = dataRef.current || CLEAN_DATA;
+    const nextLogs = (Array.isArray(prev.maintenanceLogs) ? prev.maintenanceLogs : []).map(l => (l.id === logId ? savedLog : l));
+
+    // Recalculate affected maintenance schedules from updated logs
+    const affectedKeys = new Set([
+      ...(Array.isArray(oldLog.items) ? oldLog.items.map(it => it?.componentKey).filter(Boolean) : []),
+      ...(Array.isArray(items) ? items.map(it => it?.componentKey).filter(Boolean) : [])
+    ]);
+    const currSchedules = Array.isArray(prev.maintenanceSchedules) ? [...prev.maintenanceSchedules] : [];
+    const schedulesToUpsert = [];
+    const motorType = currSettings.motorType || 'Matic';
+    const effectiveMap = new Map(buildEffectiveSchedules(currSchedules, motorType).map(s => [s.componentKey, s]));
+
+    affectedKeys.forEach(compKey => {
+      const matchingLogs = nextLogs
+        .filter(l => Array.isArray(l.items) && l.items.some(it => it?.componentKey === compKey))
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || ((Number(b.odometer) || 0) - (Number(a.odometer) || 0)));
+
+      const base = currSchedules.find(s => s.componentKey === compKey) || effectiveMap.get(compKey);
+      if (!base) return;
+
+      let updatedSched;
+      if (matchingLogs.length > 0) {
+        const latest = matchingLogs[0];
+        const latestItem = latest.items.find(it => it?.componentKey === compKey);
+        const latestKmLog = matchingLogs.find(l => l.odometer !== null && l.odometer !== undefined && Number.isFinite(Number(l.odometer)));
+        updatedSched = {
+          ...base,
+          id: base.id || generateUUID(),
+          lastServiceDate: latest.date || null,
+          lastServiceKm: latestKmLog ? Number(latestKmLog.odometer) : null,
+          lastBrand:
+            latestItem?.brand ||
+            ((compKey === 'oil_engine' || compKey === 'oil_gear') ? (latest.oilBrand || '') : '') ||
+            '',
+          isActive: true
+        };
+      } else {
+        updatedSched = {
+          ...base,
+          id: base.id || generateUUID(),
+          lastServiceDate: null,
+          lastServiceKm: null,
+          lastBrand: ''
+        };
       }
-      return nextData;
+
+      const idx = currSchedules.findIndex(s => s.componentKey === compKey);
+      if (idx >= 0) currSchedules[idx] = updatedSched;
+      else currSchedules.push(updatedSched);
+      schedulesToUpsert.push(updatedSched);
     });
+
+    const nextData = {
+      ...prev,
+      maintenanceLogs: nextLogs,
+      maintenanceSchedules: currSchedules,
+      fuelSettings: updatedFuelSettings
+    };
+    dataRef.current = nextData;
+    setData(nextData);
+    if (!isAuthLoading) {
+      saveLocalData(nextData, user?.id);
+    }
 
     if (user?.id) {
       await cloudService.updateMaintenanceLog(user.id, logId, savedLog);
+      for (const s of schedulesToUpsert) {
+        await cloudService.upsertMaintenanceSchedule(user.id, s);
+      }
       if (shouldBumpOdo) {
         await cloudService.upsertFuelSettings(user.id, updatedFuelSettings);
       }
@@ -3718,20 +3899,70 @@ export const AppProvider = ({ children }) => {
   };
 
   const deleteMaintenanceLog = async (logId, deleteLinkedTx = true) => {
-    const targetLog = (data.maintenanceLogs || []).find(l => l.id === logId);
+    const prev = dataRef.current || CLEAN_DATA;
+    const targetLog = (Array.isArray(prev.maintenanceLogs) ? prev.maintenanceLogs : []).find(l => l.id === logId);
     const linkedTxId = deleteLinkedTx && targetLog?.transactionId ? targetLog.transactionId : null;
+    const nextLogs = (Array.isArray(prev.maintenanceLogs) ? prev.maintenanceLogs : []).filter(l => l.id !== logId);
 
-    setData(prev => {
-      const nextLogs = (prev.maintenanceLogs || []).filter(l => l.id !== logId);
-      const nextData = {
-        ...prev,
-        maintenanceLogs: nextLogs
-      };
-      if (!isAuthLoading) {
-        saveLocalData(nextData, user?.id);
+    // Recalculate schedules that referenced the deleted log
+    const affectedKeys = new Set(
+      Array.isArray(targetLog?.items) ? targetLog.items.map(it => it?.componentKey).filter(Boolean) : []
+    );
+    const currSchedules = Array.isArray(prev.maintenanceSchedules) ? [...prev.maintenanceSchedules] : [];
+    const schedulesToUpsert = [];
+    const motorType = prev.fuelSettings?.motorType || 'Matic';
+    const effectiveMap = new Map(buildEffectiveSchedules(currSchedules, motorType).map(s => [s.componentKey, s]));
+
+    affectedKeys.forEach(compKey => {
+      const matchingLogs = nextLogs
+        .filter(l => Array.isArray(l.items) && l.items.some(it => it?.componentKey === compKey))
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || ((Number(b.odometer) || 0) - (Number(a.odometer) || 0)));
+
+      const base = currSchedules.find(s => s.componentKey === compKey) || effectiveMap.get(compKey);
+      if (!base) return;
+
+      let updatedSched;
+      if (matchingLogs.length > 0) {
+        const latest = matchingLogs[0];
+        const latestItem = latest.items.find(it => it?.componentKey === compKey);
+        const latestKmLog = matchingLogs.find(l => l.odometer !== null && l.odometer !== undefined && Number.isFinite(Number(l.odometer)));
+        updatedSched = {
+          ...base,
+          id: base.id || generateUUID(),
+          lastServiceDate: latest.date || null,
+          lastServiceKm: latestKmLog ? Number(latestKmLog.odometer) : null,
+          lastBrand:
+            latestItem?.brand ||
+            ((compKey === 'oil_engine' || compKey === 'oil_gear') ? (latest.oilBrand || '') : '') ||
+            '',
+          isActive: true
+        };
+      } else {
+        updatedSched = {
+          ...base,
+          id: base.id || generateUUID(),
+          lastServiceDate: null,
+          lastServiceKm: null,
+          lastBrand: ''
+        };
       }
-      return nextData;
+
+      const idx = currSchedules.findIndex(s => s.componentKey === compKey);
+      if (idx >= 0) currSchedules[idx] = updatedSched;
+      else currSchedules.push(updatedSched);
+      schedulesToUpsert.push(updatedSched);
     });
+
+    const nextData = {
+      ...prev,
+      maintenanceLogs: nextLogs,
+      maintenanceSchedules: currSchedules
+    };
+    dataRef.current = nextData;
+    setData(nextData);
+    if (!isAuthLoading) {
+      saveLocalData(nextData, user?.id);
+    }
 
     if (linkedTxId) {
       await deleteTransaction(linkedTxId, true);
@@ -3739,6 +3970,9 @@ export const AppProvider = ({ children }) => {
 
     if (user?.id) {
       await cloudService.deleteMaintenanceLog(user.id, logId);
+      for (const s of schedulesToUpsert) {
+        await cloudService.upsertMaintenanceSchedule(user.id, s);
+      }
       setSyncStatus({
         mode: 'online',
         message: 'Tersinkron Aman ke Cloud',

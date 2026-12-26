@@ -163,9 +163,10 @@ export const BudgetSettingsModal = ({
   const [isAutoBalance, setIsAutoBalance] = useState(true);
   const [focusedCatId, setFocusedCatId] = useState(null);
 
-  // Initialize allocations cleanly when opened
+  // Initialize allocations cleanly only when the modal transitions from closed to open
+  const wasOpenRef = React.useRef(false);
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !wasOpenRef.current) {
       const balanced = buildInitialAllocations(categories, totalBudget);
       setLocalTotalBudget(totalBudget);
       setTotalInputStr(formatRupiahNumber(totalBudget));
@@ -177,6 +178,7 @@ export const BudgetSettingsModal = ({
       setLastModifiedId(null);
       setFocusedCatId(null);
     }
+    wasOpenRef.current = isOpen;
   }, [isOpen, totalBudget, categories]);
 
   // Escape key closes modal safely (discards unsaved draft)

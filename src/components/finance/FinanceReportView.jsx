@@ -90,7 +90,7 @@ export const FinanceReportView = ({ onEditTransaction }) => {
     const prevDate = new Date(targetDate.getFullYear(), targetDate.getMonth() - 1, 15);
     const cycle = getFinancialCycle(startDayOfMonth, prevDate);
     const expenses = (data.transactions || []).filter(
-      (t) => (t.type === 'expense' || t.type === 'debt_out') && cycle.isDateInCycle(t.date)
+      (t) => t.type === 'expense' && cycle.isDateInCycle(t.date)
     );
     const total = expenses.reduce((s, t) => s + (Number(t.amount) || 0), 0);
     return {
@@ -99,16 +99,16 @@ export const FinanceReportView = ({ onEditTransaction }) => {
     };
   }, [targetDate, startDayOfMonth, data.transactions]);
 
-  // Active cycle expenses & incomes
+  // Active cycle expenses & incomes (consistent with AppContext budget cycle totals)
   const monthExpenses = useMemo(() => {
     return (data.transactions || [])
-      .filter((t) => (t.type === 'expense' || t.type === 'debt_out') && activeCycle.isDateInCycle(t.date))
+      .filter((t) => t.type === 'expense' && activeCycle.isDateInCycle(t.date))
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   }, [data.transactions, activeCycle]);
 
   const monthIncomes = useMemo(() => {
     return (data.transactions || []).filter(
-      (t) => (t.type === 'income' || t.type === 'debt_in') && activeCycle.isDateInCycle(t.date)
+      (t) => t.type === 'income' && activeCycle.isDateInCycle(t.date)
     );
   }, [data.transactions, activeCycle]);
 
@@ -277,7 +277,7 @@ export const FinanceReportView = ({ onEditTransaction }) => {
       const refD = new Date(now.getFullYear(), now.getMonth() - i, 15);
       const cycle = getFinancialCycle(startDayOfMonth, refD);
       const cycleTxs = (data.transactions || []).filter(
-        (t) => (t.type === 'expense' || t.type === 'debt_out') && cycle.isDateInCycle(t.date)
+        (t) => t.type === 'expense' && cycle.isDateInCycle(t.date)
       );
       const amount = cycleTxs.reduce((s, t) => s + (Number(t.amount) || 0), 0);
       const mIdx = refD.getMonth();
@@ -323,7 +323,7 @@ export const FinanceReportView = ({ onEditTransaction }) => {
       const refD = new Date(now.getFullYear(), now.getMonth() - i, 15);
       const cycle = getFinancialCycle(startDayOfMonth, refD);
       const hasAny = (data.transactions || []).some(
-        (t) => (t.type === 'expense' || t.type === 'debt_out') && cycle.isDateInCycle(t.date)
+        (t) => t.type === 'expense' && cycle.isDateInCycle(t.date)
       );
       if (hasAny) {
         return {
