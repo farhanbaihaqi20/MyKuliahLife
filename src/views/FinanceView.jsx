@@ -1872,86 +1872,130 @@ export const FinanceView = () => {
                   </div>
                 </div>
 
-                <div className="fn-wealth-subtitle">
-                  {accountTypeFilter !== 'all'
-                    ? `Filter aktif: ${filteredAccounts.length} akun ${accountTypeFilter === 'bank' ? 'Bank' : accountTypeFilter === 'ewallet' ? 'E-Wallet' : accountTypeFilter === 'cash' ? 'Tunai' : 'Lainnya'}`
-                    : `${(data.accounts || []).length} rekening & dompet aktif · Sinkron otomatis`}
+                <div className="fn-wealth-subtitle-row">
+                  <div className="fn-wealth-subtitle">
+                    {accountTypeFilter !== 'all'
+                      ? `Filter: ${filteredAccounts.length} akun ${accountTypeFilter === 'bank' ? 'Bank' : accountTypeFilter === 'ewallet' ? 'E-Wallet' : accountTypeFilter === 'cash' ? 'Tunai' : 'Lainnya'}`
+                      : `${(data.accounts || []).length} rekening & dompet aktif · Sinkron otomatis`}
+                  </div>
+                  {accountTypeFilter !== 'all' && (
+                    <button
+                      type="button"
+                      className="fn-wealth-reset-btn"
+                      onClick={() => setAccountTypeFilter('all')}
+                    >
+                      <X size={11} strokeWidth={2.5} />
+                      <span>Reset</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
-              {/* Clean Segmented Allocation Bar + Interactive Filter Legend */}
+              {/* Clean Segmented Allocation Bar + Equal-Width Interactive Metric Tiles */}
               <div className="fn-alloc-wrap">
-                <div className="fn-alloc-track">
+                <div className="fn-alloc-track" aria-hidden="true">
                   {pctBank > 0 && (
                     <div
-                      className="fn-alloc-seg bank"
-                      style={{ width: `${pctBank}%` }}
+                      className={`fn-alloc-seg bank ${accountTypeFilter !== 'all' && accountTypeFilter !== 'bank' ? 'is-dimmed' : ''} ${accountTypeFilter === 'bank' ? 'is-selected' : ''}`}
+                      style={{ flexGrow: pctBank }}
                       onClick={() => setAccountTypeFilter((p) => (p === 'bank' ? 'all' : 'bank'))}
                       title={`Bank: ${maskMoney(bankTotal, isBalanceVisible)} (${pctBank}%)`}
                     />
                   )}
                   {pctEwallet > 0 && (
                     <div
-                      className="fn-alloc-seg ewallet"
-                      style={{ width: `${pctEwallet}%` }}
+                      className={`fn-alloc-seg ewallet ${accountTypeFilter !== 'all' && accountTypeFilter !== 'ewallet' ? 'is-dimmed' : ''} ${accountTypeFilter === 'ewallet' ? 'is-selected' : ''}`}
+                      style={{ flexGrow: pctEwallet }}
                       onClick={() => setAccountTypeFilter((p) => (p === 'ewallet' ? 'all' : 'ewallet'))}
                       title={`E-Wallet: ${maskMoney(ewalletTotal, isBalanceVisible)} (${pctEwallet}%)`}
                     />
                   )}
                   {pctCash > 0 && (
                     <div
-                      className="fn-alloc-seg cash"
-                      style={{ width: `${pctCash}%` }}
+                      className={`fn-alloc-seg cash ${accountTypeFilter !== 'all' && accountTypeFilter !== 'cash' ? 'is-dimmed' : ''} ${accountTypeFilter === 'cash' ? 'is-selected' : ''}`}
+                      style={{ flexGrow: pctCash }}
                       onClick={() => setAccountTypeFilter((p) => (p === 'cash' ? 'all' : 'cash'))}
                       title={`Tunai: ${maskMoney(cashTotal, isBalanceVisible)} (${pctCash}%)`}
                     />
                   )}
                   {pctOther > 0 && (
                     <div
-                      className="fn-alloc-seg other"
-                      style={{ width: `${pctOther}%` }}
+                      className={`fn-alloc-seg other ${accountTypeFilter !== 'all' && accountTypeFilter !== 'other' ? 'is-dimmed' : ''} ${accountTypeFilter === 'other' ? 'is-selected' : ''}`}
+                      style={{ flexGrow: pctOther }}
                       onClick={() => setAccountTypeFilter((p) => (p === 'other' ? 'all' : 'other'))}
                       title={`Lainnya: ${maskMoney(otherTotal, isBalanceVisible)} (${pctOther}%)`}
                     />
                   )}
                 </div>
 
-                <div className="fn-alloc-legend">
+                <div className={`fn-alloc-legend ${otherTotal > 0 ? 'has-other' : ''}`}>
                   <button
                     type="button"
-                    className={`fn-alloc-chip ${accountTypeFilter === 'bank' ? 'active' : ''}`}
+                    aria-pressed={accountTypeFilter === 'bank'}
+                    aria-label={`Filter Bank: ${pctBank}%, ${maskMoney(bankTotal, isBalanceVisible)}`}
+                    title={`Bank: ${maskMoney(bankTotal, isBalanceVisible)} (${pctBank}%)`}
+                    className={`fn-alloc-chip ${accountTypeFilter === 'bank' ? 'active' : ''} ${accountTypeFilter !== 'all' && accountTypeFilter !== 'bank' ? 'is-dimmed' : ''}`}
                     onClick={() => setAccountTypeFilter((p) => (p === 'bank' ? 'all' : 'bank'))}
                   >
-                    <span className="fn-alloc-dot bank" />
-                    <span>Bank {pctBank}%</span>
+                    <span className="fn-alloc-chip-top">
+                      <span className="fn-alloc-label-wrap">
+                        <span className="fn-alloc-dot bank" aria-hidden="true" />
+                        <span className="fn-alloc-label">Bank</span>
+                      </span>
+                      <span className="fn-alloc-pct">{pctBank}%</span>
+                    </span>
                     <span className="fn-alloc-amt">{formatCompactRupiah(bankTotal, isBalanceVisible)}</span>
                   </button>
                   <button
                     type="button"
-                    className={`fn-alloc-chip ${accountTypeFilter === 'ewallet' ? 'active' : ''}`}
+                    aria-pressed={accountTypeFilter === 'ewallet'}
+                    aria-label={`Filter E-Wallet: ${pctEwallet}%, ${maskMoney(ewalletTotal, isBalanceVisible)}`}
+                    title={`E-Wallet: ${maskMoney(ewalletTotal, isBalanceVisible)} (${pctEwallet}%)`}
+                    className={`fn-alloc-chip ${accountTypeFilter === 'ewallet' ? 'active' : ''} ${accountTypeFilter !== 'all' && accountTypeFilter !== 'ewallet' ? 'is-dimmed' : ''}`}
                     onClick={() => setAccountTypeFilter((p) => (p === 'ewallet' ? 'all' : 'ewallet'))}
                   >
-                    <span className="fn-alloc-dot ewallet" />
-                    <span>E-Wallet {pctEwallet}%</span>
+                    <span className="fn-alloc-chip-top">
+                      <span className="fn-alloc-label-wrap">
+                        <span className="fn-alloc-dot ewallet" aria-hidden="true" />
+                        <span className="fn-alloc-label">E-Wallet</span>
+                      </span>
+                      <span className="fn-alloc-pct">{pctEwallet}%</span>
+                    </span>
                     <span className="fn-alloc-amt">{formatCompactRupiah(ewalletTotal, isBalanceVisible)}</span>
                   </button>
                   <button
                     type="button"
-                    className={`fn-alloc-chip ${accountTypeFilter === 'cash' ? 'active' : ''}`}
+                    aria-pressed={accountTypeFilter === 'cash'}
+                    aria-label={`Filter Tunai: ${pctCash}%, ${maskMoney(cashTotal, isBalanceVisible)}`}
+                    title={`Tunai: ${maskMoney(cashTotal, isBalanceVisible)} (${pctCash}%)`}
+                    className={`fn-alloc-chip ${accountTypeFilter === 'cash' ? 'active' : ''} ${accountTypeFilter !== 'all' && accountTypeFilter !== 'cash' ? 'is-dimmed' : ''}`}
                     onClick={() => setAccountTypeFilter((p) => (p === 'cash' ? 'all' : 'cash'))}
                   >
-                    <span className="fn-alloc-dot cash" />
-                    <span>Tunai {pctCash}%</span>
+                    <span className="fn-alloc-chip-top">
+                      <span className="fn-alloc-label-wrap">
+                        <span className="fn-alloc-dot cash" aria-hidden="true" />
+                        <span className="fn-alloc-label">Tunai</span>
+                      </span>
+                      <span className="fn-alloc-pct">{pctCash}%</span>
+                    </span>
                     <span className="fn-alloc-amt">{formatCompactRupiah(cashTotal, isBalanceVisible)}</span>
                   </button>
                   {otherTotal > 0 && (
                     <button
                       type="button"
-                      className={`fn-alloc-chip ${accountTypeFilter === 'other' ? 'active' : ''}`}
+                      aria-pressed={accountTypeFilter === 'other'}
+                      aria-label={`Filter Lainnya: ${pctOther}%, ${maskMoney(otherTotal, isBalanceVisible)}`}
+                      title={`Lainnya: ${maskMoney(otherTotal, isBalanceVisible)} (${pctOther}%)`}
+                      className={`fn-alloc-chip ${accountTypeFilter === 'other' ? 'active' : ''} ${accountTypeFilter !== 'all' && accountTypeFilter !== 'other' ? 'is-dimmed' : ''}`}
                       onClick={() => setAccountTypeFilter((p) => (p === 'other' ? 'all' : 'other'))}
                     >
-                      <span className="fn-alloc-dot other" />
-                      <span>Lainnya {pctOther}%</span>
+                      <span className="fn-alloc-chip-top">
+                        <span className="fn-alloc-label-wrap">
+                          <span className="fn-alloc-dot other" aria-hidden="true" />
+                          <span className="fn-alloc-label">Lainnya</span>
+                        </span>
+                        <span className="fn-alloc-pct">{pctOther}%</span>
+                      </span>
                       <span className="fn-alloc-amt">{formatCompactRupiah(otherTotal, isBalanceVisible)}</span>
                     </button>
                   )}

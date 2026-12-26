@@ -1154,107 +1154,97 @@ select,
   box-shadow: var(--shadow-md);
 }
 
-/* Smart Daily Budget Tip Card with Mascot */
+/* Smart Daily Budget Tip Card with Mascot (Anti-Slop Compact Hierarchy) */
 .smart-tip-card {
   background: var(--bg-card, #FFFFFF);
   border: 1px solid #E2E8F0;
-  border-radius: 20px;
-  padding: 15px 18px;
+  border-radius: 18px;
+  padding: 13px 14px;
   display: flex;
   align-items: center;
-  gap: 15px;
-  box-shadow: 0 4px 14px -3px rgba(15, 23, 42, 0.05);
+  gap: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
   position: relative;
   overflow: hidden;
   cursor: pointer;
   user-select: none;
-  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1),
-    box-shadow 0.22s cubic-bezier(0.4, 0, 0.2, 1),
-    border-color 0.22s ease;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 180ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 180ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.smart-tip-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px -4px rgba(15, 23, 42, 0.09);
+@media (hover: hover) and (pointer: fine) {
+  .smart-tip-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.12);
+  }
 }
 
 .smart-tip-card:active {
-  transform: translateY(0) scale(0.995);
+  transform: scale(0.985);
 }
 
-/* Card Status Themes */
+/* Restrained Card Status Themes */
 .smart-tip-card.smart-tip-safe {
-  background: linear-gradient(135deg, #F0FDF4 0%, #FFFFFF 60%);
-  border-color: #BBF7D0;
+  background: linear-gradient(110deg, #F3FDF7 0%, #FFFFFF 48%);
+  border-color: #D1FAE5;
 }
 
 .smart-tip-card.smart-tip-safe:hover {
-  border-color: #86EFAC;
-  box-shadow: 0 10px 25px -4px rgba(16, 185, 129, 0.16);
+  border-color: #A7F3D0;
 }
 
 .smart-tip-card.smart-tip-warning {
-  background: linear-gradient(135deg, #FFFBEB 0%, #FFFFFF 60%);
+  background: linear-gradient(110deg, #FFFBEB 0%, #FFFFFF 48%);
   border-color: #FDE68A;
 }
 
 .smart-tip-card.smart-tip-warning:hover {
   border-color: #FCD34D;
-  box-shadow: 0 10px 25px -4px rgba(245, 158, 11, 0.16);
 }
 
 .smart-tip-card.smart-tip-danger {
-  background: linear-gradient(135deg, #FFF1F2 0%, #FFFFFF 60%);
+  background: linear-gradient(110deg, #FFF5F5 0%, #FFFFFF 48%);
   border-color: #FECDD3;
 }
 
 .smart-tip-card.smart-tip-danger:hover {
   border-color: #FDA4AF;
-  box-shadow: 0 10px 25px -4px rgba(239, 68, 68, 0.16);
 }
 
 /* Mascot Avatar Container */
 .smart-tip-avatar-box {
-  width: 52px;
-  height: 52px;
-  border-radius: 16px;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   position: relative;
-  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .smart-tip-avatar-safe {
-  background: radial-gradient(circle at 35% 35%, #DCFCE7 0%, #BBF7D0 100%);
-  border: 1px solid rgba(16, 185, 129, 0.2);
-  box-shadow: 0 4px 10px -2px rgba(16, 185, 129, 0.18);
+  background: #DCFCE7;
+  border: 1px solid #BBF7D0;
 }
 
 .smart-tip-avatar-warning {
-  background: radial-gradient(circle at 35% 35%, #FEF3C7 0%, #FDE68A 100%);
-  border: 1px solid rgba(245, 158, 11, 0.2);
-  box-shadow: 0 4px 10px -2px rgba(245, 158, 11, 0.18);
+  background: #FEF3C7;
+  border: 1px solid #FDE68A;
 }
 
 .smart-tip-avatar-danger {
-  background: radial-gradient(circle at 35% 35%, #FEE2E2 0%, #FECDD3 100%);
-  border: 1px solid rgba(239, 68, 68, 0.2);
-  box-shadow: 0 4px 10px -2px rgba(239, 68, 68, 0.18);
+  background: #FEE2E2;
+  border: 1px solid #FECDD3;
 }
 
 .smart-tip-mascot-img {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   object-fit: contain;
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.08));
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
   display: block;
-}
-
-.smart-tip-card:hover .smart-tip-mascot-img {
-  transform: scale(1.08) translateY(-2px);
 }
 
 /* Fallback generic icon box */
@@ -1274,6 +1264,9 @@ select,
 .smart-tip-content {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .smart-tip-header-row {
@@ -1281,14 +1274,16 @@ select,
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 4px;
 }
 
 .smart-tip-title {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.3;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .smart-tip-safe .smart-tip-title {
@@ -1303,28 +1298,30 @@ select,
   color: #9F1239;
 }
 
-/* Status Pill Badge */
+/* Context Pill Badge (shows remaining days instead of repeating status word) */
 .smart-tip-badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2.5px 8px;
+  gap: 4px;
+  padding: 2px 7px;
   border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.2px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
   flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .badge-dot {
-  width: 6px;
-  height: 6px;
+  width: 5.5px;
+  height: 5.5px;
   border-radius: 50%;
   flex-shrink: 0;
 }
 
 .smart-tip-badge.status-safe {
-  background: #DCFCE7;
+  background: #ECFDF5;
   color: #047857;
   border: 1px solid #A7F3D0;
 }
@@ -1334,7 +1331,7 @@ select,
 }
 
 .smart-tip-badge.status-warning {
-  background: #FEF3C7;
+  background: #FFFBEB;
   color: #B45309;
   border: 1px solid #FDE68A;
 }
@@ -1344,7 +1341,7 @@ select,
 }
 
 .smart-tip-badge.status-danger {
-  background: #FEE2E2;
+  background: #FEF2F2;
   color: #BE123C;
   border: 1px solid #FECDD3;
 }
@@ -1353,50 +1350,60 @@ select,
   background: #EF4444;
 }
 
-.smart-tip-desc {
-  font-size: 12.5px;
-  color: #475569;
-  line-height: 1.5;
-  letter-spacing: 0.05px;
-}
-
-/* Amount Pill (Prevents /hari dangling) */
-.smart-tip-amount-pill {
-  display: inline;
-  white-space: nowrap;
+.smart-tip-metric-row {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  line-height: 1.2;
 }
 
 .smart-tip-highlight {
+  font-size: 16px;
   color: #0F172A;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
 }
 
 .smart-tip-unit {
   font-weight: 600;
   color: #64748B;
   font-size: 11.5px;
-  margin-left: 2px;
+}
+
+.smart-tip-desc {
+  font-size: 11.5px;
+  color: #64748B;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Action Chevron Button */
 .smart-tip-action-circle {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
-  background: rgba(15, 23, 42, 0.04);
-  color: #94A3B8;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  color: #64748B;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  margin-left: 2px;
-  transition: all 0.2s ease;
+  transition: background-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.smart-tip-card:hover .smart-tip-action-circle {
-  background: rgba(22, 101, 216, 0.09);
-  color: #1665D8;
-  transform: translateX(2px);
+@media (hover: hover) and (pointer: fine) {
+  .smart-tip-card:hover .smart-tip-action-circle {
+    background: #EFF6FF;
+    border-color: #BFDBFE;
+    color: #1665D8;
+    transform: translateX(2px);
+  }
 }
 
 /* Dark Mode Support for Smart Tip Card */
@@ -6276,20 +6283,20 @@ body,
   }
 
   .smart-tip-card {
-    padding: 13px 14px;
-    border-radius: 18px;
-    gap: 13px;
+    padding: 12px 13px;
+    border-radius: 16px;
+    gap: 11px;
   }
 
   .smart-tip-avatar-box {
-    width: 48px;
-    height: 48px;
-    border-radius: 14px;
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
   }
 
   .smart-tip-mascot-img {
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
   }
 
   .smart-tip-icon {
@@ -6297,23 +6304,27 @@ body,
   }
 
   .smart-tip-title {
-    font-size: 13px;
-    letter-spacing: -0.01em;
+    font-size: 12.5px;
+    letter-spacing: -0.015em;
+  }
+
+  .smart-tip-highlight {
+    font-size: 15px;
   }
 
   .smart-tip-desc {
-    font-size: 12px;
-    line-height: 1.45;
+    font-size: 11px;
+    line-height: 1.3;
   }
 
   .smart-tip-badge {
-    padding: 2px 7px;
-    font-size: 10px;
+    padding: 2px 6.5px;
+    font-size: 9.5px;
   }
 
   .smart-tip-action-circle {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
   }
 
   .subtab-btn {

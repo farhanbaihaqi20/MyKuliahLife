@@ -40,6 +40,24 @@ export const SmartBudgetTipCard = ({ onClick, style, className = '' }) => {
     }
   };
 
+  const shortTitle = mascotState.isExceeded
+    ? 'Anggaran Terlampaui'
+    : mascotState.status === 'danger'
+    ? 'Anggaran Menipis'
+    : mascotState.status === 'warning'
+    ? 'Perlu Dijaga'
+    : 'Anggaran Aman';
+
+  const helperCopy = mascotState.isExceeded
+    ? 'Tahan belanja non-pokok hingga periode baru.'
+    : mascotState.status === 'danger'
+    ? 'Prioritaskan kebutuhan pokok terlebih dahulu.'
+    : mascotState.status === 'warning'
+    ? 'Sisa jatah harian mulai ketat, jaga ritme.'
+    : 'Batas belanja harian s.d. akhir periode ini.';
+
+  const daysText = `${mascotState.daysRemaining} hr tersisa`;
+
   return (
     <div
       className={`smart-tip-card smart-tip-${mascotState.status} ${className}`}
@@ -49,6 +67,7 @@ export const SmartBudgetTipCard = ({ onClick, style, className = '' }) => {
       tabIndex={0}
       style={style}
       title="Klik untuk melihat rincian alokasi budget"
+      aria-label={`${shortTitle}. ${mascotState.isExceeded ? helperCopy : `Batas belanja harian ${maskMoney(mascotState.dailyAllowance, isBalanceVisible)} per hari, ${daysText}.`}`}
     >
       <div className={`smart-tip-avatar-box smart-tip-avatar-${mascotState.status}`}>
         <img
@@ -61,25 +80,23 @@ export const SmartBudgetTipCard = ({ onClick, style, className = '' }) => {
 
       <div className="smart-tip-content">
         <div className="smart-tip-header-row">
-          <span className="smart-tip-title">{mascotState.title}</span>
+          <span className="smart-tip-title">{shortTitle}</span>
           <span className={`smart-tip-badge ${mascotState.badgeClass}`}>
-            <span className="badge-dot" />
-            {mascotState.badgeLabel}
+            <span className="badge-dot" aria-hidden="true" />
+            <span>{daysText}</span>
           </span>
         </div>
 
-        <div className="smart-tip-desc">
-          {mascotState.descPrefix}
-          {!mascotState.isExceeded && (
-            <span className="smart-tip-amount-pill">
-              <strong className="smart-tip-highlight">
-                {maskMoney(mascotState.dailyAllowance, isBalanceVisible)}
-              </strong>
-              <span className="smart-tip-unit">/hari</span>
-            </span>
-          )}
-          {mascotState.descSuffix}
-        </div>
+        {!mascotState.isExceeded && (
+          <div className="smart-tip-metric-row">
+            <strong className="smart-tip-highlight">
+              {maskMoney(mascotState.dailyAllowance, isBalanceVisible)}
+            </strong>
+            <span className="smart-tip-unit">/ hari</span>
+          </div>
+        )}
+
+        <div className="smart-tip-desc">{helperCopy}</div>
       </div>
 
       <div className="smart-tip-action-circle" aria-hidden="true">

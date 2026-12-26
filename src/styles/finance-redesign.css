@@ -121,10 +121,10 @@
   position: relative;
   background: var(--hero-card-bg, linear-gradient(145deg, #176BFF 0%, #1054C7 100%));
   color: #FFFFFF;
-  border-radius: 22px;
-  padding: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 12px 28px -12px rgba(22, 101, 216, 0.42);
+  border-radius: 20px;
+  padding: 18px 16px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 24px -12px rgba(22, 101, 216, 0.36);
   overflow: hidden;
 }
 
@@ -215,105 +215,296 @@
 }
 
 .fn-wealth-amount {
-  font-size: 31px;
+  font-size: clamp(26px, 7.6vw, 32px);
   font-weight: 800;
-  letter-spacing: -0.9px;
+  letter-spacing: -0.035em;
   color: #FFFFFF;
-  line-height: 1.15;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.fn-wealth-subtitle-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
 }
 
 .fn-wealth-subtitle {
-  position: relative;
-  z-index: 1;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.84);
   font-weight: 500;
-  margin-bottom: 18px;
+  line-height: 1.35;
+  min-width: 0;
 }
 
-/* Segmented Asset Allocation Bar */
+.fn-wealth-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.fn-wealth-reset-btn:active {
+  transform: scale(0.95);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fn-wealth-reset-btn:hover {
+    background: rgba(255, 255, 255, 0.28);
+  }
+}
+
+/* Segmented Asset Allocation Bar (Proportional + Tap-to-Isolate) */
 .fn-alloc-wrap {
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
 }
 
 .fn-alloc-track {
   width: 100%;
-  height: 6px;
+  height: 8px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.18);
   overflow: hidden;
   display: flex;
-  gap: 2px;
+  gap: 3px;
 }
 
 .fn-alloc-seg {
   height: 100%;
+  min-width: 8px;
+  flex-basis: 0;
   border-radius: 99px;
   cursor: pointer;
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.fn-alloc-seg:hover {
-  opacity: 0.85;
+.fn-alloc-seg.is-dimmed {
+  opacity: 0.3;
+}
+
+.fn-alloc-seg.is-selected {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fn-alloc-seg:hover {
+    opacity: 0.88;
+  }
 }
 
 .fn-alloc-seg.bank { background: #FFFFFF; }
-.fn-alloc-seg.ewallet { background: #C4B5FD; }
+.fn-alloc-seg.ewallet { background: #D8CCFF; }
 .fn-alloc-seg.cash { background: #6EE7B7; }
 .fn-alloc-seg.other { background: #FCD34D; }
 
+/* Equal-Width Allocation Metric Tiles (Zero Orphan Wrap, High Contrast on Blue) */
 .fn-alloc-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.fn-alloc-legend.has-other {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .fn-alloc-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.11);
   color: #FFFFFF;
   font-family: inherit;
-  font-size: 11.5px;
-  font-weight: 600;
+  text-align: left;
   cursor: pointer;
-  transition: all 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.fn-alloc-chip:hover,
+.fn-alloc-chip:active {
+  transform: scale(0.97);
+}
+
+.fn-alloc-chip:focus-visible {
+  outline: 2px solid #FFFFFF;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fn-alloc-chip:hover {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.36);
+  }
+}
+
+.fn-alloc-chip.is-dimmed {
+  opacity: 0.62;
+}
+
 .fn-alloc-chip.active {
   background: rgba(255, 255, 255, 0.24);
-  border-color: rgba(255, 255, 255, 0.42);
-  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  opacity: 1;
+}
+
+.fn-alloc-chip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+}
+
+.fn-alloc-label-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
 }
 
 .fn-alloc-dot {
-  width: 7px;
-  height: 7px;
+  width: 5.5px;
+  height: 5.5px;
   border-radius: 50%;
   flex-shrink: 0;
 }
 
 .fn-alloc-dot.bank { background: #FFFFFF; }
-.fn-alloc-dot.ewallet { background: #C4B5FD; }
+.fn-alloc-dot.ewallet { background: #D8CCFF; }
 .fn-alloc-dot.cash { background: #6EE7B7; }
 .fn-alloc-dot.other { background: #FCD34D; }
 
-.fn-alloc-amt {
-  color: #94A3B8;
-  font-weight: 700;
+.fn-alloc-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
+.fn-alloc-pct {
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.8);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  line-height: 1.1;
+}
+
+.fn-alloc-amt {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #FFFFFF;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+}
+
+.fn-alloc-chip.active .fn-alloc-label,
+.fn-alloc-chip.active .fn-alloc-pct,
 .fn-alloc-chip.active .fn-alloc-amt {
-  color: #E2E8F0;
+  color: #FFFFFF;
+}
+
+@media (min-width: 480px) {
+  .fn-alloc-legend {
+    gap: 8px;
+  }
+
+  .fn-alloc-chip {
+    padding: 9px 11px;
+  }
+
+  .fn-alloc-dot {
+    width: 6.5px;
+    height: 6.5px;
+  }
+
+  .fn-alloc-label,
+  .fn-alloc-pct {
+    font-size: 11px;
+  }
+}
+
+@media (min-width: 520px) {
+  .fn-alloc-legend.has-other {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 350px) {
+  .fn-alloc-legend {
+    gap: 5px;
+  }
+
+  .fn-alloc-chip {
+    padding: 7px 6px;
+  }
+
+  .fn-alloc-label-wrap {
+    gap: 3px;
+  }
+
+  .fn-alloc-dot {
+    width: 5px;
+    height: 5px;
+  }
+
+  .fn-alloc-label,
+  .fn-alloc-pct {
+    font-size: 9.5px;
+  }
+
+  .fn-alloc-amt {
+    font-size: 11.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fn-wealth-reset-btn,
+  .fn-alloc-seg,
+  .fn-alloc-chip {
+    transition: none;
+  }
 }
 
 /* Integrated 4-Action Quick Command Strip */

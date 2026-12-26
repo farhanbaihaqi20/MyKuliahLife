@@ -67,6 +67,16 @@ export const AcademicView = () => {
   const indonesianDays = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   const todayDayName = indonesianDays[new Date().getDay()];
   const days = ['Semua', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+  const dayShortLabel = {
+    Semua: 'Semua',
+    Senin: 'Sen',
+    Selasa: 'Sel',
+    Rabu: 'Rab',
+    Kamis: 'Kam',
+    Jumat: 'Jum',
+    Sabtu: 'Sab',
+    Minggu: 'Min'
+  };
 
   // Jadwal state
   const [selectedDay, setSelectedDay] = useState(todayDayName);
@@ -190,7 +200,17 @@ export const AcademicView = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [isAddCourseModalOpen, isSemesterPickerOpen, editingTask, editingNote, selectedCourseForAction]);
 
-  // Filtered Courses for Jadwal
+  // Filtered Courses for Jadwal + per-day class counts (avoids blind-tapping empty days)
+  const courseCountByDay = useMemo(() => {
+    const counts = { Semua: semesterCourses.length };
+    semesterCourses.forEach((c) => {
+      const key = c.dayOfWeek?.trim().toLowerCase();
+      if (!key) return;
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    return counts;
+  }, [semesterCourses]);
+
   const filteredCourses = useMemo(() => {
     if (selectedDay === 'Semua') return semesterCourses;
     return semesterCourses.filter(
@@ -586,38 +606,51 @@ export const AcademicView = () => {
       {academicTab === 'schedule' && (
         <div className="ac-section-stack">
           {/* Mobile Section Header */}
-          <div className="academic-schedule-header ac-mobile-only-cta">
-            <div className="academic-schedule-title-wrap">
-              <h3 className="academic-schedule-title">Jadwal Kuliah</h3>
-              <div className="academic-schedule-subtitle">
-                Semester {viewSemester} · {semesterCourses.length} mata kuliah
-              </div>
+          <div className="ac-sched-head ac-mobile-only-cta">
+            <div className="ac-sched-title-wrap">
+              <h3 className="ac-sched-title">Jadwal Kuliah</h3>
+              <p className="ac-sched-sub">
+                Semester {viewSemester} · {semesterCourses.length} matkul · {totalSemesterSks} SKS
+              </p>
             </div>
             <button
               type="button"
-              className="fn-primary-btn"
-              style={{ height: '34px', padding: '0 12px', fontSize: '12px' }}
+              className="ac-sched-add-btn"
               onClick={handleOpenAddCourse}
+              aria-label="Tambah Mata Kuliah"
             >
-              <Plus size={14} />
-              <span>Tambah Matkul</span>
+              <Plus size={14} strokeWidth={2.5} />
+              <span>Matkul</span>
             </button>
           </div>
 
-          {/* Day Filter Pills */}
-          <div className="academic-day-pills-bar">
+          {/* 100% Visible Weekday Segmented Strip (Zero Clipping, Count Indicators) */}
+          <div className="ac-day-strip" role="tablist" aria-label="Filter hari kuliah">
             {days.map((d) => {
               const isSelected = selectedDay === d;
               const isToday = d === todayDayName;
+              const count = d === 'Semua' ? courseCountByDay.Semua : courseCountByDay[d.toLowerCase()] || 0;
+              const ariaText =
+                d === 'Semua'
+                  ? `Semua hari, ${count} mata kuliah`
+                  : `${d}${isToday ? ' (Hari Ini)' : ''}, ${count} mata kuliah`;
               return (
                 <button
                   key={d}
                   type="button"
-                  className={`academic-day-pill ${isSelected ? 'active' : ''}`}
+                  role="tab"
+                  aria-selected={isSelected}
+                  aria-label={ariaText}
+                  title={ariaText}
+                  className={`ac-day-btn ${d === 'Semua' ? 'is-all' : ''} ${isSelected ? 'active' : ''} ${isToday ? 'is-today' : ''} ${count === 0 ? 'is-empty' : ''}`}
                   onClick={() => setSelectedDay(d)}
                 >
-                  <span>{d}</span>
-                  {isToday && <span className="academic-day-today-tag">Hari Ini</span>}
+                  {isToday && <span className="ac-day-today-dot" aria-hidden="true" />}
+                  <span className="ac-day-short">{dayShortLabel[d] || d}</span>
+                  <span className="ac-day-full">{d}</span>
+                  <span className="ac-day-count" aria-hidden="true">
+                    {count > 0 ? count : '–'}
+                  </span>
                 </button>
               );
             })}
@@ -787,14 +820,14 @@ export const AcademicView = () => {
             <div className="ac-pulse-box">
               <span className="ac-pulse-lbl">Tugas Aktif</span>
               <span className="ac-pulse-val primary">{taskStats.active}</span>
-              <span className="ac-pulse-sub">Menunggu dikerjakan</span>
+              <span className="ac-pulse-sub">Belum selesai</span>
             </div>
             <div className={`ac-pulse-box ${taskStats.urgent > 0 ? 'urgent' : ''}`}>
               <span className="ac-pulse-lbl">Mendesak</span>
               <span className={`ac-pulse-val ${taskStats.urgent > 0 ? 'danger' : 'success'}`}>
                 {taskStats.urgent}
               </span>
-              <span className="ac-pulse-sub">≤ 3 hari / terlewat</span>
+              <span className="ac-pulse-sub">≤ 3 hari lagi</span>
             </div>
             <div className="ac-pulse-box">
               <span className="ac-pulse-lbl">Progres</span>
@@ -802,6 +835,12 @@ export const AcademicView = () => {
               <span className="ac-pulse-sub">
                 {taskStats.completed}/{taskStats.total} selesai
               </span>
+              <div className="ac-pulse-mini-track" aria-hidden="true">
+                <div
+                  className="ac-pulse-mini-fill"
+                  style={{ width: `${taskStats.pct}%` }}
+                />
+              </div>
             </div>
           </div>
 
@@ -812,37 +851,37 @@ export const AcademicView = () => {
                 <input
                   type="text"
                   className="ac-quick-task-input"
-                  placeholder="Tambah tugas cepat... (cth: Resume Bab 4, Laporan Lab)"
+                  placeholder="Tulis judul tugas baru..."
+                  aria-label="Judul tugas baru"
                   value={quickTaskTitle}
                   onChange={(e) => setQuickTaskTitle(e.target.value)}
                 />
                 <button
                   type="submit"
-                  className="fn-primary-btn"
+                  className="ac-quick-add-btn"
                   disabled={!quickTaskTitle.trim()}
-                  style={{ height: '40px', padding: '0 14px' }}
                 >
-                  <Plus size={15} />
+                  <Plus size={14} strokeWidth={2.5} />
                   <span>Tambah</span>
                 </button>
               </div>
 
               <div className="ac-quick-task-bottom">
-                <div className="ac-quick-task-controls">
-                  <select
-                    className="ac-quick-select"
-                    value={quickTaskCourseId}
-                    onChange={(e) => setQuickTaskCourseId(e.target.value)}
-                    aria-label="Pilih mata kuliah untuk tugas cepat"
-                  >
-                    {semesterCourses.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.code ? `${c.code} · ` : ''}
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                <select
+                  className="ac-quick-select"
+                  value={quickTaskCourseId}
+                  onChange={(e) => setQuickTaskCourseId(e.target.value)}
+                  aria-label="Pilih mata kuliah untuk tugas cepat"
+                >
+                  {semesterCourses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.code ? `${c.code} · ` : ''}
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
 
+                <div className="ac-quick-deadline-group" role="group" aria-label="Pilih tenggat tugas">
                   {[
                     { days: 1, label: 'Besok' },
                     { days: 3, label: '3 Hari' },
@@ -851,6 +890,7 @@ export const AcademicView = () => {
                     <button
                       key={opt.days}
                       type="button"
+                      aria-pressed={quickTaskDays === opt.days}
                       className={`ac-chip-btn ${quickTaskDays === opt.days ? 'active' : ''}`}
                       onClick={() => setQuickTaskDays(opt.days)}
                     >

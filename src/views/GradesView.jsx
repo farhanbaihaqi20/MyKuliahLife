@@ -249,8 +249,18 @@ export const GradesView = () => {
     setNewCourseName('');
   };
 
-  // Target line position inside 96px bar plot (0..4.00) + bottom offset for label
-  const targetLineBottomPx = Math.min(96, Math.round((targetGpaNum / 4.0) * 96)) + 26;
+  // Honest dynamic Y-axis scale so high GPAs (3.63 vs 3.65 vs target 3.80) have clear visual separation
+  const validIpsValues = unifiedSemesterData
+    .map((s) => (s.ips !== null && s.ips > 0 ? Number(s.ips) : null))
+    .filter((v) => v !== null);
+  const minObservedIps = validIpsValues.length > 0 ? Math.min(...validIpsValues) : 4.0;
+  const chartMinGpa = minObservedIps >= 2.0 && targetGpaNum >= 2.0 ? 2.0 : 0.0;
+  const chartMaxGpa = 4.0;
+  const chartPlotHeight = 112;
+  const chartMidGpa = (chartMinGpa + chartMaxGpa) / 2;
+  const toPlotPct = (gpa) =>
+    Math.max(0, Math.min(100, ((gpa - chartMinGpa) / (chartMaxGpa - chartMinGpa)) * 100));
+  const targetLineBottomPct = toPlotPct(targetGpaNum);
 
   return (
     <div className="gr-root animate-fade-in">
@@ -330,7 +340,7 @@ export const GradesView = () => {
           </div>
         </section>
 
-        {/* B. Interactive IPS Trend Chart (Guaranteed Zero Overlap) */}
+        {/* B. Interactive IPS Trend Chart (Zero Overlap, Honest Axis, Target Legend) */}
         <section className="gr-trend-card" aria-label="Tren Nilai per Semester">
           <div className="gr-trend-head">
             <div className="gr-trend-title-group">
@@ -339,52 +349,77 @@ export const GradesView = () => {
               </div>
               <div>
                 <h3 className="gr-trend-title">Tren Nilai per Semester</h3>
-                <p className="gr-trend-sub">Ketuk batang semester untuk membuka rincian</p>
+                <p className="gr-trend-sub">Ketuk batang semester untuk rincian</p>
               </div>
             </div>
+          </div>
 
+          {/* Dedicated Non-Overlapping Legend Strip (Kills Target Label Collision) */}
+          <div className="gr-chart-legend">
+            <span className="gr-legend-item is-target">
+              <span className="gr-legend-dash" aria-hidden="true" />
+              <span>Target {targetGpaNum.toFixed(2)}</span>
+            </span>
             {peakIps !== null && (
               <span className="gr-peak-chip">Tertinggi {peakIps.toFixed(2)}</span>
             )}
           </div>
 
-          <div className="gr-chart-scroll">
-            <div className="gr-chart-stage">
-              {/* Subtle reference lines */}
-              <div className="gr-chart-gridline" style={{ bottom: '122px' }} />
-              <div className="gr-chart-gridline" style={{ bottom: '74px' }} />
+          <div className="gr-chart-frame">
+            {/* Subtle Honest Y-Axis Scale */}
+            <div className="gr-chart-yaxis" aria-hidden="true">
+              <span>{chartMaxGpa.toFixed(1)}</span>
+              <span>{chartMidGpa.toFixed(1)}</span>
+              <span>{chartMinGpa.toFixed(1)}</span>
+            </div>
 
-              {/* Target IPK dashed line */}
-              <div className="gr-chart-target-line" style={{ bottom: `${targetLineBottomPx}px` }}>
-                <span className="gr-chart-target-tag">Target {targetGpaNum.toFixed(2)}</span>
+            <div className="gr-chart-scroll">
+              <div className="gr-chart-stage" style={{ '--gr-plot-h': `${chartPlotHeight}px` }}>
+                {/* Plot-aligned horizontal gridlines & dashed target line */}
+                <div className="gr-chart-plot-guides" aria-hidden="true">
+                  <div className="gr-chart-gridline" style={{ bottom: '100%' }} />
+                  <div className="gr-chart-gridline" style={{ bottom: '50%' }} />
+                  <div
+                    className="gr-chart-target-line"
+                    style={{ bottom: `${targetLineBottomPct}%` }}
+                  />
+                </div>
+
+                {unifiedSemesterData.map((sem) => {
+                  const hasIps = sem.ips !== null && sem.ips > 0;
+                  const barPct = hasIps ? Math.max(8, toPlotPct(Number(sem.ips))) : 0;
+                  const isSelected = expandedSemester === sem.semesterNumber;
+                  const isPeak = hasIps && peakIps !== null && Number(sem.ips).toFixed(2) === peakIps.toFixed(2);
+                  const meetsTarget = hasIps && Number(sem.ips) >= targetGpaNum;
+
+                  return (
+                    <button
+                      key={sem.semesterNumber}
+                      type="button"
+                      className={`gr-bar-col ${isSelected ? 'is-active' : ''}`}
+                      onClick={() => handleSelectSemesterFromChart(sem.semesterNumber)}
+                      aria-pressed={isSelected}
+                      aria-label={
+                        hasIps
+                          ? `Semester ${sem.semesterNumber}: IPS ${Number(sem.ips).toFixed(2)}${isPeak ? ' (Tertinggi)' : ''}`
+                          : `Semester ${sem.semesterNumber}: Belum ada nilai`
+                      }
+                      title={`Buka rincian Semester ${sem.semesterNumber}`}
+                    >
+                      <span className={`gr-bar-val ${!hasIps ? 'is-empty' : ''} ${meetsTarget ? 'is-hit' : ''}`}>
+                        {hasIps ? Number(sem.ips).toFixed(2) : '–'}
+                      </span>
+                      <div className="gr-bar-plot">
+                        <div
+                          className={`gr-bar-fill ${!hasIps ? 'is-empty' : ''} ${meetsTarget ? 'is-hit' : ''}`}
+                          style={{ height: hasIps ? `${barPct}%` : '18px' }}
+                        />
+                      </div>
+                      <span className="gr-bar-label">Smt {sem.semesterNumber}</span>
+                    </button>
+                  );
+                })}
               </div>
-
-              {unifiedSemesterData.map((sem) => {
-                const hasIps = sem.ips !== null && sem.ips > 0;
-                const barHeightPx = hasIps ? Math.max(14, Math.round((sem.ips / 4.0) * 96)) : 10;
-                const isSelected = expandedSemester === sem.semesterNumber;
-
-                return (
-                  <button
-                    key={sem.semesterNumber}
-                    type="button"
-                    className={`gr-bar-col ${isSelected ? 'is-active' : ''}`}
-                    onClick={() => handleSelectSemesterFromChart(sem.semesterNumber)}
-                    title={`Buka rincian Semester ${sem.semesterNumber}`}
-                  >
-                    <span className={`gr-bar-val ${!hasIps ? 'is-empty' : ''}`}>
-                      {hasIps ? Number(sem.ips).toFixed(2) : '-'}
-                    </span>
-                    <div className="gr-bar-plot">
-                      <div
-                        className={`gr-bar-fill ${!hasIps ? 'is-empty' : ''}`}
-                        style={{ height: `${barHeightPx}px` }}
-                      />
-                    </div>
-                    <span className="gr-bar-label">Smt {sem.semesterNumber}</span>
-                  </button>
-                );
-              })}
             </div>
           </div>
 
