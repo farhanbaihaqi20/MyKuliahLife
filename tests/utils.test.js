@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getFinancialCycle } from '../src/utils/dateCycle.js';
+import {
+  getFinancialCycle,
+  getFinancialCycleForMonthOffset
+} from '../src/utils/dateCycle.js';
 import {
   formatRupiahNumber,
   parseRupiahNumber,
@@ -41,13 +44,63 @@ test('getFinancialCycle isDateInCycle handles ISO timestamps on end date', () =>
   assert.equal(cycle.isDateInCycle('2026-10-01'), false);
 });
 
+test('getFinancialCycleForMonthOffset matches active cycle when startDay > 15 and avoids month overflow', () => {
+  // 27 Dec 2026 with cut-off 25: offset 0 must match 25 Dec 2026 - 24 Jan 2027 (NOT 25 Nov - 24 Dec)
+  const ref = new Date(2026, 11, 27);
+  const c0 = getFinancialCycleForMonthOffset(25, ref, 0);
+  const direct = getFinancialCycle(25, ref);
+  assert.deepEqual({ start: c0.startDate, end: c0.endDate }, { start: direct.startDate, end: direct.endDate });
+  assert.equal(c0.startDate, '2026-12-25');
+  assert.equal(c0.endDate, '2027-01-24');
+
+  const c1 = getFinancialCycleForMonthOffset(25, ref, 1);
+  assert.equal(c1.startDate, '2026-11-25');
+  assert.equal(c1.endDate, '2026-12-24');
+
+  const c2 = getFinancialCycleForMonthOffset(25, ref, 2);
+  assert.equal(c2.startDate, '2026-10-25');
+  assert.equal(c2.endDate, '2026-11-24');
+
+  // March 31 with startDay 1 -> offset 1 must land cleanly on February 1..28
+  const mar31 = new Date(2026, 2, 31);
+  const febCycle = getFinancialCycleForMonthOffset(1, mar31, 1);
+  assert.equal(febCycle.startDate, '2026-02-01');
+  assert.equal(febCycle.endDate, '2026-02-28');
+
+  // March 31 with startDay 31 (clamped to 28) -> offset 1 must land cleanly on Feb 28..Mar 27
+  const clamped1 = getFinancialCycleForMonthOffset(31, mar31, 1);
+  assert.equal(clamped1.startDate, '2026-02-28');
+  assert.equal(clamped1.endDate, '2026-03-27');
+});
+
 // --- formatters ---
-test('formatRupiahNumber & parseRupiahNumber handle decimals and negative values', () => {
-  assert.equal(formatRupiahNumber('15000.50'), '15.001');
-  assert.equal(parseRupiahNumber('15000.50'), 15001);
+test('formatRupiahNumber & parseRupiahNumber handle Indonesian thousand separators and typing sequence', () => {
+  // Typing 50000 digit by digit: "5" -> "50" -> "500" -> "5.000" -> "5.0000" (must NOT reset to "5")
+  let value = '';
+  const expectedSequence = ['5', '50', '500', '5.000', '50.000', '500.000', '5.000.000'];
+  for (let i = 0; i < expectedSequence.length; i++) {
+    const ch = i === 0 ? '5' : '0';
+    value = formatRupiahNumber(value + ch);
+    assert.equal(value, expectedSequence[i]);
+  }
+
+  // Backspace on formatted 4-6 digit strings (must NOT treat dot as decimal point)
+  assert.equal(formatRupiahNumber('5.00'), '500');
+  assert.equal(formatRupiahNumber('1.50'), '150');
+  assert.equal(formatRupiahNumber('50.00'), '5.000');
+
+  // Parsing formatted Rupiah strings (single dot and multiple dots)
+  assert.equal(parseRupiahNumber('5.000'), 5000);
+  assert.equal(parseRupiahNumber('25.000'), 25000);
+  assert.equal(parseRupiahNumber('50.000'), 50000);
+  assert.equal(parseRupiahNumber('500.000'), 500000);
+  assert.equal(parseRupiahNumber('1.500.000'), 1500000);
+
+  // Numeric values (including floats and negatives)
+  assert.equal(formatRupiahNumber(15000.5), '15.001');
+  assert.equal(parseRupiahNumber(15000.5), 15001);
   assert.equal(parseRupiahNumber(-5000), 5000);
   assert.equal(formatRupiahNumber(20000), '20.000');
-  assert.equal(parseRupiahNumber('1.500.000'), 1500000);
 });
 
 test('getLocalDateString preserves date-only strings and parses ISO timestamps locally', () => {

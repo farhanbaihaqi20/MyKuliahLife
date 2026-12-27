@@ -8,14 +8,7 @@ export const formatRupiahNumber = (val) => {
     if (!Number.isFinite(val)) return '';
     return Math.round(Math.abs(val)).toLocaleString('id-ID');
   }
-  const str = String(val).trim();
-  if (/^-?\d+\.\d+$/.test(str)) {
-    const parsed = Number(str);
-    if (Number.isFinite(parsed)) {
-      return Math.round(Math.abs(parsed)).toLocaleString('id-ID');
-    }
-  }
-  const digitsOnly = str.replace(/\D/g, '');
+  const digitsOnly = String(val).replace(/\D/g, '');
   if (!digitsOnly) return '';
   return Number(digitsOnly).toLocaleString('id-ID');
 };
@@ -29,12 +22,7 @@ export const parseRupiahNumber = (str) => {
   if (typeof str === 'number') {
     return Number.isFinite(str) ? Math.round(Math.abs(str)) : 0;
   }
-  const trimmed = String(str).trim();
-  if (/^-?\d+\.\d+$/.test(trimmed)) {
-    const parsed = Number(trimmed);
-    if (Number.isFinite(parsed)) return Math.round(Math.abs(parsed));
-  }
-  const digitsOnly = trimmed.replace(/\D/g, '');
+  const digitsOnly = String(str).replace(/\D/g, '');
   return digitsOnly ? parseInt(digitsOnly, 10) : 0;
 };
 

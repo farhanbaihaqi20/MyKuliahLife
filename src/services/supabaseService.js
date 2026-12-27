@@ -1196,8 +1196,8 @@ export const cloudService = {
     }
   },
 
-  async updateAccount(accId, fields) {
-    if (!isSupabaseConfigured() || !supabase || !accId) return;
+  async updateAccount(accId, fields, userId = null) {
+    if (!isSupabaseConfigured() || !supabase || !accId) return { success: false, error: 'Layanan cloud belum aktif.' };
     try {
       const payload = {};
       if (fields.name !== undefined) payload.name = fields.name;
@@ -1208,26 +1208,42 @@ export const cloudService = {
       if (fields.isPrimary !== undefined) payload.is_primary = Boolean(fields.isPrimary);
       if (fields.accountNumber !== undefined) payload.account_number = fields.accountNumber;
       if (fields.notes !== undefined) payload.notes = fields.notes;
-      const { error } = await supabase.from('accounts').update(payload).eq('id', accId);
-      if (error) console.error('Cloud update account error:', error);
+      let query = supabase.from('accounts').update(payload).eq('id', accId);
+      if (userId) query = query.eq('user_id', userId);
+      const { error } = await query;
+      if (error) {
+        console.error('Cloud update account error:', error);
+        return { success: false, error: error.message };
+      }
+      return { success: true };
     } catch (e) {
       console.error('Catch updateAccount:', e);
+      return { success: false, error: e.message };
     }
   },
 
-  async deleteAccount(accId) {
-    if (!isSupabaseConfigured() || !supabase || !accId) return;
+  async deleteAccount(accId, userId = null) {
+    if (!isSupabaseConfigured() || !supabase || !accId) return { success: false, error: 'Layanan cloud belum aktif.' };
     try {
-      const { error } = await supabase.from('accounts').delete().eq('id', accId);
-      if (error) console.error('Cloud delete account error:', error);
+      let query = supabase.from('accounts').delete().eq('id', accId);
+      if (userId) query = query.eq('user_id', userId);
+      const { error } = await query;
+      if (error) {
+        console.error('Cloud delete account error:', error);
+        return { success: false, error: error.message };
+      }
+      return { success: true };
     } catch (e) {
       console.error('Catch deleteAccount:', e);
+      return { success: false, error: e.message };
     }
   },
 
   // TRANSACTIONS
   async insertTransaction(userId, tx, updatedAccounts = []) {
-    if (!isSupabaseConfigured() || !supabase || !userId) return;
+    if (!isSupabaseConfigured() || !supabase || !userId) {
+      return { success: false, error: 'Layanan cloud belum aktif.' };
+    }
     try {
       const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tx.id);
       const validId = isUUID ? tx.id : generateUUID();
@@ -1251,7 +1267,10 @@ export const cloudService = {
         const retry = await supabase.from('transactions').insert(payload);
         error = retry.error;
       }
-      if (error) console.error('Cloud insert transaction error:', error);
+      if (error) {
+        console.error('Cloud insert transaction error:', error);
+        return { success: false, error: error.message };
+      }
 
       if (updatedAccounts && updatedAccounts.length > 0) {
         for (const acc of updatedAccounts) {
@@ -1260,20 +1279,30 @@ export const cloudService = {
             let balQuery = supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('id', acc.id);
             if (userId) balQuery = balQuery.eq('user_id', userId);
             const { error: balErr } = await balQuery;
-            if (balErr) console.error('Cloud balance update error (insertTransaction):', balErr);
+            if (balErr) {
+              console.error('Cloud balance update error (insertTransaction):', balErr);
+              return { success: false, error: balErr.message, id: validId };
+            }
           } else {
             const { error: balErr } = await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('user_id', userId).eq('name', acc.name);
-            if (balErr) console.error('Cloud balance update error (insertTransaction):', balErr);
+            if (balErr) {
+              console.error('Cloud balance update error (insertTransaction):', balErr);
+              return { success: false, error: balErr.message, id: validId };
+            }
           }
         }
       }
+      return { success: true, id: validId };
     } catch (e) {
       console.error('Catch insertTransaction:', e);
+      return { success: false, error: e.message };
     }
   },
 
   async updateTransaction(arg1, arg2, arg3 = [], arg4 = null) {
-    if (!isSupabaseConfigured() || !supabase) return;
+    if (!isSupabaseConfigured() || !supabase) {
+      return { success: false, error: 'Layanan cloud belum aktif.' };
+    }
     try {
       let userId = null;
       let txId = null;
@@ -1294,7 +1323,7 @@ export const cloudService = {
         userId = arg4;
       }
 
-      if (!txId) return;
+      if (!txId) return { success: false, error: 'ID transaksi tidak valid.' };
 
       const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(txId);
 
@@ -1332,6 +1361,7 @@ export const cloudService = {
 
         if (error) {
           console.error('Cloud update transaction error:', error);
+          return { success: false, error: error.message };
         } else if (!updatedRows || updatedRows.length === 0) {
           // If transaction didn't exist in Supabase (e.g. created offline), insert it now so it is safely saved
           if (userId) {
@@ -1355,7 +1385,10 @@ export const cloudService = {
               const retryIns = await supabase.from('transactions').insert(insertPayload);
               insErr = retryIns.error;
             }
-            if (insErr) console.error('Cloud insert fallback transaction error:', insErr);
+            if (insErr) {
+              console.error('Cloud insert fallback transaction error:', insErr);
+              return { success: false, error: insErr.message };
+            }
           }
         }
       } else if (userId) {
@@ -1382,10 +1415,13 @@ export const cloudService = {
           const retryIns = await supabase.from('transactions').insert(insertPayload);
           insErr = retryIns.error;
         }
-        if (insErr) console.error('Cloud insert fallback for non-UUID transaction error:', insErr);
+        if (insErr) {
+          console.error('Cloud insert fallback for non-UUID transaction error:', insErr);
+          return { success: false, error: insErr.message };
+        }
       }
 
-      // Sync account balances in Supabase
+      // Sync account balances in Supabase ONLY after transaction mutation succeeded
       if (updatedAccounts && updatedAccounts.length > 0) {
         for (const acc of updatedAccounts) {
           const accIsUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(acc.id);
@@ -1393,20 +1429,30 @@ export const cloudService = {
             let balQuery = supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('id', acc.id);
             if (userId) balQuery = balQuery.eq('user_id', userId);
             const { error: balErr } = await balQuery;
-            if (balErr) console.error('Cloud balance update error (updateTransaction):', balErr);
+            if (balErr) {
+              console.error('Cloud balance update error (updateTransaction):', balErr);
+              return { success: false, error: balErr.message };
+            }
           } else if (userId) {
             const { error: balErr } = await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('user_id', userId).eq('name', acc.name);
-            if (balErr) console.error('Cloud balance update error (updateTransaction):', balErr);
+            if (balErr) {
+              console.error('Cloud balance update error (updateTransaction):', balErr);
+              return { success: false, error: balErr.message };
+            }
           }
         }
       }
+      return { success: true };
     } catch (e) {
       console.error('Catch updateTransaction:', e);
+      return { success: false, error: e.message };
     }
   },
 
   async deleteTransaction(arg1, arg2 = [], arg3 = []) {
-    if (!isSupabaseConfigured() || !supabase) return;
+    if (!isSupabaseConfigured() || !supabase) {
+      return { success: false, error: 'Layanan cloud belum aktif.' };
+    }
     try {
       let txId = null;
       let updatedAccounts = [];
@@ -1422,14 +1468,17 @@ export const cloudService = {
         userId = arg3;
       }
 
-      if (!txId) return;
+      if (!txId) return { success: false, error: 'ID transaksi tidak valid.' };
 
       const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(txId);
       if (isUUID) {
         let query = supabase.from('transactions').delete().eq('id', txId);
         if (userId) query = query.eq('user_id', userId);
         const { error } = await query;
-        if (error) console.error('Cloud delete transaction error:', error);
+        if (error) {
+          console.error('Cloud delete transaction error:', error);
+          return { success: false, error: error.message };
+        }
       }
 
       if (updatedAccounts && updatedAccounts.length > 0) {
@@ -1439,15 +1488,23 @@ export const cloudService = {
             let balQuery = supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('id', acc.id);
             if (userId) balQuery = balQuery.eq('user_id', userId);
             const { error: balErr } = await balQuery;
-            if (balErr) console.error('Cloud balance update error (deleteTransaction):', balErr);
+            if (balErr) {
+              console.error('Cloud balance update error (deleteTransaction):', balErr);
+              return { success: false, error: balErr.message };
+            }
           } else if (userId) {
             const { error: balErr } = await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('user_id', userId).eq('name', acc.name);
-            if (balErr) console.error('Cloud balance update error (deleteTransaction):', balErr);
+            if (balErr) {
+              console.error('Cloud balance update error (deleteTransaction):', balErr);
+              return { success: false, error: balErr.message };
+            }
           }
         }
       }
+      return { success: true };
     } catch (e) {
       console.error('Catch deleteTransaction:', e);
+      return { success: false, error: e.message };
     }
   },
 
@@ -1471,8 +1528,8 @@ export const cloudService = {
     }
   },
 
-  async updateBill(billId, updates) {
-    if (!isSupabaseConfigured() || !supabase || !billId) return;
+  async updateBill(billId, updates, userId = null) {
+    if (!isSupabaseConfigured() || !supabase || !billId) return { success: false, error: 'Layanan cloud belum aktif.' };
     try {
       const payload = {};
       if (updates.title !== undefined || updates.name !== undefined) {
@@ -1482,17 +1539,24 @@ export const cloudService = {
       if (updates.dueDate !== undefined) payload.due_date = updates.dueDate;
       if (updates.category !== undefined) payload.category = updates.category;
       if (updates.isPaid !== undefined) payload.is_paid = Boolean(updates.isPaid);
-      if (Object.keys(payload).length === 0) return;
+      if (Object.keys(payload).length === 0) return { success: true };
 
-      const { error } = await supabase.from('bills').update(payload).eq('id', billId);
-      if (error) console.error('Cloud update bill error:', error);
+      let query = supabase.from('bills').update(payload).eq('id', billId);
+      if (userId) query = query.eq('user_id', userId);
+      const { error } = await query;
+      if (error) {
+        console.error('Cloud update bill error:', error);
+        return { success: false, error: error.message };
+      }
+      return { success: true };
     } catch (e) {
       console.error('Catch updateBill:', e);
+      return { success: false, error: e.message };
     }
   },
 
-  async toggleBill(billId, isPaid, meta = null) {
-    if (!isSupabaseConfigured() || !supabase || !billId) return;
+  async toggleBill(billId, isPaid, meta = null, userId = null) {
+    if (!isSupabaseConfigured() || !supabase || !billId) return { success: false, error: 'Layanan cloud belum aktif.' };
     try {
       const basePayload = { is_paid: Boolean(isPaid) };
       const fullPayload = meta
@@ -1513,24 +1577,40 @@ export const cloudService = {
                 paid_transaction_id: null
               });
 
-      let { error } = await supabase.from('bills').update(fullPayload).eq('id', billId);
+      let query = supabase.from('bills').update(fullPayload).eq('id', billId);
+      if (userId) query = query.eq('user_id', userId);
+      let { error } = await query;
       if (error && (error.code === '42703' || error.code === 'PGRST204' || String(error.message || '').includes('paid_'))) {
-        const retry = await supabase.from('bills').update(basePayload).eq('id', billId);
+        let retryQuery = supabase.from('bills').update(basePayload).eq('id', billId);
+        if (userId) retryQuery = retryQuery.eq('user_id', userId);
+        const retry = await retryQuery;
         error = retry.error;
       }
-      if (error) console.error('Cloud toggle bill error:', error);
+      if (error) {
+        console.error('Cloud toggle bill error:', error);
+        return { success: false, error: error.message };
+      }
+      return { success: true };
     } catch (e) {
       console.error('Catch toggleBill:', e);
+      return { success: false, error: e.message };
     }
   },
 
-  async deleteBill(billId) {
-    if (!isSupabaseConfigured() || !supabase || !billId) return;
+  async deleteBill(billId, userId = null) {
+    if (!isSupabaseConfigured() || !supabase || !billId) return { success: false, error: 'Layanan cloud belum aktif.' };
     try {
-      const { error } = await supabase.from('bills').delete().eq('id', billId);
-      if (error) console.error('Cloud delete bill error:', error);
+      let query = supabase.from('bills').delete().eq('id', billId);
+      if (userId) query = query.eq('user_id', userId);
+      const { error } = await query;
+      if (error) {
+        console.error('Cloud delete bill error:', error);
+        return { success: false, error: error.message };
+      }
+      return { success: true };
     } catch (e) {
       console.error('Catch deleteBill:', e);
+      return { success: false, error: e.message };
     }
   },
 
@@ -1804,6 +1884,7 @@ export const cloudService = {
       const { error: txError } = await txQuery;
       if (txError) {
         console.error('Cloud delete linked debt transactions error:', txError);
+        return { success: false, error: txError.message };
       }
 
       // 2. Delete the debt record and confirm execution
@@ -1815,16 +1896,24 @@ export const cloudService = {
         return { success: false, error: error.message };
       }
 
-      // 3. Update account balances if provided
+      // 3. Update ONLY affected account balances if provided
       if (updatedAccounts && updatedAccounts.length > 0) {
         for (const acc of updatedAccounts) {
           const accIsUUID = isValidUUID(acc.id);
           if (accIsUUID) {
             let accQuery = supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('id', acc.id);
             if (userId) accQuery = accQuery.eq('user_id', userId);
-            await accQuery;
+            const { error: accErr } = await accQuery;
+            if (accErr) {
+              console.error('Cloud balance update error (deleteDebt):', accErr);
+              return { success: false, error: accErr.message };
+            }
           } else if (userId) {
-            await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('user_id', userId).eq('name', acc.name);
+            const { error: accErr } = await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('user_id', userId).eq('name', acc.name);
+            if (accErr) {
+              console.error('Cloud balance update error (deleteDebt):', accErr);
+              return { success: false, error: accErr.message };
+            }
           }
         }
       }

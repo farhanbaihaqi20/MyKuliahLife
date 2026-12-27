@@ -184,7 +184,7 @@ export const FinanceView = () => {
         accountName &&
         accountName !== 'all' &&
         tx.accountName !== accountName &&
-        tx.toAccountName !== accountName
+        !(tx.type === 'transfer' && tx.toAccountName === accountName)
       ) {
         return false;
       }

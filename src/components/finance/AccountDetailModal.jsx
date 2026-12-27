@@ -71,7 +71,7 @@ export const AccountDetailModal = ({
   const stats = useMemo(() => {
     if (!account) return { totalIncome: 0, totalExpense: 0, netFlow: 0, portfolioPct: 0 };
     const allAccountTxs = (data?.transactions || []).filter(
-      (t) => t.accountName === account.name || t.toAccountName === account.name
+      (t) => t.accountName === account.name || (t.type === 'transfer' && t.toAccountName === account.name)
     );
     const totalIncome = allAccountTxs
       .filter(

@@ -86,3 +86,18 @@ export const getFinancialCycle = (startDay = 1, referenceDate = new Date()) => {
     isDateInCycle
   };
 };
+
+/**
+ * Menghitung siklus keuangan yang digeser mundur sebanyak `monthOffset` siklus penuh
+ * tanpa bug overflow tanggal atau meleset 1 bulan ketika startDay > 15.
+ */
+export const getFinancialCycleForMonthOffset = (startDay = 1, referenceDate = new Date(), monthOffset = 0) => {
+  const baseCycle = getFinancialCycle(startDay, referenceDate);
+  const safeOffset = Math.max(0, Math.round(Number(monthOffset) || 0));
+  if (safeOffset === 0) return baseCycle;
+
+  const [sy, sm] = baseCycle.startDate.split('-').map(Number);
+  // safeStartDay dijamin dalam rentang 1..28 sehingga valid di semua bulan termasuk Februari
+  const shiftedRef = new Date(sy, (sm - 1) - safeOffset, baseCycle.startDay);
+  return getFinancialCycle(baseCycle.startDay, shiftedRef);
+};

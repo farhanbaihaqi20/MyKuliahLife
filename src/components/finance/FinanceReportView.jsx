@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { getFinancialCycle } from '../../utils/dateCycle';
+import { getFinancialCycleForMonthOffset } from '../../utils/dateCycle';
 import { maskMoney, formatCompactRupiah } from '../../utils/formatters';
 import { getAccountBrandInfo } from '../../utils/accountBrand';
 import { DonutChart } from '../charts/DonutChart';
@@ -69,35 +69,31 @@ export const FinanceReportView = ({ onEditTransaction }) => {
 
   const startDayOfMonth = data.budget?.startDayOfMonth || 1;
 
-  const targetDate = useMemo(() => {
-    const d = new Date();
-    d.setDate(15);
-    d.setMonth(d.getMonth() - monthOffset);
-    return d;
-  }, [monthOffset]);
-
   const activeCycle = useMemo(
-    () => getFinancialCycle(startDayOfMonth, targetDate),
-    [startDayOfMonth, targetDate]
+    () => getFinancialCycleForMonthOffset(startDayOfMonth, new Date(), monthOffset),
+    [startDayOfMonth, monthOffset]
   );
 
   const monthDisplayTitle = useMemo(() => {
-    return `${INDONESIAN_MONTHS[targetDate.getMonth()]} ${targetDate.getFullYear()}`;
-  }, [targetDate]);
+    const refIso = startDayOfMonth === 1 ? activeCycle.startDate : activeCycle.endDate;
+    const [ry, rm] = refIso.split('-').map(Number);
+    return `${INDONESIAN_MONTHS[rm - 1]} ${ry}`;
+  }, [activeCycle, startDayOfMonth]);
 
   // Previous month cycle for MoM comparison
   const prevCycleInfo = useMemo(() => {
-    const prevDate = new Date(targetDate.getFullYear(), targetDate.getMonth() - 1, 15);
-    const cycle = getFinancialCycle(startDayOfMonth, prevDate);
+    const cycle = getFinancialCycleForMonthOffset(startDayOfMonth, new Date(), monthOffset + 1);
+    const refIso = startDayOfMonth === 1 ? cycle.startDate : cycle.endDate;
+    const [, rm] = refIso.split('-').map(Number);
     const expenses = (data.transactions || []).filter(
       (t) => t.type === 'expense' && cycle.isDateInCycle(t.date)
     );
     const total = expenses.reduce((s, t) => s + (Number(t.amount) || 0), 0);
     return {
-      shortLabel: INDONESIAN_MONTHS_SHORT[prevDate.getMonth()],
+      shortLabel: INDONESIAN_MONTHS_SHORT[rm - 1],
       total
     };
-  }, [targetDate, startDayOfMonth, data.transactions]);
+  }, [monthOffset, startDayOfMonth, data.transactions]);
 
   // Active cycle expenses & incomes (consistent with AppContext budget cycle totals)
   const monthExpenses = useMemo(() => {
