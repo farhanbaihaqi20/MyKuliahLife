@@ -6,7 +6,7 @@
   <p>Kelola keuangan, jadwal dan presensi kuliah, capaian akademik, hingga kebiasaan harian dalam satu PWA yang cepat, aman, dan lintas perangkat.</p>
 
   <p>
-    <a href="https://mykuliahlife.web.id"><img src="https://img.shields.io/badge/Live-mykuliahlife.web.id-1665D8?style=flat-square&logo=googlechrome&logoColor=white" alt="Live App" /></a>
+    <a href="https://www.mykuliahlife.web.id/"><img src="https://img.shields.io/badge/Live-www.mykuliahlife.web.id-1665D8?style=flat-square&logo=googlechrome&logoColor=white" alt="Live App" /></a>
     <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-18.3-149ECA?style=flat-square&logo=react&logoColor=white" alt="React 18.3" /></a>
     <a href="https://vitejs.dev/"><img src="https://img.shields.io/badge/Vite-6.2-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite 6.2" /></a>
     <a href="https://supabase.com/"><img src="https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20RLS-3ECF8E?style=flat-square&logo=supabase&logoColor=white" alt="Supabase" /></a>
@@ -38,7 +38,7 @@
 
 ## Overview
 
-Di keseharian kuliah, tiga hal utama biasanya tersebar di banyak tempat. Pengeluaran dicatat di satu aplikasi, jadwal dan tugas di tempat lain, sedangkan IPK dihitung manual lewat spreadsheet. **MyKuliahLife** menyatukan semuanya dalam satu workspace, termasuk pencatatan utang-piutang, konsumsi BBM, perawatan kendaraan, dan kebiasaan harian.
+Di keseharian kuliah, tiga hal utama biasanya tersebar di banyak tempat. Pengeluaran dicatat di satu aplikasi, jadwal dan tugas di tempat lain, sedangkan IPK dihitung manual lewat spreadsheet. **MyKuliahLife** ([www.mykuliahlife.web.id](https://www.mykuliahlife.web.id/)) menyatukan semuanya dalam satu workspace, termasuk pencatatan utang-piutang, konsumsi BBM, perawatan kendaraan, dan kebiasaan harian.
 
 Fokus utamanya sederhana: cepat dipakai saat mobile, cukup lega untuk analisis di desktop.
 
@@ -268,5 +268,5 @@ Dirilis di bawah lisensi **[Apache License 2.0](LICENSE)**. Penggunaan komersial
 
 <div align="center">
   <sub>Built by <strong>Farhan Baihaqi</strong></sub><br />
-  <sub><a href="https://mykuliahlife.web.id/privacy">Kebijakan Privasi</a> &middot; <a href="https://mykuliahlife.web.id/terms">Ketentuan Layanan</a></sub>
+  <sub><a href="https://www.mykuliahlife.web.id/">MyKuliahLife</a> &middot; <a href="https://www.mykuliahlife.web.id/privacy.html">Kebijakan Privasi</a> &middot; <a href="https://www.mykuliahlife.web.id/terms.html">Ketentuan Layanan</a></sub>
 </div>
