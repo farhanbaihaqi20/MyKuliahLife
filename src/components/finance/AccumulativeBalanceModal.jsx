@@ -227,6 +227,8 @@ export const AccumulativeBalanceModal = ({ isOpen, onClose }) => {
                 setConfirmState({
                   title: 'Tidak Bisa Dihapus Permanen',
                   description: `${res.error} Apakah Anda ingin mengarsipkan "${accName}" sekarang?`,
+                  confirmText: 'Arsipkan',
+                  variant: 'primary',
                   onConfirm: () => {
                     archiveAccount(accId);
                     setSelectedAccountForDetail(null);
@@ -252,6 +254,9 @@ export const AccumulativeBalanceModal = ({ isOpen, onClose }) => {
         isOpen={Boolean(confirmState)}
         title={confirmState?.title}
         description={confirmState?.description}
+        confirmText={confirmState?.confirmText}
+        cancelText={confirmState?.cancelText}
+        variant={confirmState?.variant}
         onConfirm={confirmState?.onConfirm}
         onCancel={() => setConfirmState(null)}
       />

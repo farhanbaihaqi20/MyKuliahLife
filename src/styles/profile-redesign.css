@@ -1400,8 +1400,52 @@
   cursor: pointer;
 }
 
+.pf-confirm-icon.is-primary {
+  background: #EFF6FF;
+  color: #1665D8;
+  border-color: #BFDBFE;
+}
+
+.pf-confirm-icon.is-warning {
+  background: #FFFBEB;
+  color: #B45309;
+  border-color: #FDE68A;
+}
+
 .pf-confirm-danger:hover {
   background: #B91C1C;
+}
+
+.pf-confirm-primary {
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: none;
+  background: #1665D8;
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pf-confirm-primary:hover {
+  background: #1254B7;
+}
+
+.pf-confirm-warning {
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: none;
+  background: #D97706;
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pf-confirm-warning:hover {
+  background: #B45309;
 }
 
 /* ----------------------------------------------------------------------------

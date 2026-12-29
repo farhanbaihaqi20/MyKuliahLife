@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Archive } from 'lucide-react';
 
 export const ConfirmDialog = ({
   isOpen,
@@ -7,6 +7,8 @@ export const ConfirmDialog = ({
   description = '',
   confirmText = 'Hapus',
   cancelText = 'Batal',
+  variant = 'danger', // 'danger' | 'primary' | 'warning'
+  icon: CustomIcon = null,
   onConfirm,
   onCancel,
   zIndex = 1450
@@ -22,6 +24,20 @@ export const ConfirmDialog = ({
 
   if (!isOpen) return null;
 
+  const isPrimary = variant === 'primary';
+  const isWarning = variant === 'warning';
+  const IconComp = CustomIcon || (isPrimary || isWarning ? Archive : AlertCircle);
+  const iconClass = isPrimary
+    ? 'pf-confirm-icon is-primary'
+    : isWarning
+    ? 'pf-confirm-icon is-warning'
+    : 'pf-confirm-icon';
+  const confirmClass = isPrimary
+    ? 'pf-confirm-primary'
+    : isWarning
+    ? 'pf-confirm-warning'
+    : 'pf-confirm-danger';
+
   return (
     <div
       className="modal-overlay"
@@ -34,8 +50,8 @@ export const ConfirmDialog = ({
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="pf-confirm-icon">
-          <AlertCircle size={22} />
+        <div className={iconClass}>
+          <IconComp size={22} />
         </div>
         <h3 className="pf-confirm-title">{title}</h3>
         {description && <p className="pf-confirm-desc">{description}</p>}
@@ -49,7 +65,7 @@ export const ConfirmDialog = ({
           </button>
           <button
             type="button"
-            className="pf-confirm-danger"
+            className={confirmClass}
             onClick={onConfirm}
           >
             {confirmText}

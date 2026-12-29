@@ -706,7 +706,8 @@
 .fn-wallet-name-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px 6px;
   min-width: 0;
 }
 
@@ -714,9 +715,9 @@
   font-size: 14.5px;
   font-weight: 800;
   color: #0F172A;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .fn-wallet-primary-badge {
@@ -737,9 +738,8 @@
   color: #64748B;
   font-weight: 500;
   margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .fn-wallet-chevron {
@@ -1616,8 +1616,8 @@
   }
 }
 
-/* Tablet intermediate 2-col grids (prevents stretched 1-col & cramped 3-col) */
-@media (min-width: 640px) and (max-width: 1199px) {
+/* Tablet / compact desktop 2-col grids (app stays in 480px mobile frame below 1024px) */
+@media (min-width: 1024px) and (max-width: 1199px) {
   .fn-wallet-grid,
   .fn-pulse-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

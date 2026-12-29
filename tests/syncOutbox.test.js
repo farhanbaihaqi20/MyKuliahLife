@@ -5,6 +5,7 @@ import {
   coalesceOutboxOp,
   enqueueOutboxOp,
   readOutbox,
+  removeOutboxOpById,
   reconcileCloudSnapshotWithOutbox
 } from '../src/services/syncOutbox.js';
 import { fetchAllRows } from '../src/utils/pagination.js';
@@ -137,4 +138,118 @@ test('fetchAllRows paginates sequentially across >1000 rows without truncation o
     [1500, 1999],
     [2000, 2499]
   ]);
+});
+
+test('outbox NEVER cancels an attempted create (attempts > 0) when delete follows', () => {
+  const storage = createMemoryStorage();
+  const tx = { id: 'tx-lost-resp-del', type: 'expense', amount: 25000, accountId: 'acc-1', category: 'Makan', date: '2026-12-29' };
+
+  // Create was already attempted once (e.g. request reached server, response was lost)
+  const q1 = enqueueOutboxOp(
+    'user-1',
+    { txId: tx.id, opType: 'tx_create', payload: tx, attempts: 1, lastError: 'Timeout' },
+    storage
+  );
+  assert.equal(q1.ops.length, 1);
+
+  // Subsequent delete MUST NOT cancel the attempted create
+  const q2 = enqueueOutboxOp(
+    'user-1',
+    { txId: tx.id, opType: 'tx_delete', payload: { rollbackBalance: true }, previousTx: tx },
+    storage
+  );
+  assert.equal(q2.ops.length, 2);
+  assert.equal(q2.ops[0].opType, 'tx_create');
+  assert.equal(q2.ops[0].attempts, 1);
+  assert.equal(q2.ops[1].opType, 'tx_delete');
+  assert.notEqual(q2.ops[0].opId, q2.ops[1].opId);
+
+  // Removing finished tx_create by opId MUST keep tx_delete queued
+  const afterCreateRemoved = removeOutboxOpById('user-1', q2.ops[0].opId, storage);
+  assert.equal(afterCreateRemoved.ops.length, 1);
+  assert.equal(afterCreateRemoved.ops[0].opType, 'tx_delete');
+
+  // Reconciliation when cloud ALREADY has tx: create marked applied by opId, delete reverses balance cleanly
+  const cloudWithTx = {
+    accounts: [{ id: 'acc-1', name: 'BCA', balance: 75000 }],
+    transactions: [tx]
+  };
+  const recHasTx = reconcileCloudSnapshotWithOutbox(cloudWithTx, q2.ops);
+  assert.deepEqual(recHasTx.alreadyAppliedOpIds, [q2.ops[0].opId]);
+  assert.equal(recHasTx.data.transactions.length, 0);
+  assert.equal(recHasTx.data.accounts[0].balance, 100000);
+
+  // Reconciliation when cloud does NOT have tx yet: create + delete net to 0 delta
+  const cloudEmpty = {
+    accounts: [{ id: 'acc-1', name: 'BCA', balance: 100000 }],
+    transactions: []
+  };
+  const recEmpty = reconcileCloudSnapshotWithOutbox(cloudEmpty, q2.ops);
+  assert.equal(recEmpty.data.transactions.length, 0);
+  assert.equal(recEmpty.data.accounts[0].balance, 100000);
+});
+
+test('outbox NEVER merges an attempted create (attempts > 0) when update follows', () => {
+  const storage = createMemoryStorage();
+  const tx = { id: 'tx-lost-resp-upd', type: 'expense', amount: 15000, accountId: 'acc-1', category: 'Makan', date: '2026-12-29' };
+  const txUpdated = { ...tx, amount: 30000 };
+
+  // Create was already attempted once without response
+  const q1 = enqueueOutboxOp(
+    'user-1',
+    { txId: tx.id, opType: 'tx_create', payload: tx, attempts: 1, lastError: 'Network error' },
+    storage
+  );
+  assert.equal(q1.ops.length, 1);
+
+  // Subsequent update MUST NOT mutate the attempted create payload
+  const q2 = enqueueOutboxOp(
+    'user-1',
+    { txId: tx.id, opType: 'tx_update', payload: txUpdated, previousTx: tx },
+    storage
+  );
+  assert.equal(q2.ops.length, 2);
+  assert.equal(q2.ops[0].opType, 'tx_create');
+  assert.equal(q2.ops[0].payload.amount, 15000);
+  assert.equal(q2.ops[1].opType, 'tx_update');
+  assert.equal(q2.ops[1].payload.amount, 30000);
+
+  // A second unattempted update coalesces ONLY the tail update, leaving attempted create intact
+  const txUpdated2 = { ...tx, amount: 40000 };
+  const q3 = enqueueOutboxOp(
+    'user-1',
+    { txId: tx.id, opType: 'tx_update', payload: txUpdated2, previousTx: txUpdated },
+    storage
+  );
+  assert.equal(q3.ops.length, 2);
+  assert.equal(q3.ops[0].opType, 'tx_create');
+  assert.equal(q3.ops[0].payload.amount, 15000);
+  assert.equal(q3.ops[1].opType, 'tx_update');
+  assert.equal(q3.ops[1].payload.amount, 40000);
+
+  // Removing finished tx_create by opId MUST keep tx_update queued
+  const afterCreateRemoved = removeOutboxOpById('user-1', q3.ops[0].opId, storage);
+  assert.equal(afterCreateRemoved.ops.length, 1);
+  assert.equal(afterCreateRemoved.ops[0].opType, 'tx_update');
+  assert.equal(afterCreateRemoved.ops[0].payload.amount, 40000);
+
+  // Reconciliation when cloud ALREADY committed original tx (amount 15000, balance 85000)
+  const cloudWithOrig = {
+    accounts: [{ id: 'acc-1', name: 'BCA', balance: 85000 }],
+    transactions: [tx]
+  };
+  const recHasOrig = reconcileCloudSnapshotWithOutbox(cloudWithOrig, q3.ops);
+  assert.deepEqual(recHasOrig.alreadyAppliedOpIds, [q3.ops[0].opId]);
+  assert.equal(recHasOrig.data.transactions[0].amount, 40000);
+  assert.equal(recHasOrig.data.accounts[0].balance, 60000);
+
+  // Reconciliation when cloud does NOT have tx yet: net delta = -40000
+  const cloudEmpty = {
+    accounts: [{ id: 'acc-1', name: 'BCA', balance: 100000 }],
+    transactions: []
+  };
+  const recEmpty = reconcileCloudSnapshotWithOutbox(cloudEmpty, q3.ops);
+  assert.equal(recEmpty.data.transactions.length, 1);
+  assert.equal(recEmpty.data.transactions[0].amount, 40000);
+  assert.equal(recEmpty.data.accounts[0].balance, 60000);
 });

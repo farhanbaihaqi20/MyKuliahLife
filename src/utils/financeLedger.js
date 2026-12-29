@@ -287,6 +287,41 @@ export const applyAccountDeltas = (accounts = [], deltas = [], { markUpdated = t
   });
 };
 
+export const computeAllocationPercentages = ({ bank = 0, ewallet = 0, cash = 0, other = 0 } = {}) => {
+  const entries = [
+    { key: 'bank', val: Math.max(0, Number(bank) || 0) },
+    { key: 'ewallet', val: Math.max(0, Number(ewallet) || 0) },
+    { key: 'cash', val: Math.max(0, Number(cash) || 0) },
+    { key: 'other', val: Math.max(0, Number(other) || 0) }
+  ];
+  const total = entries.reduce((s, e) => s + e.val, 0);
+  if (total <= 0) {
+    return { bank: 0, ewallet: 0, cash: 0, other: 0, total: 0 };
+  }
+
+  const raw = entries.map((e) => {
+    const exact = (e.val / total) * 100;
+    const floored = Math.floor(exact);
+    return { key: e.key, val: e.val, pct: e.val > 0 ? floored : 0, rem: e.val > 0 ? exact - floored : -1 };
+  });
+
+  const sumPct = raw.reduce((s, e) => s + e.pct, 0);
+  let leftover = Math.round(100 - sumPct);
+
+  // Distribute rounding remainder strictly among positive-balance buckets (never onto Rp 0 buckets)
+  const sortedPositive = raw
+    .filter((e) => e.val > 0)
+    .sort((a, b) => (b.rem !== a.rem ? b.rem - a.rem : b.val - a.val));
+
+  for (let i = 0; i < leftover && sortedPositive.length > 0; i += 1) {
+    sortedPositive[i % sortedPositive.length].pct += 1;
+  }
+
+  const out = { bank: 0, ewallet: 0, cash: 0, other: 0, total };
+  for (const e of raw) out[e.key] = e.pct;
+  return out;
+};
+
 export const applyTransactionBalanceChange = (accounts, tx) => {
   if (isTransactionAmbiguous(tx)) {
     throw new Error('Transaksi tidak memiliki ID dompet yang pasti.');
@@ -343,7 +378,7 @@ export const createAccountRecord = (accounts, input, id) => {
   const newAccount = {
     id,
     name: nameCheck.normalizedName,
-    type: input?.type || 'bank',
+    type: typeof input?.type === 'string' && input.type.trim() ? input.type.trim() : 'bank',
     balance: Number(input?.balance) || 0,
     isPrimary: willBePrimary,
     icon: input?.icon || '💳',
@@ -375,6 +410,12 @@ export const editAccountRecord = (accounts, accId, updatedFields) => {
     ...updatedFields,
     name: nameCheck.normalizedName
   };
+  // Never overwrite wallet type with undefined/null/empty string during partial edits
+  if (typeof safeFields.type !== 'string' || !safeFields.type.trim()) {
+    delete safeFields.type;
+  } else {
+    safeFields.type = safeFields.type.trim();
+  }
   const nextAccounts = list.map((a) => {
     if (String(a.id) === String(accId)) {
       return { ...a, ...safeFields };

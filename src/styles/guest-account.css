@@ -112,6 +112,7 @@
 .mkl-mode-strip-text {
   min-width: 0;
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .mkl-mode-strip-right {
@@ -119,6 +120,40 @@
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+}
+
+@media (max-width: 860px) {
+  .mkl-mode-strip {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+  }
+
+  .mkl-mode-strip-left {
+    flex: 1 1 220px;
+    align-items: flex-start;
+  }
+
+  .mkl-mode-strip-right {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .mkl-mode-strip {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .mkl-mode-strip-left {
+    flex: 1 1 100%;
+    align-items: flex-start;
+  }
+
+  .mkl-mode-strip-right {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }
 
 .mkl-mode-strip-cta {

@@ -16,7 +16,8 @@ import {
   isTransactionAmbiguous,
   applyTransactionBalanceChange,
   revertTransactionBalanceChange,
-  editTransactionBalanceChange
+  editTransactionBalanceChange,
+  computeAllocationPercentages
 } from '../src/utils/financeLedger.js';
 
 // --- QA Scenario & Duplicate Rejection ---
@@ -198,4 +199,68 @@ test('onboarding & guest migration batch validation blocks duplicate wallet name
   assert.equal(res.duplicates.length, 1);
   assert.equal(res.unique.length, 2);
   assert.equal(validateAccountName(res.unique, 'GoPay').valid, false);
+});
+
+test('wallet type stays cash when transactions are added, edited, deleted, and during partial edits', () => {
+  const created = createAccountRecord([], { name: 'QA Fase13', type: 'cash', balance: 100000 }, 'acc-qa-13');
+  assert.equal(created.success, true);
+  assert.equal(created.account.type, 'cash');
+
+  const tx1 = {
+    id: 'tx-qa-1',
+    type: 'expense',
+    amount: 10000,
+    accountId: 'acc-qa-13',
+    accountName: 'QA Fase13',
+    category: 'Makan'
+  };
+
+  // Add expense
+  const afterAdd = applyTransactionBalanceChange(created.accounts, tx1);
+  assert.equal(afterAdd[0].balance, 90000);
+  assert.equal(afterAdd[0].type, 'cash');
+
+  // Edit expense amount
+  const tx1Edited = { ...tx1, amount: 25000 };
+  const afterEditTx = editTransactionBalanceChange(afterAdd, tx1, tx1Edited);
+  assert.equal(afterEditTx[0].balance, 75000);
+  assert.equal(afterEditTx[0].type, 'cash');
+
+  // Delete expense (rollback balance)
+  const afterDeleteTx = revertTransactionBalanceChange(afterEditTx, tx1Edited);
+  assert.equal(afterDeleteTx[0].balance, 100000);
+  assert.equal(afterDeleteTx[0].type, 'cash');
+
+  // Partial edit omitting/clearing type must NOT wipe cash to undefined/bank
+  const afterPartialEdit = editAccountRecord(afterDeleteTx, 'acc-qa-13', {
+    name: 'QA Fase13 Renamed',
+    type: undefined
+  });
+  assert.equal(afterPartialEdit.success, true);
+  assert.equal(afterPartialEdit.accounts[0].type, 'cash');
+
+  // Archive & restore preserve type
+  const withOther = createAccountRecord(afterPartialEdit.accounts, { name: 'BCA', type: 'bank', balance: 50000 }, 'acc-bca');
+  const archived = archiveAccountRecord(withOther.accounts, 'acc-qa-13');
+  assert.equal(archived.accounts.find((a) => a.id === 'acc-qa-13').type, 'cash');
+  const restored = restoreAccountRecord(archived.accounts, 'acc-qa-13');
+  assert.equal(restored.accounts.find((a) => a.id === 'acc-qa-13').type, 'cash');
+});
+
+test('allocation percentages never leak remainder onto Rp 0 categories', () => {
+  // Bank 59%, E-Wallet 0%, Cash 0% (archived cash excluded from active basis)
+  const onlyBank = computeAllocationPercentages({ bank: 590000, ewallet: 0, cash: 0, other: 0 });
+  assert.equal(onlyBank.bank, 100);
+  assert.equal(onlyBank.ewallet, 0);
+  assert.equal(onlyBank.cash, 0);
+  assert.equal(onlyBank.other, 0);
+
+  // Even thirds with cash = 0 must sum to 100 with cash strictly 0%
+  const split = computeAllocationPercentages({ bank: 100000, ewallet: 100000, cash: 0, other: 100000 });
+  assert.equal(split.cash, 0);
+  assert.equal(split.bank + split.ewallet + split.other, 100);
+
+  // All zero
+  const empty = computeAllocationPercentages({ bank: 0, ewallet: 0, cash: 0, other: 0 });
+  assert.deepEqual(empty, { bank: 0, ewallet: 0, cash: 0, other: 0, total: 0 });
 });

@@ -21,7 +21,9 @@ import {
   readOutbox,
   enqueueOutboxOp,
   removeOutboxOp,
+  removeOutboxOpById,
   recordOutboxAttempt,
+  recordOutboxAttemptById,
   reconcileCloudSnapshotWithOutbox,
   registerOutboxStorageErrorListener
 } from '../services/syncOutbox';
@@ -727,11 +729,19 @@ export const AppProvider = ({ children }) => {
         }
 
         if (res?.success) {
-          removeOutboxOp(uid, op.txId);
+          if (op.opId) {
+            removeOutboxOpById(uid, op.opId);
+          } else {
+            removeOutboxOp(uid, op.txId, null, op.opType);
+          }
           flushed += 1;
         } else {
           lastError = res?.error || 'Gagal menyinkronkan antrean ke cloud.';
-          recordOutboxAttempt(uid, op.txId, lastError);
+          if (op.opId) {
+            recordOutboxAttemptById(uid, op.opId, lastError);
+          } else {
+            recordOutboxAttempt(uid, op.txId, lastError, null, op.opType);
+          }
           if (res?.code === 'RPC_MISSING' || res?.code === 'NETWORK_ERROR' || res?.code === 'OFFLINE') {
             break; // Stop FIFO loop to preserve order when offline / RPC missing
           }
@@ -1243,8 +1253,11 @@ export const AppProvider = ({ children }) => {
             // 2. Reconcile remaining pending outbox ops strictly by tx.id so local ops are never overwritten
             //    and already-committed ops never double-apply balance deltas.
             const pendingOps = readOutbox(user.id);
-            const { data: reconciledCloud, alreadyAppliedTxIds } = reconcileCloudSnapshotWithOutbox(rawCloudData, pendingOps);
-            if (alreadyAppliedTxIds.length > 0) {
+            const { data: reconciledCloud, alreadyAppliedOpIds, alreadyAppliedTxIds } = reconcileCloudSnapshotWithOutbox(rawCloudData, pendingOps);
+            if (Array.isArray(alreadyAppliedOpIds) && alreadyAppliedOpIds.length > 0) {
+              alreadyAppliedOpIds.forEach((opId) => removeOutboxOpById(user.id, opId));
+              refreshPendingSyncCount(user.id);
+            } else if (alreadyAppliedTxIds.length > 0) {
               alreadyAppliedTxIds.forEach((id) => removeOutboxOp(user.id, id));
               refreshPendingSyncCount(user.id);
             }
@@ -2424,7 +2437,7 @@ export const AppProvider = ({ children }) => {
     if (user?.id) {
       const cloudRes = await cloudService.resolveTransactionAccount(user.id, txId, srcAcc.id, dstAcc?.id || null);
       if (cloudRes?.success) {
-        removeOutboxOp(user.id, txId);
+        removeOutboxOp(user.id, txId, null, 'tx_resolve');
       } else {
         enqueueOutboxOp(user.id, {
           txId,
@@ -2496,7 +2509,7 @@ export const AppProvider = ({ children }) => {
     if (user?.id) {
       const cloudRes = await cloudService.createTransactionAtomic(user.id, newTx);
       if (cloudRes?.success) {
-        removeOutboxOp(user.id, newTx.id);
+        removeOutboxOp(user.id, newTx.id, null, 'tx_create');
       } else {
         enqueueOutboxOp(user.id, {
           txId: newTx.id,
@@ -2617,7 +2630,7 @@ export const AppProvider = ({ children }) => {
       }
       const cloudRes = await cloudService.deleteTransactionAtomic(user.id, txId, rollbackBalance);
       if (cloudRes?.success) {
-        removeOutboxOp(user.id, txId);
+        removeOutboxOp(user.id, txId, null, 'tx_delete');
       } else {
         enqueueOutboxOp(user.id, {
           txId,
@@ -2812,7 +2825,7 @@ export const AppProvider = ({ children }) => {
       }
       const cloudRes = await cloudService.updateTransactionAtomic(user.id, txId, newTx);
       if (cloudRes?.success) {
-        removeOutboxOp(user.id, txId);
+        removeOutboxOp(user.id, txId, null, 'tx_update');
       } else {
         enqueueOutboxOp(user.id, {
           txId,
@@ -3248,7 +3261,7 @@ export const AppProvider = ({ children }) => {
       if (insertRes?.success !== false && shadowTx) {
         const txRes = await cloudService.createTransactionAtomic(user.id, shadowTx);
         if (txRes?.success) {
-          removeOutboxOp(user.id, shadowTx.id);
+          removeOutboxOp(user.id, shadowTx.id, null, 'tx_create');
         } else {
           enqueueOutboxOp(user.id, {
             txId: shadowTx.id,
@@ -3370,7 +3383,7 @@ export const AppProvider = ({ children }) => {
 
       const txRes = await cloudService.createTransactionAtomic(user.id, shadowTx);
       if (txRes?.success) {
-        removeOutboxOp(user.id, shadowTx.id);
+        removeOutboxOp(user.id, shadowTx.id, null, 'tx_create');
       } else {
         enqueueOutboxOp(user.id, {
           txId: shadowTx.id,

@@ -61,7 +61,8 @@ import {
   getAmbiguousTransactions,
   txInvolvesAccount,
   isAccountArchived,
-  isTransactionAmbiguous
+  isTransactionAmbiguous,
+  computeAllocationPercentages
 } from '../utils/financeLedger';
 
 export const FinanceView = () => {
@@ -307,10 +308,24 @@ export const FinanceView = () => {
   const cashTotal = useMemo(() => cashAccounts.reduce((s, a) => s + (Number(a.balance) || 0), 0), [cashAccounts]);
   const otherTotal = useMemo(() => otherAccounts.reduce((s, a) => s + (Number(a.balance) || 0), 0), [otherAccounts]);
 
-  const pctBank = useMemo(() => totalBalance > 0 ? Math.round((bankTotal / totalBalance) * 100) : 0, [bankTotal, totalBalance]);
-  const pctEwallet = useMemo(() => totalBalance > 0 ? Math.round((ewalletTotal / totalBalance) * 100) : 0, [ewalletTotal, totalBalance]);
-  const pctOther = useMemo(() => totalBalance > 0 && otherTotal > 0 ? Math.round((otherTotal / totalBalance) * 100) : 0, [otherTotal, totalBalance]);
-  const pctCash = useMemo(() => totalBalance > 0 ? Math.max(0, 100 - pctBank - pctEwallet - pctOther) : 0, [totalBalance, pctBank, pctEwallet, pctOther]);
+  const activeTotalBalance = useMemo(
+    () => bankTotal + ewalletTotal + cashTotal + otherTotal,
+    [bankTotal, ewalletTotal, cashTotal, otherTotal]
+  );
+  const archivedTotalBalance = useMemo(
+    () => archivedAccounts.reduce((s, a) => s + (Number(a.balance) || 0), 0),
+    [archivedAccounts]
+  );
+
+  // Use activeTotalBalance so nominal filter chips and percentages share the exact same basis (never leak remainder onto Rp 0)
+  const allocPct = useMemo(
+    () => computeAllocationPercentages({ bank: bankTotal, ewallet: ewalletTotal, cash: cashTotal, other: otherTotal }),
+    [bankTotal, ewalletTotal, cashTotal, otherTotal]
+  );
+  const pctBank = allocPct.bank;
+  const pctEwallet = allocPct.ewallet;
+  const pctCash = allocPct.cash;
+  const pctOther = allocPct.other;
 
   const filteredAccounts = useMemo(() => {
     if (accountTypeFilter === 'all') return activeAccounts;
@@ -526,6 +541,8 @@ export const FinanceView = () => {
             setConfirmState({
               title: 'Tidak Bisa Dihapus Permanen',
               description: `${res.error} Apakah Anda ingin mengarsipkan "${accName}" sekarang? Saldo tetap dihitung di total dan dapat dipulihkan kapan saja.`,
+              confirmText: 'Arsipkan',
+              variant: 'primary',
               onConfirm: () => {
                 const archRes = archiveAccount(accId);
                 if (archRes && archRes.success === false) {
@@ -1948,6 +1965,11 @@ export const FinanceView = () => {
                       : isLocalAccount
                       ? `${activeAccounts.length} dompet aktif · Tersimpan di perangkat ini, belum tersinkron ke cloud`
                       : `${activeAccounts.length} rekening & dompet aktif`}
+                    {archivedAccounts.length > 0 && (
+                      <div style={{ marginTop: 3, fontSize: 11, color: 'rgba(255, 255, 255, 0.86)' }}>
+                        Total saldo mencakup {archivedAccounts.length} dompet terarsip ({maskMoney(archivedTotalBalance, isBalanceVisible)}). Nominal &amp; persentase kategori hanya menghitung dompet aktif.
+                      </div>
+                    )}
                   </div>
                   {accountTypeFilter !== 'all' && (
                     <button
@@ -2202,7 +2224,7 @@ export const FinanceView = () => {
               </div>
             ) : (
               filteredAccounts.map((acc) => {
-                const pct = totalBalance > 0 ? Math.max(0, Math.round((acc.balance / totalBalance) * 100)) : 0;
+                const pct = activeTotalBalance > 0 ? Math.max(0, Math.round((acc.balance / activeTotalBalance) * 100)) : 0;
                 const isBank = acc.type === 'bank';
                 const isEwallet = acc.type === 'ewallet';
                 const isCash = acc.type === 'cash';
@@ -2291,42 +2313,64 @@ export const FinanceView = () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {ambiguousTransactions.slice(0, 10).map((tx) => {
                   const draft = resolutionDrafts[tx.id] || {};
-                  const srcVal = draft.accountId || activeAccounts[0]?.id || '';
-                  const dstVal = draft.toAccountId || activeAccounts.find(a => String(a.id) !== String(srcVal))?.id || '';
+                  const srcVal = draft.accountId || '';
+                  const dstVal = draft.toAccountId || '';
+                  const isTransfer = tx.type === 'transfer';
+                  const canSave = Boolean(srcVal) && (!isTransfer || (Boolean(dstVal) && String(dstVal) !== String(srcVal)));
+                  const formatAccountOption = (a) => {
+                    const tLabel = a.type === 'bank' ? 'Bank' : a.type === 'ewallet' ? 'E-Wallet' : a.type === 'cash' ? 'Tunai' : 'Investasi';
+                    const archTag = isAccountArchived(a) ? ' (Arsip)' : '';
+                    return `${a.name} · ${tLabel}${archTag} — ${maskMoney(a.balance, isBalanceVisible)}`;
+                  };
                   return (
                     <div key={tx.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: 8, borderRadius: 10, background: '#FFFFFF', border: '1px solid #FDE68A' }}>
                       <div style={{ flex: '1 1 180px', fontSize: 12 }}>
                         <strong style={{ color: '#0F172A' }}>{tx.merchant || tx.category}</strong>
-                        <div style={{ color: '#64748B' }}>{tx.date} · Rp {Number(tx.amount || 0).toLocaleString('id-ID')} · Nama lama: {tx.accountName || '-'}{tx.type === 'transfer' ? ` → ${tx.toAccountName || '-'}` : ''}</div>
+                        <div style={{ color: '#64748B' }}>{tx.date} · Rp {Number(tx.amount || 0).toLocaleString('id-ID')} · Nama lama: {tx.accountName || '-'}{isTransfer ? ` → ${tx.toAccountName || '-'}` : ''}</div>
                       </div>
                       <select
                         className="fn-input"
-                        style={{ width: 'auto', minWidth: 120, padding: '6px 8px', fontSize: 12 }}
+                        aria-label="Pilih dompet sumber"
+                        style={{ width: 'auto', minWidth: 180, maxWidth: '100%', padding: '6px 8px', fontSize: 12 }}
                         value={srcVal}
-                        onChange={(e) => setResolutionDrafts(prev => ({ ...prev, [tx.id]: { ...draft, accountId: e.target.value } }))}
+                        required
+                        onChange={(e) => setResolutionDrafts(prev => ({
+                          ...prev,
+                          [tx.id]: {
+                            ...draft,
+                            accountId: e.target.value,
+                            ...(String(draft.toAccountId || '') === String(e.target.value) ? { toAccountId: '' } : {})
+                          }
+                        }))}
                       >
+                        <option value="">Pilih dompet</option>
                         {(data.accounts || []).map(a => (
-                          <option key={a.id} value={a.id}>{a.name}{isAccountArchived(a) ? ' (Arsip)' : ''}</option>
+                          <option key={a.id} value={a.id}>{formatAccountOption(a)}</option>
                         ))}
                       </select>
-                      {tx.type === 'transfer' && (
+                      {isTransfer && (
                         <select
                           className="fn-input"
-                          style={{ width: 'auto', minWidth: 120, padding: '6px 8px', fontSize: 12 }}
+                          aria-label="Pilih dompet tujuan"
+                          style={{ width: 'auto', minWidth: 180, maxWidth: '100%', padding: '6px 8px', fontSize: 12 }}
                           value={dstVal}
+                          required
                           onChange={(e) => setResolutionDrafts(prev => ({ ...prev, [tx.id]: { ...draft, toAccountId: e.target.value } }))}
                         >
+                          <option value="">Pilih dompet tujuan</option>
                           {(data.accounts || []).filter(a => String(a.id) !== String(srcVal)).map(a => (
-                            <option key={a.id} value={a.id}>{a.name}{isAccountArchived(a) ? ' (Arsip)' : ''}</option>
+                            <option key={a.id} value={a.id}>{formatAccountOption(a)}</option>
                           ))}
                         </select>
                       )}
                       <button
                         type="button"
                         className="fn-primary-btn"
-                        style={{ padding: '6px 12px', fontSize: 12 }}
+                        disabled={!canSave}
+                        style={{ padding: '6px 12px', fontSize: 12, opacity: canSave ? 1 : 0.5, cursor: canSave ? 'pointer' : 'not-allowed' }}
                         onClick={async () => {
-                          const res = await resolveTransactionAccount(tx.id, srcVal, tx.type === 'transfer' ? dstVal : null);
+                          if (!canSave) return;
+                          const res = await resolveTransactionAccount(tx.id, srcVal, isTransfer ? dstVal : null);
                           if (res && res.success === false) {
                             setArchiveError(res.error || 'Gagal menautkan dompet.');
                           }
@@ -2677,6 +2721,9 @@ export const FinanceView = () => {
         isOpen={Boolean(confirmState)}
         title={confirmState?.title}
         description={confirmState?.description}
+        confirmText={confirmState?.confirmText}
+        cancelText={confirmState?.cancelText}
+        variant={confirmState?.variant}
         onConfirm={confirmState?.onConfirm}
         onCancel={() => setConfirmState(null)}
       />
