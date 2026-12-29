@@ -7,6 +7,7 @@ import { CategoryIcon } from '../common/CategoryIcon';
 import {
   getSelectableAccounts,
   isAccountArchived,
+  isDetachedAccountTx,
   isTransactionAmbiguous
 } from '../../utils/financeLedger';
 
@@ -59,6 +60,7 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
   }, [data.budget?.categories, transaction]);
 
   const isAmbiguousLegacy = Boolean(transaction && isTransactionAmbiguous(transaction));
+  const isDetachedTx = Boolean(transaction && isDetachedAccountTx(transaction));
 
   const selectableFromAccounts = useMemo(
     () => getSelectableAccounts(data.accounts || [], transaction?.accountId || null),
@@ -124,6 +126,25 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
 
     if (isAmbiguousLegacy) {
       setFormError('Transaksi lama ini belum memiliki ID dompet yang pasti. Pilih dompetnya terlebih dahulu di daftar peringatan dompet sebelum mengubah transaksi.');
+      return;
+    }
+
+    if (isDetachedTx) {
+      setIsSubmitting(true);
+      try {
+        await editTransaction(transaction.id, {
+          category: type === 'transfer' ? 'Transfer Antar Akun' : category,
+          merchant: type === 'transfer' ? (merchant.trim() || transaction.merchant || 'Transfer') : (merchant.trim() || '-'),
+          note: note.trim(),
+          date,
+          icon: type === 'transfer' ? '🔄' : icon
+        });
+        onClose();
+      } catch (err) {
+        console.error('Error saving edited detached transaction:', err);
+      } finally {
+        setIsSubmitting(false);
+      }
       return;
     }
 
@@ -198,8 +219,23 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
               {formError}
             </div>
           )}
+          {isDetachedTx && (
+            <div
+              style={{
+                padding: '9px 12px',
+                borderRadius: '10px',
+                background: '#F8FAFC',
+                border: '1px solid #E2E8F0',
+                fontSize: '12px',
+                color: '#475569',
+                lineHeight: 1.4
+              }}
+            >
+              Salah satu dompet sudah dihapus. Kamu tetap bisa memperbarui kategori, nama, tanggal, atau catatan tanpa mengubah saldo.
+            </div>
+          )}
           {/* Type Selector */}
-          <div style={{ display: 'flex', gap: '6px', background: '#F1F5F9', padding: '4px', borderRadius: '12px' }}>
+          <div style={{ display: 'flex', gap: '6px', background: '#F1F5F9', padding: '4px', borderRadius: '12px', opacity: isDetachedTx ? 0.55 : 1, pointerEvents: isDetachedTx ? 'none' : 'auto' }}>
             <button
               type="button"
               onClick={() => {
@@ -285,11 +321,12 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
                 type="text"
                 inputMode="numeric"
                 required
+                disabled={isDetachedTx}
                 value={amount}
                 onChange={handleAmountChange}
                 placeholder="0"
                 className="input-field"
-                style={{ paddingLeft: '42px', fontSize: '18px', fontWeight: 800 }}
+                style={{ paddingLeft: '42px', fontSize: '18px', fontWeight: 800, opacity: isDetachedTx ? 0.6 : 1 }}
               />
             </div>
           </div>
@@ -332,6 +369,7 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
 
           {/* Account Selection */}
           <div className="fn-form-row-2">
+            {!isDetachedTx && (
             <div className="input-group" style={{ marginBottom: 0 }}>
               <label className="input-label">{type === 'transfer' ? 'Dari Akun' : 'Akun / Dompet'}</label>
               <select
@@ -353,8 +391,10 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
                 ))}
               </select>
             </div>
+            )}
 
             {type === 'transfer' ? (
+              !isDetachedTx && (
               <div className="input-group" style={{ marginBottom: 0 }}>
                 <label className="input-label">Ke Akun Tujuan</label>
                 <select
@@ -369,6 +409,7 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
                   ))}
                 </select>
               </div>
+              )
             ) : (
               <div className="input-group" style={{ marginBottom: 0 }}>
                 <label className="input-label">

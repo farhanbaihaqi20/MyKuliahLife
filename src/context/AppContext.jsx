@@ -51,10 +51,14 @@ import {
   archiveAccountRecord,
   restoreAccountRecord,
   deleteAccountRecord,
+  deleteAccountWithMode,
   validateUniqueAccountBatch,
   resolveAccountByIdOrName,
   isAccountArchived,
   getActiveAccounts,
+  isDetachedAccountTx,
+  isSourceAccountDeleted,
+  isToAccountDeleted,
   isTransactionAmbiguous,
   applyTransactionBalanceChange,
   revertTransactionBalanceChange,
@@ -2381,27 +2385,57 @@ export const AppProvider = ({ children }) => {
     return { success: true };
   };
 
-  const deleteAccount = (accId) => {
+  const deleteAccount = async (accId, options = {}) => {
+    const mode = options?.mode || 'strict';
+    const transferToAccountId = options?.transferToAccountId || null;
     const prev = dataRef.current || CLEAN_DATA;
-    const res = deleteAccountRecord(prev, accId);
+    const res =
+      mode === 'strict'
+        ? deleteAccountRecord(prev, accId)
+        : deleteAccountWithMode(prev, accId, { mode, transferToAccountId });
     if (!res.success) {
       return res;
     }
 
     const next = {
       ...prev,
-      accounts: res.accounts
+      accounts: res.accounts,
+      transactions: res.transactions,
+      debts: res.debts,
+      bills: res.bills,
+      fuelLogs: res.fuelLogs,
+      maintenanceLogs: res.maintenanceLogs,
+      doctorVisits: res.doctorVisits,
+      medications: res.medications
     };
     dataRef.current = next;
     setData(next);
     persistLocalIfAllowed(next);
     if (user?.id) {
-      cloudService.deleteAccount(accId, user.id);
-      if (res.promotedAccountId) {
-        cloudService.updateAccount(res.promotedAccountId, { isPrimary: true }, user.id);
+      if (mode === 'strict') {
+        const cloudRes = await cloudService.deleteAccount(accId, user.id);
+        if (res.promotedAccountId) {
+          cloudService.updateAccount(res.promotedAccountId, { isPrimary: true }, user.id);
+        }
+        if (cloudRes && cloudRes.success === false) {
+          return { ...res, cloudWarning: cloudRes.error };
+        }
+      } else {
+        const cloudRes = await cloudService.deleteAccountWithMode(user.id, accId, mode, transferToAccountId);
+        if (cloudRes && cloudRes.success === false) {
+          // Restore previous local snapshot if atomic cloud RPC failed so client & server never diverge
+          dataRef.current = prev;
+          setData(prev);
+          persistLocalIfAllowed(prev);
+          return {
+            success: false,
+            code: cloudRes.code,
+            error: cloudRes.error || 'Gagal menghapus dompet di cloud.'
+          };
+        }
       }
     }
-    return { success: true };
+    return { success: true, mode, unlinkedCount: res.unlinkedCount, deletedTxCount: res.deletedTxCount };
   };
 
   const resolveTransactionAccount = async (txId, accountId, toAccountId = null) => {
@@ -2658,6 +2692,30 @@ export const AppProvider = ({ children }) => {
     if (isTransactionAmbiguous(oldTx)) {
       console.warn('Edit rejected: legacy transaction has ambiguous/missing accountId.');
       return null;
+    }
+
+    // For transactions with a permanently deleted wallet side, allow safe metadata-only updates without touching balances
+    const srcDeleted = isSourceAccountDeleted(oldTx);
+    const dstDeleted = isToAccountDeleted(oldTx);
+    if (srcDeleted || dstDeleted) {
+      const safeMetaTx = {
+        ...oldTx,
+        category: updatedFields.category !== undefined ? updatedFields.category : oldTx.category,
+        merchant: updatedFields.merchant !== undefined ? updatedFields.merchant : oldTx.merchant,
+        note: updatedFields.note !== undefined ? updatedFields.note : oldTx.note,
+        date: updatedFields.date !== undefined ? updatedFields.date : oldTx.date,
+        icon: updatedFields.icon !== undefined ? updatedFields.icon : oldTx.icon
+      };
+      const nextData = {
+        ...prev,
+        transactions: (Array.isArray(prev.transactions) ? prev.transactions : []).map((t) =>
+          String(t.id) === String(txId) ? safeMetaTx : t
+        )
+      };
+      dataRef.current = nextData;
+      setData(nextData);
+      persistLocalIfAllowed(nextData);
+      return safeMetaTx;
     }
 
     const nextAmount = updatedFields.amount !== undefined ? Number(updatedFields.amount) : Number(oldTx.amount);

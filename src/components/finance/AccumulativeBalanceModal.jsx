@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { X, Sparkles, Wallet, ChevronRight, Layers } from 'lucide-react';
 import { AccountDetailModal } from './AccountDetailModal';
+import { DeleteWalletModal } from './DeleteWalletModal';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { getActiveAccounts, isAccountArchived } from '../../utils/financeLedger';
 
@@ -19,6 +20,7 @@ export const AccumulativeBalanceModal = ({ isOpen, onClose }) => {
 
   const [selectedAccountForDetail, setSelectedAccountForDetail] = useState(null);
   const [confirmState, setConfirmState] = useState(null);
+  const [deletingAccount, setDeletingAccount] = useState(null);
 
   useEffect(() => {
     if (!isOpen || selectedAccountForDetail) return undefined;
@@ -211,42 +213,40 @@ export const AccumulativeBalanceModal = ({ isOpen, onClose }) => {
           onClose();
           navigateTo('finance', 'accounts');
         }}
-        onDelete={(accId, accName) => {
+        onDelete={(accId) => {
           const targetAcc = (data.accounts || []).find((a) => String(a.id) === String(accId));
           const activeCount = getActiveAccounts(data.accounts || []).length;
           if (targetAcc && !isAccountArchived(targetAcc) && activeCount <= 1) {
-            alert('Kamu harus memiliki minimal satu dompet aktif!');
+            alert('Kamu harus memiliki minimal satu dompet aktif.');
             return;
           }
-          setConfirmState({
-            title: 'Hapus Dompet?',
-            description: `Dompet "${accName}" akan dihapus jika tidak memiliki riwayat transaksi. Jika masih ada transaksi, Anda akan ditawarkan opsi Arsipkan.`,
-            onConfirm: () => {
-              const res = deleteAccount(accId);
-              if (res && res.success === false && res.reason === 'has_transactions') {
-                setConfirmState({
-                  title: 'Tidak Bisa Dihapus Permanen',
-                  description: `${res.error} Apakah Anda ingin mengarsipkan "${accName}" sekarang?`,
-                  confirmText: 'Arsipkan',
-                  variant: 'primary',
-                  onConfirm: () => {
-                    archiveAccount(accId);
-                    setSelectedAccountForDetail(null);
-                    setConfirmState(null);
-                  }
-                });
-                return;
-              }
-              setSelectedAccountForDetail(null);
-              setConfirmState(null);
-            }
-          });
+          if (targetAcc) setDeletingAccount(targetAcc);
         }}
         onQuickAdd={() => {
           setSelectedAccountForDetail(null);
           onClose();
           setQuickAddType('expense');
           setIsQuickAddOpen(true);
+        }}
+      />
+
+      <DeleteWalletModal
+        isOpen={Boolean(deletingAccount)}
+        account={deletingAccount ? ((data.accounts || []).find((a) => String(a.id) === String(deletingAccount.id)) || deletingAccount) : null}
+        stateSnapshot={data}
+        isBalanceVisible={isBalanceVisible}
+        onClose={() => setDeletingAccount(null)}
+        onArchive={(accId) => {
+          const res = archiveAccount(accId);
+          setSelectedAccountForDetail(null);
+          return res;
+        }}
+        onDelete={async (accId, opts) => {
+          const res = await deleteAccount(accId, opts);
+          if (res && res.success !== false) {
+            setSelectedAccountForDetail(null);
+          }
+          return res;
         }}
       />
 

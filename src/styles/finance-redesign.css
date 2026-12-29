@@ -2483,6 +2483,332 @@ select.fn-input {
   }
 }
 
+/* ----------------------------------------------------------------------------
+   11. DELETE WALLET MODAL (CALM, COMPACT, ANTI-SLOP)
+   ---------------------------------------------------------------------------- */
+.dw-dialog-shell {
+  max-width: 440px;
+}
+
+.dw-modal-header {
+  padding: 18px 20px 14px;
+  align-items: flex-start;
+}
+
+.dw-header-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.dw-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.dw-subtitle {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #64748B;
+  line-height: 1.35;
+}
+
+.dw-modal-body {
+  padding: 16px 20px;
+  gap: 12px;
+}
+
+.dw-empty-copy {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.dw-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dw-option-wrap {
+  border-radius: 14px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  overflow: hidden;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.dw-option-wrap.is-active.is-warning {
+  border-color: #F59E0B;
+  background: #FFFBEB;
+}
+
+.dw-option-wrap.is-active.is-danger {
+  border-color: #EF4444;
+  background: #FEF2F2;
+}
+
+.dw-option-card {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.dw-option-card:hover {
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+}
+
+.dw-option-card.in-wrap {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.dw-option-card.in-wrap:hover {
+  background: transparent;
+}
+
+.dw-option-card.is-active.is-primary {
+  border-color: #1665D8;
+  background: #EFF6FF;
+}
+
+.dw-option-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.dw-option-icon.is-primary {
+  background: #DBEAFE;
+  color: #1665D8;
+}
+
+.dw-option-icon.is-warning {
+  background: #FEF3C7;
+  color: #B45309;
+}
+
+.dw-option-icon.is-danger {
+  background: #FEE2E2;
+  color: #DC2626;
+}
+
+.dw-option-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.dw-option-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13.5px;
+  color: #0F172A;
+  line-height: 1.3;
+}
+
+.dw-option-head strong {
+  font-weight: 700;
+}
+
+.dw-option-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: #DBEAFE;
+  color: #1D4ED8;
+  letter-spacing: 0.01em;
+}
+
+.dw-option-desc {
+  font-size: 12px;
+  color: #64748B;
+  line-height: 1.4;
+}
+
+.dw-radio-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid #CBD5E1;
+  background: #FFFFFF;
+  flex-shrink: 0;
+  margin-top: 3px;
+  position: relative;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.dw-radio-dot.is-checked.is-primary {
+  border-color: #1665D8;
+  background: #1665D8;
+  box-shadow: inset 0 0 0 3px #FFFFFF;
+}
+
+.dw-radio-dot.is-checked.is-warning {
+  border-color: #D97706;
+  background: #D97706;
+  box-shadow: inset 0 0 0 3px #FFFFFF;
+}
+
+.dw-radio-dot.is-checked.is-danger {
+  border-color: #DC2626;
+  background: #DC2626;
+  box-shadow: inset 0 0 0 3px #FFFFFF;
+}
+
+.dw-inline-note {
+  margin: 0;
+  padding: 0 13px 12px 56px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #92400E;
+  line-height: 1.4;
+}
+
+.dw-confirm-input-wrap {
+  padding: 2px 13px 13px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dw-confirm-label {
+  font-size: 11.5px;
+  color: #991B1B;
+  line-height: 1.35;
+}
+
+.dw-confirm-input {
+  height: 36px;
+  font-size: 13px;
+  background: #FFFFFF;
+  border-color: #FCA5A5;
+}
+
+.dw-error-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #B91C1C;
+  line-height: 1.35;
+}
+
+.dw-modal-footer {
+  padding: 12px 20px calc(env(safe-area-inset-bottom, 0px) + 14px);
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 8px;
+}
+
+.dw-btn-cancel,
+.dw-btn-primary,
+.dw-btn-warning,
+.dw-btn-danger {
+  height: 40px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.dw-btn-primary {
+  border: none;
+  background: #1665D8;
+  color: #FFFFFF;
+}
+
+.dw-btn-primary:hover:not(:disabled) {
+  background: #1254B7;
+}
+
+.dw-btn-warning {
+  border: none;
+  background: #D97706;
+  color: #FFFFFF;
+}
+
+.dw-btn-warning:hover:not(:disabled) {
+  background: #B45309;
+}
+
+.dw-btn-danger {
+  border: none;
+  background: #DC2626;
+  color: #FFFFFF;
+}
+
+.dw-btn-danger:hover:not(:disabled) {
+  background: #B91C1C;
+}
+
+.dw-btn-primary:disabled,
+.dw-btn-warning:disabled,
+.dw-btn-danger:disabled,
+.dw-btn-cancel:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 420px) {
+  .dw-modal-header {
+    padding: 16px 16px 12px;
+  }
+
+  .dw-modal-body {
+    padding: 14px 16px;
+  }
+
+  .dw-option-card {
+    padding: 11px 11px;
+    gap: 10px;
+  }
+
+  .dw-inline-note,
+  .dw-confirm-input-wrap {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .dw-modal-footer {
+    padding: 12px 16px calc(env(safe-area-inset-bottom, 0px) + 14px);
+  }
+}
+
 /* Notes strip inside AccountDetail */
 .fn-detail-note {
   display: flex;

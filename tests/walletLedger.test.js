@@ -7,6 +7,10 @@ import {
   archiveAccountRecord,
   restoreAccountRecord,
   deleteAccountRecord,
+  deleteAccountWithMode,
+  getLinkedRecordsBreakdown,
+  isDetachedAccountTx,
+  formatAllocationPctLabel,
   validateAccountName,
   validateUniqueAccountBatch,
   getSelectableAccounts,
@@ -263,4 +267,103 @@ test('allocation percentages never leak remainder onto Rp 0 categories', () => {
   // All zero
   const empty = computeAllocationPercentages({ bank: 0, ewallet: 0, cash: 0, other: 0 });
   assert.deepEqual(empty, { bank: 0, ewallet: 0, cash: 0, other: 0, total: 0 });
+
+  // Tiny positive balance rounding to 0% displays as "<1%", while Rp 0 stays "0%"
+  assert.equal(formatAllocationPctLabel(0, 2000), '<1%');
+  assert.equal(formatAllocationPctLabel(0, 0), '0%');
+  assert.equal(formatAllocationPctLabel(49, 981000), '49%');
+});
+
+test('deleteAccountWithMode unlink keeps history detached without fatality logic or ambiguous flag', () => {
+  const state = {
+    accounts: [
+      { id: 'acc-krom', name: 'KromBank', type: 'bank', balance: 100000, isPrimary: true },
+      { id: 'acc-sea', name: 'SeaBank', type: 'bank', balance: 500000, isPrimary: false }
+    ],
+    transactions: [
+      { id: 'tx-exp', type: 'expense', amount: 15000, accountId: 'acc-krom', accountName: 'KromBank', category: 'Makan' },
+      { id: 'tx-tr', type: 'transfer', amount: 25000, accountId: 'acc-krom', toAccountId: 'acc-sea', accountName: 'KromBank', toAccountName: 'SeaBank' }
+    ],
+    bills: [{ id: 'bill-1', paidAccountId: 'acc-krom', paidAccountName: 'KromBank' }],
+    debts: [],
+    fuelLogs: [],
+    maintenanceLogs: [],
+    doctorVisits: [],
+    medications: []
+  };
+
+  assert.deepEqual(getLinkedRecordsBreakdown(state, 'acc-krom'), {
+    total: 3,
+    transactions: 2,
+    transfers: 1,
+    nonTransferTx: 1,
+    other: 1
+  });
+
+  const res = deleteAccountWithMode(state, 'acc-krom', { mode: 'unlink' });
+  assert.equal(res.success, true);
+  assert.equal(res.accounts.length, 1);
+  assert.equal(res.accounts[0].id, 'acc-sea');
+  assert.equal(res.accounts[0].isPrimary, true);
+  assert.equal(res.accounts[0].balance, 500000);
+
+  // Deleted wallet name can now be reused!
+  assert.equal(validateAccountName(res.accounts, 'KromBank').valid, true);
+
+  // Detached expense is NOT flagged ambiguous and deleting it does NOT mutate SeaBank balance or throw
+  const detachedExp = res.transactions.find((t) => t.id === 'tx-exp');
+  assert.equal(detachedExp.accountId, null);
+  assert.equal(detachedExp.sourceAccountDeleted, true);
+  assert.equal(detachedExp.accountName, 'KromBank (Dihapus)');
+  assert.equal(isDetachedAccountTx(detachedExp), true);
+  assert.equal(isTransactionAmbiguous(detachedExp), false);
+
+  const afterDelExp = revertTransactionBalanceChange(res.accounts, detachedExp);
+  assert.equal(afterDelExp[0].balance, 500000);
+
+  // Deleting detached transfer reverses ONLY live side (SeaBank -25000), never throws for deleted KromBank
+  const detachedTr = res.transactions.find((t) => t.id === 'tx-tr');
+  assert.equal(detachedTr.accountId, null);
+  assert.equal(detachedTr.sourceAccountDeleted, true);
+  assert.equal(detachedTr.toAccountId, 'acc-sea');
+  assert.equal(isTransactionAmbiguous(detachedTr), false);
+  const afterDelTr = revertTransactionBalanceChange(res.accounts, detachedTr);
+  assert.equal(afterDelTr[0].balance, 475000);
+
+  // Linked bill snapshot preserved with detached ID
+  assert.equal(res.bills[0].paidAccountId, null);
+  assert.equal(res.bills[0].paidAccountName, 'KromBank (Dihapus)');
+
+  // Genuine legacy ambiguous row (accountId null & sourceAccountDeleted false) remains ambiguous
+  assert.equal(isTransactionAmbiguous({ id: 'tx-legacy', type: 'expense', amount: 5000, accountId: null }), true);
+});
+
+test('deleteAccountWithMode cascade deletes single tx and preserves transfer on surviving wallet', () => {
+  const state = {
+    accounts: [
+      { id: 'acc-krom', name: 'KromBank', type: 'bank', balance: 100000, isPrimary: false },
+      { id: 'acc-sea', name: 'SeaBank', type: 'bank', balance: 500000, isPrimary: true }
+    ],
+    transactions: [
+      { id: 'tx-exp', type: 'expense', amount: 15000, accountId: 'acc-krom', accountName: 'KromBank' },
+      { id: 'tx-tr', type: 'transfer', amount: 25000, accountId: 'acc-krom', toAccountId: 'acc-sea', accountName: 'KromBank', toAccountName: 'SeaBank' }
+    ],
+    bills: [],
+    debts: [],
+    fuelLogs: [],
+    maintenanceLogs: [],
+    doctorVisits: [],
+    medications: []
+  };
+
+  const res = deleteAccountWithMode(state, 'acc-krom', { mode: 'cascade' });
+  assert.equal(res.success, true);
+  assert.equal(res.deletedTxCount, 1);
+  assert.equal(res.transactions.length, 1);
+  assert.equal(res.transactions[0].id, 'tx-tr');
+  assert.equal(res.transactions[0].accountId, null);
+  assert.equal(res.transactions[0].sourceAccountDeleted, true);
+  assert.equal(res.transactions[0].toAccountId, 'acc-sea');
+  // Surviving wallet balance MUST stay untouched!
+  assert.equal(res.accounts[0].balance, 500000);
 });

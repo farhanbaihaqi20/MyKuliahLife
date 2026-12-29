@@ -7,6 +7,7 @@ import { getBudgetMascotState } from '../utils/budgetMascot';
 import SwipeableItem from '../components/common/SwipeableItem';
 import EditTransactionModal from '../components/finance/EditTransactionModal';
 import { AccountDetailModal } from '../components/finance/AccountDetailModal';
+import { DeleteWalletModal } from '../components/finance/DeleteWalletModal';
 import { WalletFormModal } from '../components/finance/WalletFormModal';
 import { HistoryFilterModal, HistoryPeriodModal, getPeriodDateBounds, formatPeriodShortLabel } from '../components/finance/HistoryFilterModals';
 import { CategoryDetailModal } from '../components/finance/CategoryDetailModal';
@@ -61,8 +62,12 @@ import {
   getAmbiguousTransactions,
   txInvolvesAccount,
   isAccountArchived,
+  isDetachedAccountTx,
+  isSourceAccountDeleted,
+  isToAccountDeleted,
   isTransactionAmbiguous,
-  computeAllocationPercentages
+  computeAllocationPercentages,
+  formatAllocationPctLabel
 } from '../utils/financeLedger';
 
 export const FinanceView = () => {
@@ -522,42 +527,17 @@ export const FinanceView = () => {
   };
 
   const [confirmState, setConfirmState] = useState(null);
+  const [deletingAccount, setDeletingAccount] = useState(null);
 
-  const handleDeleteAccount = (accId, accName) => {
+  const handleDeleteAccount = (accId) => {
     setArchiveError('');
     const targetAcc = (data.accounts || []).find(a => String(a.id) === String(accId));
     if (!targetAcc) return;
     if (!isAccountArchived(targetAcc) && activeAccounts.length <= 1) {
-      setArchiveError('Kamu harus memiliki minimal satu dompet aktif!');
+      setArchiveError('Kamu harus memiliki minimal satu dompet aktif.');
       return;
     }
-    setConfirmState({
-      title: 'Hapus Dompet?',
-      description: `Dompet "${accName}" akan dihapus jika tidak memiliki riwayat transaksi. Jika masih ada transaksi, dompet akan ditawarkan untuk diarsipkan agar riwayat tetap utuh.`,
-      onConfirm: () => {
-        const res = deleteAccount(accId);
-        if (res && res.success === false) {
-          if (res.reason === 'has_transactions') {
-            setConfirmState({
-              title: 'Tidak Bisa Dihapus Permanen',
-              description: `${res.error} Apakah Anda ingin mengarsipkan "${accName}" sekarang? Saldo tetap dihitung di total dan dapat dipulihkan kapan saja.`,
-              confirmText: 'Arsipkan',
-              variant: 'primary',
-              onConfirm: () => {
-                const archRes = archiveAccount(accId);
-                if (archRes && archRes.success === false) {
-                  setArchiveError(archRes.error || 'Gagal mengarsipkan dompet.');
-                }
-                setConfirmState(null);
-              }
-            });
-            return;
-          }
-          setArchiveError(res.error || 'Gagal menghapus dompet.');
-        }
-        setConfirmState(null);
-      }
-    });
+    setDeletingAccount(targetAcc);
   };
 
   const handleDeleteTransaction = (txId, note, amount) => {
@@ -566,9 +546,21 @@ export const FinanceView = () => {
       setArchiveError('Transaksi lama ini belum terhubung ke ID dompet yang pasti. Pilih dompetnya terlebih dahulu di daftar peringatan pada tab Dompet atau Riwayat sebelum menghapus.');
       return;
     }
+    const isDetached = Boolean(targetTx && isDetachedAccountTx(targetTx));
+    const hasLiveTransferSide = Boolean(
+      targetTx &&
+      targetTx.type === 'transfer' &&
+      ((targetTx.accountId && !isSourceAccountDeleted(targetTx)) || (targetTx.toAccountId && !isToAccountDeleted(targetTx)))
+    );
+    const descSuffix = isDetached
+      ? hasLiveTransferSide
+        ? 'Salah satu dompet sudah dihapus. Hanya saldo dompet yang masih aktif yang akan dikoreksi.'
+        : 'Dompet asal sudah dihapus, jadi saldo dompet lain tidak berubah.'
+      : 'Saldo dompet akan otomatis dikoreksi.';
+
     setConfirmState({
       title: 'Hapus Transaksi?',
-      description: `Transaksi "${note || 'Transaksi'}" sebesar Rp ${Number(amount || 0).toLocaleString('id-ID')} akan dihapus. Saldo dompet akan otomatis dikoreksi.`,
+      description: `Transaksi "${note || 'Transaksi'}" sebesar Rp ${Number(amount || 0).toLocaleString('id-ID')} akan dihapus. ${descSuffix}`,
       onConfirm: async () => {
         const res = await deleteTransaction(txId, true);
         if (res && res.success === false) {
@@ -1958,16 +1950,20 @@ export const FinanceView = () => {
 
                 <div className="fn-wealth-subtitle-row">
                   <div className="fn-wealth-subtitle">
-                    {accountTypeFilter !== 'all'
-                      ? `Filter: ${filteredAccounts.length} akun ${accountTypeFilter === 'bank' ? 'Bank' : accountTypeFilter === 'ewallet' ? 'E-Wallet' : accountTypeFilter === 'cash' ? 'Tunai' : 'Lainnya'}`
-                      : isDemoMode
-                      ? `${activeAccounts.length} dompet simulasi · Mode Demo`
-                      : isLocalAccount
-                      ? `${activeAccounts.length} dompet aktif · Tersimpan di perangkat ini, belum tersinkron ke cloud`
-                      : `${activeAccounts.length} rekening & dompet aktif`}
+                    {accountTypeFilter !== 'all' ? (
+                      `Filter: ${filteredAccounts.length} akun ${accountTypeFilter === 'bank' ? 'Bank' : accountTypeFilter === 'ewallet' ? 'E-Wallet' : accountTypeFilter === 'cash' ? 'Tunai' : 'Lainnya'}`
+                    ) : (
+                      <span className="fn-mobile-only-header">
+                        {isDemoMode
+                          ? `${activeAccounts.length} dompet simulasi · Mode Demo`
+                          : isLocalAccount
+                          ? `${activeAccounts.length} dompet aktif · Tersimpan di perangkat ini, belum tersinkron ke cloud`
+                          : `${activeAccounts.length} rekening & dompet aktif`}
+                      </span>
+                    )}
                     {archivedAccounts.length > 0 && (
-                      <div style={{ marginTop: 3, fontSize: 11, color: 'rgba(255, 255, 255, 0.86)' }}>
-                        Total saldo mencakup {archivedAccounts.length} dompet terarsip ({maskMoney(archivedTotalBalance, isBalanceVisible)}). Nominal &amp; persentase kategori hanya menghitung dompet aktif.
+                      <div style={{ marginTop: 2, fontSize: 11.5, color: 'rgba(255, 255, 255, 0.86)' }}>
+                        Termasuk {archivedAccounts.length} arsip ({maskMoney(archivedTotalBalance, isBalanceVisible)}). Kategori hanya hitung dompet aktif.
                       </div>
                     )}
                   </div>
@@ -2035,7 +2031,7 @@ export const FinanceView = () => {
                         <span className="fn-alloc-dot bank" aria-hidden="true" />
                         <span className="fn-alloc-label">Bank</span>
                       </span>
-                      <span className="fn-alloc-pct">{pctBank}%</span>
+                      <span className="fn-alloc-pct">{formatAllocationPctLabel(pctBank, bankTotal)}</span>
                     </span>
                     <span className="fn-alloc-amt">{formatCompactRupiah(bankTotal, isBalanceVisible)}</span>
                   </button>
@@ -2052,7 +2048,7 @@ export const FinanceView = () => {
                         <span className="fn-alloc-dot ewallet" aria-hidden="true" />
                         <span className="fn-alloc-label">E-Wallet</span>
                       </span>
-                      <span className="fn-alloc-pct">{pctEwallet}%</span>
+                      <span className="fn-alloc-pct">{formatAllocationPctLabel(pctEwallet, ewalletTotal)}</span>
                     </span>
                     <span className="fn-alloc-amt">{formatCompactRupiah(ewalletTotal, isBalanceVisible)}</span>
                   </button>
@@ -2069,7 +2065,7 @@ export const FinanceView = () => {
                         <span className="fn-alloc-dot cash" aria-hidden="true" />
                         <span className="fn-alloc-label">Tunai</span>
                       </span>
-                      <span className="fn-alloc-pct">{pctCash}%</span>
+                      <span className="fn-alloc-pct">{formatAllocationPctLabel(pctCash, cashTotal)}</span>
                     </span>
                     <span className="fn-alloc-amt">{formatCompactRupiah(cashTotal, isBalanceVisible)}</span>
                   </button>
@@ -2087,7 +2083,7 @@ export const FinanceView = () => {
                           <span className="fn-alloc-dot other" aria-hidden="true" />
                           <span className="fn-alloc-label">Lainnya</span>
                         </span>
-                        <span className="fn-alloc-pct">{pctOther}%</span>
+                        <span className="fn-alloc-pct">{formatAllocationPctLabel(pctOther, otherTotal)}</span>
                       </span>
                       <span className="fn-alloc-amt">{formatCompactRupiah(otherTotal, isBalanceVisible)}</span>
                     </button>
@@ -2714,6 +2710,28 @@ export const FinanceView = () => {
         isBalanceVisible={isBalanceVisible}
         onConfirmUnpay={async (billId, opts) => {
           await unpayBill(billId, opts);
+        }}
+      />
+
+      <DeleteWalletModal
+        isOpen={Boolean(deletingAccount)}
+        account={deletingAccount ? ((data.accounts || []).find(a => String(a.id) === String(deletingAccount.id)) || deletingAccount) : null}
+        stateSnapshot={data}
+        isBalanceVisible={isBalanceVisible}
+        onClose={() => setDeletingAccount(null)}
+        onArchive={(accId) => {
+          const res = archiveAccount(accId);
+          if (res && res.success === false) {
+            setArchiveError(res.error || 'Gagal mengarsipkan dompet.');
+          }
+          return res;
+        }}
+        onDelete={async (accId, opts) => {
+          const res = await deleteAccount(accId, opts);
+          if (res && res.success === false) {
+            setArchiveError(res.error || 'Gagal menghapus dompet.');
+          }
+          return res;
         }}
       />
 

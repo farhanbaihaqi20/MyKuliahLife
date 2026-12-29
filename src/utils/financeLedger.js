@@ -133,10 +133,25 @@ export const getAccountDisplayName = (
   return fallbackName || '-';
 };
 
+export const formatDeletedAccountLabel = (name) => {
+  const base = String(name || 'Dompet').trim();
+  if (!base) return 'Dompet (Dihapus)';
+  return base.endsWith('(Dihapus)') ? base : `${base} (Dihapus)`;
+};
+
+export const isSourceAccountDeleted = (tx) =>
+  Boolean(tx && (tx.sourceAccountDeleted || tx.source_account_deleted));
+
+export const isToAccountDeleted = (tx) =>
+  Boolean(tx && tx.type === 'transfer' && (tx.toAccountDeleted || tx.to_account_deleted));
+
+export const isDetachedAccountTx = (tx) =>
+  isSourceAccountDeleted(tx) || isToAccountDeleted(tx);
+
 export const isTransactionAmbiguous = (tx) => {
   if (!tx) return false;
-  if (!tx.accountId && !tx.account_id) return true;
-  if (tx.type === 'transfer' && !tx.toAccountId && !tx.to_account_id) return true;
+  if (!tx.accountId && !tx.account_id && !isSourceAccountDeleted(tx)) return true;
+  if (tx.type === 'transfer' && !tx.toAccountId && !tx.to_account_id && !isToAccountDeleted(tx)) return true;
   return false;
 };
 
@@ -165,9 +180,16 @@ export const backfillLocalAccountIds = (snapshot) => {
     const rawToId = t.type === 'transfer' ? (t.toAccountId || t.to_account_id || null) : null;
     const rawToName = t.type === 'transfer' ? (t.toAccountName || t.to_account_name || null) : null;
 
-    const fromRes = resolveField(rawFromId, rawFromName);
-    const toRes = t.type === 'transfer' ? resolveField(rawToId, rawToName) : { id: null, ambiguous: false };
-    const needsResolution = !fromRes.id || (t.type === 'transfer' && !toRes.id);
+    const fromDeleted = isSourceAccountDeleted(t);
+    const toDeleted = isToAccountDeleted(t);
+    const fromRes = fromDeleted ? { id: null, ambiguous: false } : resolveField(rawFromId, rawFromName);
+    const toRes =
+      t.type === 'transfer'
+        ? (toDeleted ? { id: null, ambiguous: false } : resolveField(rawToId, rawToName))
+        : { id: null, ambiguous: false };
+    const needsResolution =
+      (!fromRes.id && !fromDeleted) ||
+      (t.type === 'transfer' && !toRes.id && !toDeleted);
 
     return {
       ...t,
@@ -228,40 +250,58 @@ export const backfillLocalAccountIds = (snapshot) => {
 /**
  * Count all records referencing an account strictly by ID.
  */
-export const countLinkedRecordsForAccount = (state, accId) => {
-  if (!state || !accId) return 0;
+export const getLinkedRecordsBreakdown = (state, accId) => {
+  if (!state || !accId) {
+    return { total: 0, transactions: 0, transfers: 0, nonTransferTx: 0, other: 0 };
+  }
   const idStr = String(accId);
   const txs = (Array.isArray(state.transactions) ? state.transactions : []).filter(
     (t) => String(t.accountId || '') === idStr || (t.type === 'transfer' && String(t.toAccountId || '') === idStr)
-  ).length;
+  );
+  const transfers = txs.filter((t) => t.type === 'transfer').length;
+  const nonTransferTx = txs.length - transfers;
   const debts = (Array.isArray(state.debts) ? state.debts : []).filter((d) => String(d.accountId || '') === idStr).length;
   const bills = (Array.isArray(state.bills) ? state.bills : []).filter((b) => String(b.paidAccountId || '') === idStr).length;
   const fuel = (Array.isArray(state.fuelLogs) ? state.fuelLogs : []).filter((f) => String(f.accountId || '') === idStr).length;
   const maint = (Array.isArray(state.maintenanceLogs) ? state.maintenanceLogs : []).filter((m) => String(m.accountId || '') === idStr).length;
   const visits = (Array.isArray(state.doctorVisits) ? state.doctorVisits : []).filter((v) => String(v.accountId || '') === idStr).length;
   const meds = (Array.isArray(state.medications) ? state.medications : []).filter((m) => String(m.accountId || '') === idStr).length;
-  return txs + debts + bills + fuel + maint + visits + meds;
+  const other = debts + bills + fuel + maint + visits + meds;
+  return {
+    total: txs.length + other,
+    transactions: txs.length,
+    transfers,
+    nonTransferTx,
+    other
+  };
 };
 
+export const countLinkedRecordsForAccount = (state, accId) =>
+  getLinkedRecordsBreakdown(state, accId).total;
+
 /**
- * Compute pure balance deltas for a transaction, STRICTLY keyed by accountId / toAccountId.
+ * Compute pure balance deltas for a transaction, STRICTLY keyed by live accountId / toAccountId.
+ * Skips any side whose wallet was permanently deleted (prevents fatality logic on delete/edit).
  */
 export const computeTransactionDeltas = (tx, multiplier = 1) => {
   if (!tx) return [];
   const amt = Number(tx.amount) || 0;
-  const fromId = tx.accountId || tx.account_id || null;
-  const toId = tx.type === 'transfer' ? (tx.toAccountId || tx.to_account_id || null) : null;
-  if (!amt || !fromId) return [];
+  if (!amt) return [];
+  const fromId = isSourceAccountDeleted(tx) ? null : (tx.accountId || tx.account_id || null);
+  const toId =
+    tx.type === 'transfer' && !isToAccountDeleted(tx)
+      ? (tx.toAccountId || tx.to_account_id || null)
+      : null;
 
   const deltas = [];
   if (tx.type === 'expense' || tx.type === 'debt_out') {
-    deltas.push({ accountId: String(fromId), delta: -amt * multiplier });
+    if (fromId) deltas.push({ accountId: String(fromId), delta: -amt * multiplier });
   } else if (tx.type === 'income' || tx.type === 'debt_in') {
-    deltas.push({ accountId: String(fromId), delta: amt * multiplier });
+    if (fromId) deltas.push({ accountId: String(fromId), delta: amt * multiplier });
   } else if (tx.type === 'transfer') {
-    if (!toId || String(fromId) === String(toId)) return [];
-    deltas.push({ accountId: String(fromId), delta: -amt * multiplier });
-    deltas.push({ accountId: String(toId), delta: amt * multiplier });
+    if (fromId && toId && String(fromId) === String(toId)) return [];
+    if (fromId) deltas.push({ accountId: String(fromId), delta: -amt * multiplier });
+    if (toId) deltas.push({ accountId: String(toId), delta: amt * multiplier });
   }
   return deltas;
 };
@@ -320,6 +360,13 @@ export const computeAllocationPercentages = ({ bank = 0, ewallet = 0, cash = 0, 
   const out = { bank: 0, ewallet: 0, cash: 0, other: 0, total };
   for (const e of raw) out[e.key] = e.pct;
   return out;
+};
+
+export const formatAllocationPctLabel = (pct, amount = 0) => {
+  const numPct = Number(pct) || 0;
+  const numAmt = Number(amount) || 0;
+  if (numAmt > 0 && numPct === 0) return '<1%';
+  return `${numPct}%`;
 };
 
 export const applyTransactionBalanceChange = (accounts, tx) => {
@@ -479,22 +526,26 @@ export const restoreAccountRecord = (accounts, accId) => {
   return { success: true, accounts: nextAccounts };
 };
 
-export const deleteAccountRecord = (state, accId) => {
+export const deleteAccountWithMode = (state, accId, { mode = 'strict', transferToAccountId = null } = {}) => {
   const list = Array.isArray(state?.accounts) ? state.accounts : [];
-  const target = list.find((a) => String(a.id) === String(accId));
+  const idStr = String(accId);
+  const target = list.find((a) => String(a.id) === idStr);
   if (!target) return { success: false, error: 'Dompet tidak ditemukan.' };
 
-  const linkedCount = countLinkedRecordsForAccount(state, accId);
-  if (linkedCount > 0) {
+  const normalizedMode = ['strict', 'unlink', 'cascade'].includes(mode) ? mode : 'strict';
+  const breakdown = getLinkedRecordsBreakdown(state, accId);
+
+  if (normalizedMode === 'strict' && breakdown.total > 0) {
     return {
       success: false,
       reason: 'has_transactions',
-      linkedCount,
-      error: `Dompet "${target.name}" masih terhubung dengan ${linkedCount} catatan transaksi/riwayat sehingga tidak dapat dihapus permanen. Gunakan opsi Arsipkan agar riwayat tetap utuh.`
+      linkedCount: breakdown.total,
+      breakdown,
+      error: `Dompet "${target.name}" masih terhubung dengan ${breakdown.total} catatan.`
     };
   }
 
-  const activeOthers = list.filter((a) => String(a.id) !== String(accId) && !isAccountArchived(a));
+  const activeOthers = list.filter((a) => String(a.id) !== idStr && !isAccountArchived(a));
   if (!isAccountArchived(target) && activeOthers.length === 0) {
     return {
       success: false,
@@ -503,15 +554,116 @@ export const deleteAccountRecord = (state, accId) => {
     };
   }
 
-  const remaining = list.filter((a) => String(a.id) !== String(accId));
+  const deletedLabel = formatDeletedAccountLabel(target.name);
+  let unlinkedCount = 0;
+  let deletedTxCount = 0;
+
+  let nextTransactions = Array.isArray(state?.transactions) ? [...state.transactions] : [];
+  if (normalizedMode === 'unlink') {
+    nextTransactions = nextTransactions.map((t) => {
+      let updated = t;
+      if (String(t.accountId || '') === idStr) {
+        unlinkedCount += 1;
+        updated = {
+          ...updated,
+          accountId: null,
+          sourceAccountDeleted: true,
+          accountName: deletedLabel,
+          needsAccountResolution: false
+        };
+      }
+      if (t.type === 'transfer' && String(t.toAccountId || '') === idStr) {
+        updated = {
+          ...updated,
+          toAccountId: null,
+          toAccountDeleted: true,
+          toAccountName: deletedLabel,
+          needsAccountResolution: false
+        };
+      }
+      return updated;
+    });
+  } else if (normalizedMode === 'cascade') {
+    const surviving = [];
+    for (const t of nextTransactions) {
+      const matchFrom = String(t.accountId || '') === idStr;
+      const matchTo = t.type === 'transfer' && String(t.toAccountId || '') === idStr;
+
+      if (!matchFrom && !matchTo) {
+        surviving.push(t);
+        continue;
+      }
+
+      if (t.type === 'transfer') {
+        const hasOtherLiveSide =
+          (matchFrom && t.toAccountId && String(t.toAccountId) !== idStr) ||
+          (matchTo && t.accountId && String(t.accountId) !== idStr);
+        if (hasOtherLiveSide) {
+          // Keep transfer on surviving counter-party wallet WITHOUT modifying its balance
+          surviving.push({
+            ...t,
+            ...(matchFrom ? { accountId: null, sourceAccountDeleted: true, accountName: deletedLabel } : {}),
+            ...(matchTo ? { toAccountId: null, toAccountDeleted: true, toAccountName: deletedLabel } : {}),
+            needsAccountResolution: false
+          });
+          continue;
+        }
+      }
+
+      deletedTxCount += 1;
+    }
+    nextTransactions = surviving;
+  }
+
+  // Preserve linked module records as historical snapshots with detached accountId
+  const unlinkGeneric = (arr) =>
+    (Array.isArray(arr) ? arr : []).map((item) =>
+      String(item.accountId || '') === idStr
+        ? { ...item, accountId: null, accountName: item.accountName ? formatDeletedAccountLabel(item.accountName) : deletedLabel }
+        : item
+    );
+
+  const nextBills = (Array.isArray(state?.bills) ? state.bills : []).map((b) =>
+    String(b.paidAccountId || '') === idStr
+      ? { ...b, paidAccountId: null, paidAccountName: b.paidAccountName ? formatDeletedAccountLabel(b.paidAccountName) : deletedLabel }
+      : b
+  );
+
+  let remainingAccounts = list.filter((a) => String(a.id) !== idStr);
+
+  if (transferToAccountId && String(transferToAccountId) !== idStr && Number(target.balance) !== 0) {
+    remainingAccounts = remainingAccounts.map((a) =>
+      String(a.id) === String(transferToAccountId)
+        ? { ...a, balance: (Number(a.balance) || 0) + (Number(target.balance) || 0) }
+        : a
+    );
+  }
+
   let promotedAccountId = null;
   if (target.isPrimary && activeOthers.length > 0) {
     promotedAccountId = activeOthers[0].id;
   }
 
-  const nextAccounts = remaining.map((a) =>
+  const nextAccounts = remainingAccounts.map((a) =>
     promotedAccountId && String(a.id) === String(promotedAccountId) ? { ...a, isPrimary: true } : a
   );
 
-  return { success: true, accounts: nextAccounts, promotedAccountId };
+  return {
+    success: true,
+    mode: normalizedMode,
+    accounts: nextAccounts,
+    transactions: nextTransactions,
+    debts: unlinkGeneric(state?.debts),
+    bills: nextBills,
+    fuelLogs: unlinkGeneric(state?.fuelLogs),
+    maintenanceLogs: unlinkGeneric(state?.maintenanceLogs),
+    doctorVisits: unlinkGeneric(state?.doctorVisits),
+    medications: unlinkGeneric(state?.medications),
+    promotedAccountId,
+    unlinkedCount,
+    deletedTxCount
+  };
 };
+
+export const deleteAccountRecord = (state, accId) =>
+  deleteAccountWithMode(state, accId, { mode: 'strict' });

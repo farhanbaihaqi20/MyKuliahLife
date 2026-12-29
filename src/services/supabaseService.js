@@ -689,6 +689,8 @@ export const dataSyncService = {
             toAccountId: t.to_account_id || null,
             accountName: t.account_name || null,
             toAccountName: t.to_account_name || null,
+            sourceAccountDeleted: Boolean(t.source_account_deleted),
+            toAccountDeleted: Boolean(t.to_account_deleted),
             category: t.type === 'transfer' ? 'Transfer Antar Akun' : normalizeCategoryName(t.category),
             merchant: t.merchant || '',
             note: t.note || '',
@@ -1265,6 +1267,25 @@ export const cloudService = {
     } catch (e) {
       console.error('Catch deleteAccount:', e);
       return { success: false, error: e.message };
+    }
+  },
+
+  async deleteAccountWithMode(userId, accId, mode = 'strict', transferToAccountId = null) {
+    if (!isSupabaseConfigured() || !supabase || !userId || !isValidUUID(accId)) {
+      return { success: false, code: 'OFFLINE', retryable: true, error: 'Layanan cloud belum aktif atau ID tidak valid.' };
+    }
+    try {
+      const { data, error } = await supabase.rpc('rpc_delete_account_with_mode', {
+        p_account_id: accId,
+        p_mode: mode,
+        p_transfer_to_account_id: transferToAccountId || null
+      });
+      if (error) {
+        return this._classifyRpcError(error);
+      }
+      return { success: true, data };
+    } catch (e) {
+      return { success: false, code: 'NETWORK_ERROR', retryable: true, error: e.message || 'Gagal terhubung ke cloud.' };
     }
   },
 
