@@ -7,6 +7,8 @@ import {
   Calendar,
   AlertTriangle
 } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+import { getAccountDisplayName } from '../../utils/financeLedger';
 
 export const BillPaidDetailModal = ({
   bill,
@@ -16,6 +18,7 @@ export const BillPaidDetailModal = ({
   isBalanceVisible = true,
   onConfirmUnpay
 }) => {
+  const { data: appData } = useApp();
   const [rollbackTx, setRollbackTx] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -101,12 +104,12 @@ export const BillPaidDetailModal = ({
                 {isBalanceVisible ? `Rp ${paidAmount.toLocaleString('id-ID')}` : 'Rp ••••••'}
               </strong>
             </div>
-            {bill.paidAccountName && (
+            {(bill.paidAccountId || bill.paidAccountName) && (
               <div className="fn-billpaid-row">
                 <span>
                   <Wallet size={12} /> Sumber Dompet
                 </span>
-                <strong>{bill.paidAccountName}</strong>
+                <strong>{getAccountDisplayName(appData?.accounts, bill.paidAccountId, bill.paidAccountName)}</strong>
               </div>
             )}
             {formattedPaidAt && (
@@ -146,7 +149,7 @@ export const BillPaidDetailModal = ({
                 <strong>Hapus Transaksi &amp; Kembalikan Saldo</strong>
                 <span>
                   {rollbackTx
-                    ? `Transaksi dihapus dari Riwayat & saldo dikembalikan ke ${bill.paidAccountName || 'dompet'}`
+                    ? `Transaksi dihapus dari Riwayat & saldo dikembalikan ke ${getAccountDisplayName(appData?.accounts, bill.paidAccountId, bill.paidAccountName || 'dompet')}`
                     : 'Hanya ubah status tagihan menjadi Belum Bayar; transaksi tetap ada'}
                 </span>
               </div>

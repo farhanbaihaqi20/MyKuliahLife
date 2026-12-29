@@ -13,6 +13,7 @@ import {
   Tag
 } from 'lucide-react';
 import { formatRupiahNumber, parseRupiahNumber, getLocalDateString } from '../../utils/formatters';
+import { getActiveAccounts } from '../../utils/financeLedger';
 import confetti from 'canvas-confetti';
 
 const getAccountIcon = (type) => {
@@ -37,7 +38,8 @@ export const PayBillModal = ({
   isBalanceVisible = true,
   onConfirmPay
 }) => {
-  const [selectedAccountName, setSelectedAccountName] = useState('');
+  const activeAccounts = useMemo(() => getActiveAccounts(accounts), [accounts]);
+  const [selectedAccountId, setSelectedAccountId] = useState('');
   const [amountStr, setAmountStr] = useState('');
   const [payDate, setPayDate] = useState(getLocalDateString());
   const [note, setNote] = useState('');
@@ -63,18 +65,18 @@ export const PayBillModal = ({
     setAmountStr(formatRupiahNumber(billAmt));
     setPayDate(getLocalDateString());
     setNote('');
-    setRecordTransaction(accounts.length > 0);
+    setRecordTransaction(activeAccounts.length > 0);
     setIsSubmitting(false);
 
     // Smart wallet pre-selection: primary wallet if sufficient, else first sufficient wallet, else primary/first
-    const primaryAcc = accounts.find((a) => a.isPrimary);
+    const primaryAcc = activeAccounts.find((a) => a.isPrimary);
     if (primaryAcc && (Number(primaryAcc.balance) || 0) >= billAmt) {
-      setSelectedAccountName(primaryAcc.name);
+      setSelectedAccountId(primaryAcc.id);
     } else {
-      const sufficientAcc = accounts.find((a) => (Number(a.balance) || 0) >= billAmt);
-      setSelectedAccountName(sufficientAcc?.name || primaryAcc?.name || accounts[0]?.name || '');
+      const sufficientAcc = activeAccounts.find((a) => (Number(a.balance) || 0) >= billAmt);
+      setSelectedAccountId(sufficientAcc?.id || primaryAcc?.id || activeAccounts[0]?.id || '');
     }
-  }, [isOpen, bill, accounts]);
+  }, [isOpen, bill, activeAccounts]);
 
   // Escape key closes safely
   useEffect(() => {
@@ -89,8 +91,8 @@ export const PayBillModal = ({
   const payAmount = useMemo(() => parseRupiahNumber(amountStr) || 0, [amountStr]);
 
   const selectedAccount = useMemo(
-    () => accounts.find((a) => a.name === selectedAccountName) || null,
-    [accounts, selectedAccountName]
+    () => activeAccounts.find((a) => String(a.id) === String(selectedAccountId)) || null,
+    [activeAccounts, selectedAccountId]
   );
 
   const currentBalance = Number(selectedAccount?.balance) || 0;
@@ -101,7 +103,7 @@ export const PayBillModal = ({
   const canSubmit =
     !isSubmitting &&
     payAmount > 0 &&
-    (!recordTransaction || Boolean(selectedAccountName));
+    (!recordTransaction || Boolean(selectedAccount));
 
   const formatMoney = (val) =>
     isBalanceVisible ? `Rp ${(Number(val) || 0).toLocaleString('id-ID')}` : 'Rp ••••••';
@@ -113,7 +115,8 @@ export const PayBillModal = ({
     setIsSubmitting(true);
     try {
       await onConfirmPay(bill.id, {
-        accountName: selectedAccountName,
+        accountId: selectedAccount?.id || null,
+        accountName: selectedAccount?.name || '',
         amount: payAmount,
         date: payDate || getLocalDateString(),
         category: 'Tagihan & utilitas',
@@ -229,26 +232,26 @@ export const PayBillModal = ({
                   <span className="fn-field-optional">{accounts.length} dompet tersedia</span>
                 </label>
 
-                {accounts.length === 0 ? (
+                {activeAccounts.length === 0 ? (
                   <div className="fn-paybill-warn-box">
                     <AlertTriangle size={14} />
-                    <span>Belum ada dompet terdaftar. Tambahkan dompet dulu atau matikan opsi potong saldo.</span>
+                    <span>Belum ada dompet aktif. Tambahkan dompet dulu atau matikan opsi potong saldo.</span>
                   </div>
                 ) : (
                   <div className="fn-paybill-wallet-grid">
-                    {accounts.map((acc) => {
-                      const isSelected = acc.name === selectedAccountName;
+                    {activeAccounts.map((acc) => {
+                      const isSelected = String(acc.id) === String(selectedAccountId);
                       const accBal = Number(acc.balance) || 0;
                       const lacksFunds = payAmount > accBal;
 
                       return (
                         <button
-                          key={acc.id || acc.name}
+                          key={acc.id}
                           type="button"
                           className={`fn-paybill-wallet-card ${isSelected ? 'active' : ''} ${
                             lacksFunds ? 'low-funds' : ''
                           }`}
-                          onClick={() => setSelectedAccountName(acc.name)}
+                          onClick={() => setSelectedAccountId(acc.id)}
                         >
                           <div className="fn-paybill-wallet-top">
                             <span

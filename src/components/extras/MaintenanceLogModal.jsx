@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { getLocalDateString, formatRupiahNumber, parseRupiahNumber } from '../../utils/formatters';
+import { getActiveAccounts, getSelectableAccounts, isAccountArchived } from '../../utils/financeLedger';
 import { OIL_BRAND_PRESETS, WORKSHOP_PRESETS } from '../../utils/maintenanceHelpers';
 
 export const MaintenanceLogModal = ({
@@ -61,7 +62,9 @@ export const MaintenanceLogModal = ({
     setIsSubmitting(false);
     setIsBackdateConfirmed(false);
 
-    const accounts = data.accounts || [];
+    const accounts = editingLog
+      ? getSelectableAccounts(data.accounts || [], editingLog.accountId || null)
+      : getActiveAccounts(data.accounts || []);
     const primaryAcc = accounts.find((a) => a.isPrimary) || accounts[0];
 
     if (editingLog) {
@@ -78,7 +81,8 @@ export const MaintenanceLogModal = ({
       setOilBrand(editingLog.oilBrand || '');
       setNote(editingLog.note || '');
       setSyncTransaction(Boolean(editingLog.transactionId));
-      setSelectedAccount(editingLog.accountName || primaryAcc?.name || '');
+      const matched = accounts.find((a) => String(a.id) === String(editingLog.accountId || ''));
+      setSelectedAccount(matched?.id || primaryAcc?.id || '');
     } else {
       const initKeys =
         Array.isArray(preselectedKeys) && preselectedKeys.length > 0
@@ -92,7 +96,7 @@ export const MaintenanceLogModal = ({
       setOilBrand(initKeys.includes('oil_engine') ? lastUsedOilBrand : '');
       setNote('');
       setSyncTransaction(accounts.length > 0);
-      setSelectedAccount(primaryAcc?.name || '');
+      setSelectedAccount(primaryAcc?.id || '');
     }
   }, [isOpen, editingLog, preselectedKeys, currentOdo, lastUsedOilBrand]);
 
@@ -167,6 +171,7 @@ export const MaintenanceLogModal = ({
         };
       });
 
+      const chosenAcc = (data.accounts || []).find((a) => String(a.id) === String(selectedAccount)) || null;
       const payload = {
         date,
         odometer: odoNum,
@@ -175,7 +180,8 @@ export const MaintenanceLogModal = ({
         workshopName: workshopName.trim() || 'Bengkel Motor',
         oilBrand: oilBrand.trim(),
         note: note.trim(),
-        accountName: selectedAccount
+        accountId: chosenAcc?.id || null,
+        accountName: chosenAcc?.name || ''
       };
 
       if (isEditMode) {
@@ -185,7 +191,7 @@ export const MaintenanceLogModal = ({
         await addMaintenanceLog(payload, syncTransaction);
         onSaved?.(
           syncTransaction && costNum > 0
-            ? 'Servis dicatat & tersinkron ke dompet'
+            ? 'Servis & transaksi dompet berhasil dicatat'
             : 'Catatan servis berhasil disimpan'
         );
       }
@@ -449,7 +455,12 @@ export const MaintenanceLogModal = ({
             </div>
 
             {/* 7. Finance Wallet Sync Toggle (Heuristic #3 User Control) */}
-            {(data.accounts || []).length > 0 && (
+            {(() => {
+              const walletChoices = editingLog
+                ? getSelectableAccounts(data.accounts || [], editingLog.accountId || null)
+                : getActiveAccounts(data.accounts || []);
+              if (walletChoices.length === 0) return null;
+              return (
               <div className="mt-sync-box">
                 <div className="mt-sync-top">
                   <div className="mt-sync-info">
@@ -475,20 +486,21 @@ export const MaintenanceLogModal = ({
 
                 {syncTransaction && (
                   <div className="mt-sync-accounts">
-                    {(data.accounts || []).map((acc) => (
+                    {walletChoices.map((acc) => (
                       <button
-                        key={acc.id || acc.name}
+                        key={acc.id}
                         type="button"
-                        className={`mt-acc-pill ${selectedAccount === acc.name ? 'is-active' : ''}`}
-                        onClick={() => setSelectedAccount(acc.name)}
+                        className={`mt-acc-pill ${String(selectedAccount) === String(acc.id) ? 'is-active' : ''}`}
+                        onClick={() => setSelectedAccount(acc.id)}
                       >
-                        <span>{acc.name}</span>
+                        <span>{acc.name}{isAccountArchived(acc) ? ' (Arsip)' : ''}</span>
                       </button>
                     ))}
                   </div>
                 )}
               </div>
-            )}
+              );
+            })()}
           </div>
 
           <div className="fn-modal-footer mt-modal-footer">

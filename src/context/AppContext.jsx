@@ -14,8 +14,17 @@ import {
   hasMeaningfulGuestData,
   countGuestDataItems,
   clearGuestLocalData,
-  setGuestWriteLock
+  setGuestWriteLock,
+  registerStorageErrorListener
 } from '../services/db';
+import {
+  readOutbox,
+  enqueueOutboxOp,
+  removeOutboxOp,
+  recordOutboxAttempt,
+  reconcileCloudSnapshotWithOutbox,
+  registerOutboxStorageErrorListener
+} from '../services/syncOutbox';
 import {
   checkCloudAccountHasData,
   migrateGuestDataToCloud
@@ -33,6 +42,24 @@ import {
 import { calculateVitalityScore, calculateWellnessStreak } from '../utils/wellnessAnalytics';
 import { computeMaintenanceOverview, buildEffectiveSchedules } from '../utils/maintenanceHelpers';
 import { getFinancialCycle } from '../utils/dateCycle';
+import {
+  backfillLocalAccountIds,
+  createAccountRecord,
+  editAccountRecord,
+  archiveAccountRecord,
+  restoreAccountRecord,
+  deleteAccountRecord,
+  validateUniqueAccountBatch,
+  resolveAccountByIdOrName,
+  isAccountArchived,
+  getActiveAccounts,
+  isTransactionAmbiguous,
+  applyTransactionBalanceChange,
+  revertTransactionBalanceChange,
+  editTransactionBalanceChange,
+  applyAccountDeltas,
+  computeTransactionDeltas
+} from '../utils/financeLedger';
 import { sanitizeSlug, sanitizeImageUrl } from '../utils/security';
 import { getLocalDateString, getRelativeDateInfo } from '../utils/formatters';
 import {
@@ -313,7 +340,7 @@ const reconcileUserData = (cloudData, cached, userId) => {
     });
   }
 
-  return cloudData;
+  return backfillLocalAccountIds(cloudData);
 };
 
 export const AppProvider = ({ children }) => {
@@ -641,9 +668,118 @@ export const AppProvider = ({ children }) => {
 
   const [syncStatus, setSyncStatus] = useState({
     mode: isSupabaseConfigured() ? 'online' : 'offline',
-    message: isSupabaseConfigured() ? '⚡ Sinkronisasi Cloud Aktif' : 'Mode Offline Lokal',
+    message: isSupabaseConfigured() ? 'Sinkronisasi Cloud Aktif' : 'Mode Offline Lokal',
     lastSynced: null
   });
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [storageWarning, setStorageWarning] = useState(null);
+  const flushingOutboxRef = useRef(false);
+
+  const dismissStorageWarning = useCallback(() => setStorageWarning(null), []);
+
+  useEffect(() => {
+    const handleStorageErr = (info) => {
+      setStorageWarning(info?.message || 'Penyimpanan perangkat penuh. Data lokal gagal disimpan.');
+    };
+    registerStorageErrorListener(handleStorageErr);
+    registerOutboxStorageErrorListener(handleStorageErr);
+    return () => {
+      registerStorageErrorListener(null);
+      registerOutboxStorageErrorListener(null);
+    };
+  }, []);
+
+  const refreshPendingSyncCount = useCallback((uid) => {
+    if (!uid) {
+      setPendingSyncCount(0);
+      return 0;
+    }
+    const count = readOutbox(uid).length;
+    setPendingSyncCount(count);
+    return count;
+  }, []);
+
+  const flushPendingOutbox = useCallback(async (targetUserId = null) => {
+    const uid = targetUserId || user?.id;
+    if (!uid || !isSupabaseConfigured() || flushingOutboxRef.current) {
+      return { flushed: 0, remaining: uid ? readOutbox(uid).length : 0 };
+    }
+    const ops = readOutbox(uid);
+    if (ops.length === 0) {
+      setPendingSyncCount(0);
+      return { flushed: 0, remaining: 0 };
+    }
+
+    flushingOutboxRef.current = true;
+    let flushed = 0;
+    let lastError = null;
+    try {
+      for (const op of ops) {
+        let res = { success: false, retryable: true, error: 'Operasi tidak dikenal.' };
+        if (op.opType === 'tx_create') {
+          res = await cloudService.createTransactionAtomic(uid, op.payload);
+        } else if (op.opType === 'tx_update') {
+          res = await cloudService.updateTransactionAtomic(uid, op.txId, op.payload);
+        } else if (op.opType === 'tx_delete') {
+          res = await cloudService.deleteTransactionAtomic(uid, op.txId, op.payload?.rollbackBalance !== false);
+        } else if (op.opType === 'tx_resolve') {
+          res = await cloudService.resolveTransactionAccount(uid, op.txId, op.payload?.accountId, op.payload?.toAccountId || null);
+        }
+
+        if (res?.success) {
+          removeOutboxOp(uid, op.txId);
+          flushed += 1;
+        } else {
+          lastError = res?.error || 'Gagal menyinkronkan antrean ke cloud.';
+          recordOutboxAttempt(uid, op.txId, lastError);
+          if (res?.code === 'RPC_MISSING' || res?.code === 'NETWORK_ERROR' || res?.code === 'OFFLINE') {
+            break; // Stop FIFO loop to preserve order when offline / RPC missing
+          }
+        }
+      }
+    } finally {
+      flushingOutboxRef.current = false;
+    }
+
+    const remaining = refreshPendingSyncCount(uid);
+    if (remaining > 0) {
+      setSyncStatus({
+        mode: 'pending',
+        message: lastError
+          ? `${remaining} perubahan menunggu sync cloud (${lastError})`
+          : `${remaining} perubahan lokal menunggu sync ke cloud`,
+        lastSynced: new Date().toLocaleTimeString('id-ID')
+      });
+    } else if (flushed > 0) {
+      setSyncStatus({
+        mode: 'online',
+        message: 'Tersinkron Aman ke Cloud',
+        lastSynced: new Date().toLocaleTimeString('id-ID')
+      });
+    }
+    return { flushed, remaining, lastError };
+  }, [user?.id, refreshPendingSyncCount]);
+
+  const retryPendingSync = useCallback(async () => {
+    if (!user?.id) return { flushed: 0, remaining: 0 };
+    return flushPendingOutbox(user.id);
+  }, [user?.id, flushPendingOutbox]);
+
+  // Flush outbox on startup/login & whenever device comes back online
+  useEffect(() => {
+    if (!user?.id || !isSupabaseConfigured()) {
+      setPendingSyncCount(0);
+      return;
+    }
+    refreshPendingSyncCount(user.id);
+    flushPendingOutbox(user.id);
+
+    const handleOnline = () => {
+      flushPendingOutbox(user.id);
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [user?.id, flushPendingOutbox, refreshPendingSyncCount]);
 
   // Save changes to localStorage only after auth finishes resolving and never overwrite guest data from Demo/AuthView
   useEffect(() => {
@@ -1099,27 +1235,40 @@ export const AppProvider = ({ children }) => {
         lastFetchTime = now;
 
         try {
+          // 1. Flush any pending local outbox operations FIRST before reading cloud snapshot
+          await flushPendingOutbox(user.id);
+
           const rawCloudData = await dataSyncService.loadUserData(user.id);
           if (rawCloudData) {
+            // 2. Reconcile remaining pending outbox ops strictly by tx.id so local ops are never overwritten
+            //    and already-committed ops never double-apply balance deltas.
+            const pendingOps = readOutbox(user.id);
+            const { data: reconciledCloud, alreadyAppliedTxIds } = reconcileCloudSnapshotWithOutbox(rawCloudData, pendingOps);
+            if (alreadyAppliedTxIds.length > 0) {
+              alreadyAppliedTxIds.forEach((id) => removeOutboxOp(user.id, id));
+              refreshPendingSyncCount(user.id);
+            }
+            const hydratedCloud = backfillLocalAccountIds(reconciledCloud);
+
             setData(prev => {
-              const newTotalBudget = Number(rawCloudData.budget?.totalBudget) || prev.budget?.totalBudget;
-              const newCats = normalizeBudgetCategories(rawCloudData.budget?.categories, newTotalBudget);
+              const newTotalBudget = Number(hydratedCloud.budget?.totalBudget) || prev.budget?.totalBudget;
+              const newCats = normalizeBudgetCategories(hydratedCloud.budget?.categories, newTotalBudget);
 
               const merged = {
                 ...prev,
                 budget: {
                   ...prev.budget,
                   totalBudget: newTotalBudget,
-                  startDayOfMonth: rawCloudData.budget?.startDayOfMonth || prev.budget?.startDayOfMonth,
+                  startDayOfMonth: hydratedCloud.budget?.startDayOfMonth || prev.budget?.startDayOfMonth,
                   categories: newCats
                 },
                 profile: {
                   ...prev.profile,
-                  ...rawCloudData.profile,
-                  avatarUrl: rawCloudData.profile?.avatarUrl || prev.profile?.avatarUrl || null
+                  ...hydratedCloud.profile,
+                  avatarUrl: hydratedCloud.profile?.avatarUrl || prev.profile?.avatarUrl || null
                 },
-                accounts: Array.isArray(rawCloudData.accounts) ? rawCloudData.accounts : prev.accounts,
-                transactions: Array.isArray(rawCloudData.transactions) ? rawCloudData.transactions : prev.transactions,
+                accounts: Array.isArray(hydratedCloud.accounts) ? hydratedCloud.accounts : prev.accounts,
+                transactions: Array.isArray(hydratedCloud.transactions) ? hydratedCloud.transactions : prev.transactions,
                 bills:
                   Array.isArray(rawCloudData.bills)
                     ? rawCloudData.bills.map((cb) => {
@@ -1130,6 +1279,7 @@ export const AppProvider = ({ children }) => {
                           ...(localMatch && cb.isPaid
                             ? {
                                 paidAt: localMatch.paidAt || null,
+                                paidAccountId: localMatch.paidAccountId || null,
                                 paidAccountName: localMatch.paidAccountName || null,
                                 paidAmount: localMatch.paidAmount || null,
                                 paidTransactionId: localMatch.paidTransactionId || null
@@ -1774,9 +1924,12 @@ export const AppProvider = ({ children }) => {
 
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     const rawAccounts = initialAccounts && initialAccounts.length > 0 ? initialAccounts : CLEAN_DATA.accounts;
-    const normalizedAccounts = rawAccounts.map((a) => ({
+    const uniqueCheck = validateUniqueAccountBatch(rawAccounts);
+    const dedupedAccounts = uniqueCheck.unique.length > 0 ? uniqueCheck.unique : CLEAN_DATA.accounts;
+    const normalizedAccounts = dedupedAccounts.map((a) => ({
       ...a,
-      id: a.id && uuidRegex.test(a.id) ? a.id : generateUUID()
+      id: a.id && uuidRegex.test(a.id) ? a.id : generateUUID(),
+      archivedAt: a.archivedAt || null
     }));
 
     const newData = {
@@ -2059,11 +2212,33 @@ export const AppProvider = ({ children }) => {
     });
   };
 
-  const updateSyncStatusFromResult = (cloudRes) => {
+  const updateSyncStatusFromResult = (cloudRes, pendingCountOverride = null) => {
+    const uid = user?.id;
+    const queuedCount = pendingCountOverride !== null
+      ? pendingCountOverride
+      : (uid ? readOutbox(uid).length : 0);
     if (cloudRes && cloudRes.success === false) {
+      if (queuedCount > 0) {
+        setSyncStatus({
+          mode: 'pending',
+          message: cloudRes.code === 'RPC_MISSING'
+            ? `${queuedCount} transaksi menunggu sync (migrasi RPC cloud belum diterapkan)`
+            : `${queuedCount} perubahan tersimpan lokal, menunggu sync cloud`,
+          lastSynced: new Date().toLocaleTimeString('id-ID')
+        });
+        return;
+      }
       setSyncStatus({
         mode: 'offline',
-        message: 'Gagal Sinkron ke Cloud',
+        message: cloudRes.error || 'Gagal Sinkron ke Cloud',
+        lastSynced: new Date().toLocaleTimeString('id-ID')
+      });
+      return;
+    }
+    if (queuedCount > 0) {
+      setSyncStatus({
+        mode: 'pending',
+        message: `${queuedCount} perubahan lokal menunggu sync ke cloud`,
         lastSynced: new Date().toLocaleTimeString('id-ID')
       });
       return;
@@ -2080,172 +2255,101 @@ export const AppProvider = ({ children }) => {
     const prev = dataRef.current || CLEAN_DATA;
     const prevAccounts = Array.isArray(prev.accounts) ? prev.accounts : [];
     const accId = generateUUID();
-    const willBePrimary = Boolean(acc.isPrimary) || prevAccounts.length === 0;
-    const newAccount = {
-      id: accId,
-      name: acc.name,
-      type: acc.type || 'bank',
-      balance: Number(acc.balance) || 0,
-      isPrimary: willBePrimary,
-      icon: acc.icon || '💳',
-      color: acc.color || '#1665D8',
-      accountNumber: acc.accountNumber || '',
-      notes: acc.notes || '',
-      updated: 'Baru saja'
-    };
+    const res = createAccountRecord(prevAccounts, acc, accId);
+    if (!res.success) {
+      return { success: false, error: res.error };
+    }
+    const newAccount = res.account;
     const nextData = {
       ...prev,
-      accounts: [
-        ...prevAccounts.map(a => willBePrimary ? { ...a, isPrimary: false } : a),
-        newAccount
-      ]
+      accounts: res.accounts
     };
     dataRef.current = nextData;
     setData(nextData);
     persistLocalIfAllowed(nextData);
     if (user?.id) {
-      if (willBePrimary) {
+      if (newAccount.isPrimary) {
         prevAccounts.filter(a => a.isPrimary).forEach(a => {
           cloudService.updateAccount(a.id, { isPrimary: false }, user.id);
         });
       }
       cloudService.insertAccount(user.id, newAccount);
     }
+    return { success: true, account: newAccount };
   };
 
   const editAccount = (accId, updatedFields) => {
     const prev = dataRef.current || CLEAN_DATA;
     const prevAccounts = Array.isArray(prev.accounts) ? prev.accounts : [];
-    const targetAcc = prevAccounts.find(a => a.id === accId);
-    if (!targetAcc) return;
-
-    const oldName = targetAcc.name;
-    const nextNameRaw = updatedFields.name !== undefined ? String(updatedFields.name).trim() : oldName;
-    if (!nextNameRaw) return;
-    const isDuplicateName = prevAccounts.some(
-      a => a.id !== accId && String(a.name || '').trim().toLowerCase() === nextNameRaw.toLowerCase()
-    );
-    const finalName = isDuplicateName ? oldName : nextNameRaw;
-    const didRename = finalName !== oldName;
-    const safeFields = { ...updatedFields, name: finalName };
-
-    const nextAccounts = prevAccounts.map(a => {
-      if (a.id === accId) {
-        return { ...a, ...safeFields };
-      }
-      if (safeFields.isPrimary) {
-        return { ...a, isPrimary: false };
-      }
-      return a;
-    });
-
-    const txsToSync = [];
-    const nextTransactions = didRename
-      ? (Array.isArray(prev.transactions) ? prev.transactions : []).map(t => {
-          const matchFrom = t.accountName === oldName;
-          const matchTo = t.type === 'transfer' && t.toAccountName === oldName;
-          if (!matchFrom && !matchTo) return t;
-          const updatedTx = {
-            ...t,
-            ...(matchFrom ? { accountName: finalName } : {}),
-            ...(matchTo ? { toAccountName: finalName } : {})
-          };
-          txsToSync.push(updatedTx);
-          return updatedTx;
-        })
-      : prev.transactions;
-
-    const debtsToSync = [];
-    const nextDebts = didRename
-      ? (Array.isArray(prev.debts) ? prev.debts : []).map(d => {
-          if (d.accountName !== oldName) return d;
-          const updatedDebt = { ...d, accountName: finalName };
-          debtsToSync.push(updatedDebt);
-          return updatedDebt;
-        })
-      : prev.debts;
-
-    const billsToSync = [];
-    const nextBills = didRename
-      ? (Array.isArray(prev.bills) ? prev.bills : []).map(b => {
-          if (b.paidAccountName !== oldName) return b;
-          const updatedBill = { ...b, paidAccountName: finalName };
-          billsToSync.push(updatedBill);
-          return updatedBill;
-        })
-      : prev.bills;
-
-    const fuelLogsToSync = [];
-    const nextFuelLogs = didRename
-      ? (Array.isArray(prev.fuelLogs) ? prev.fuelLogs : []).map(fl => {
-          if (fl.accountName !== oldName) return fl;
-          const updatedLog = { ...fl, accountName: finalName };
-          fuelLogsToSync.push(updatedLog);
-          return updatedLog;
-        })
-      : prev.fuelLogs;
-
-    const maintenanceLogsToSync = [];
-    const nextMaintenanceLogs = didRename
-      ? (Array.isArray(prev.maintenanceLogs) ? prev.maintenanceLogs : []).map(ml => {
-          if (ml.accountName !== oldName) return ml;
-          const updatedLog = { ...ml, accountName: finalName };
-          maintenanceLogsToSync.push(updatedLog);
-          return updatedLog;
-        })
-      : prev.maintenanceLogs;
-
+    const res = editAccountRecord(prevAccounts, accId, updatedFields);
+    if (!res.success) {
+      return { success: false, error: res.error };
+    }
+    // No loop rewriting transactions/debts/bills/fuel/maintenance: UI resolves live name via accountId.
     const nextData = {
       ...prev,
-      accounts: nextAccounts,
-      transactions: nextTransactions,
-      debts: nextDebts,
-      bills: nextBills,
-      fuelLogs: nextFuelLogs,
-      maintenanceLogs: nextMaintenanceLogs
+      accounts: res.accounts
     };
     dataRef.current = nextData;
     setData(nextData);
     persistLocalIfAllowed(nextData);
 
     if (user?.id) {
-      cloudService.updateAccount(accId, safeFields, user.id);
-      if (safeFields.isPrimary) {
+      cloudService.updateAccount(accId, res.fields, user.id);
+      if (res.fields.isPrimary) {
         prevAccounts.filter(a => a.id !== accId && a.isPrimary).forEach(a => {
           cloudService.updateAccount(a.id, { isPrimary: false }, user.id);
         });
       }
-      if (didRename) {
-        txsToSync.forEach(t => {
-          cloudService.updateTransaction(user.id, t.id, {
-            accountName: t.accountName,
-            toAccountName: t.type === 'transfer' ? t.toAccountName : null
-          }, []).catch(err => console.warn('Sync renamed tx account error:', err));
-        });
-        debtsToSync.forEach(d => {
-          cloudService.updateDebt(d.id, { accountName: d.accountName }, user.id).catch(err => console.warn('Sync renamed debt account error:', err));
-        });
-        billsToSync.forEach(b => {
-          cloudService.toggleBill(b.id, b.isPaid, {
-            paidAt: b.paidAt ?? null,
-            paidAccountName: b.paidAccountName,
-            paidAmount: b.paidAmount ?? null,
-            paidTransactionId: b.paidTransactionId ?? null
-          }, user.id).catch(err => console.warn('Sync renamed bill account error:', err));
-        });
-        fuelLogsToSync.forEach(fl => {
-          cloudService.updateFuelLog(user.id, fl.id, { accountName: fl.accountName }).catch(err => console.warn('Sync renamed fuel log account error:', err));
-        });
-        maintenanceLogsToSync.forEach(ml => {
-          cloudService.updateMaintenanceLog(user.id, ml.id, { accountName: ml.accountName }).catch(err => console.warn('Sync renamed maintenance log account error:', err));
-        });
+    }
+    return { success: true };
+  };
+
+  const archiveAccount = (accId) => {
+    const prev = dataRef.current || CLEAN_DATA;
+    const prevAccounts = Array.isArray(prev.accounts) ? prev.accounts : [];
+    const res = archiveAccountRecord(prevAccounts, accId);
+    if (!res.success) return res;
+    const archivedAcc = res.accounts.find(a => String(a.id) === String(accId));
+    const nextData = {
+      ...prev,
+      accounts: res.accounts
+    };
+    dataRef.current = nextData;
+    setData(nextData);
+    persistLocalIfAllowed(nextData);
+    if (user?.id) {
+      cloudService.updateAccount(accId, { archivedAt: archivedAcc?.archivedAt || new Date().toISOString(), isPrimary: false }, user.id);
+      if (res.promotedAccountId) {
+        cloudService.updateAccount(res.promotedAccountId, { isPrimary: true }, user.id);
       }
     }
+    return { success: true };
+  };
+
+  const restoreAccount = (accId) => {
+    const prev = dataRef.current || CLEAN_DATA;
+    const prevAccounts = Array.isArray(prev.accounts) ? prev.accounts : [];
+    const res = restoreAccountRecord(prevAccounts, accId);
+    if (!res.success) return res;
+    const nextData = {
+      ...prev,
+      accounts: res.accounts
+    };
+    dataRef.current = nextData;
+    setData(nextData);
+    persistLocalIfAllowed(nextData);
+    if (user?.id) {
+      cloudService.updateAccount(accId, { archivedAt: null }, user.id);
+    }
+    return { success: true };
   };
 
   const setPrimaryAccount = (accId) => {
     const prev = dataRef.current || CLEAN_DATA;
     const prevAccounts = Array.isArray(prev.accounts) ? prev.accounts : [];
+    const target = prevAccounts.find(a => String(a.id) === String(accId));
+    if (!target || isAccountArchived(target)) return { success: false, error: 'Dompet terarsip tidak dapat dijadikan utama.' };
     const nextData = {
       ...prev,
       accounts: prevAccounts.map(a => ({
@@ -2261,78 +2365,123 @@ export const AppProvider = ({ children }) => {
         cloudService.updateAccount(a.id, { isPrimary: a.id === accId }, user.id);
       });
     }
+    return { success: true };
   };
 
   const deleteAccount = (accId) => {
     const prev = dataRef.current || CLEAN_DATA;
-    const prevAccounts = Array.isArray(prev.accounts) ? prev.accounts : [];
-    const remaining = prevAccounts.filter(a => a.id !== accId);
-    const wasPrimary = prevAccounts.find(a => a.id === accId)?.isPrimary;
-    let promotedAccountId = null;
-    if (wasPrimary && remaining.length > 0) {
-      remaining[0] = { ...remaining[0], isPrimary: true };
-      promotedAccountId = remaining[0].id;
+    const res = deleteAccountRecord(prev, accId);
+    if (!res.success) {
+      return res;
     }
 
     const next = {
       ...prev,
-      accounts: remaining
+      accounts: res.accounts
     };
     dataRef.current = next;
     setData(next);
     persistLocalIfAllowed(next);
     if (user?.id) {
       cloudService.deleteAccount(accId, user.id);
-      if (promotedAccountId) {
-        cloudService.updateAccount(promotedAccountId, { isPrimary: true }, user.id);
+      if (res.promotedAccountId) {
+        cloudService.updateAccount(res.promotedAccountId, { isPrimary: true }, user.id);
       }
     }
+    return { success: true };
+  };
+
+  const resolveTransactionAccount = async (txId, accountId, toAccountId = null) => {
+    const prev = dataRef.current || CLEAN_DATA;
+    const prevAccounts = Array.isArray(prev.accounts) ? prev.accounts : [];
+    const targetTx = (Array.isArray(prev.transactions) ? prev.transactions : []).find(t => String(t.id) === String(txId));
+    if (!targetTx) return { success: false, error: 'Transaksi tidak ditemukan.' };
+    const srcAcc = prevAccounts.find(a => String(a.id) === String(accountId));
+    if (!srcAcc) return { success: false, error: 'Dompet sumber tidak valid.' };
+    let dstAcc = null;
+    if (targetTx.type === 'transfer') {
+      if (!toAccountId || String(toAccountId) === String(accountId)) {
+        return { success: false, error: 'Dompet tujuan transfer wajib dipilih dan berbeda dari dompet sumber.' };
+      }
+      dstAcc = prevAccounts.find(a => String(a.id) === String(toAccountId));
+      if (!dstAcc) return { success: false, error: 'Dompet tujuan tidak valid.' };
+    }
+    const updatedTx = {
+      ...targetTx,
+      accountId: srcAcc.id,
+      toAccountId: targetTx.type === 'transfer' ? dstAcc.id : null,
+      accountName: srcAcc.name,
+      toAccountName: targetTx.type === 'transfer' ? dstAcc.name : null,
+      needsAccountResolution: false
+    };
+    const nextData = {
+      ...prev,
+      transactions: (prev.transactions || []).map(t => String(t.id) === String(txId) ? updatedTx : t)
+    };
+    dataRef.current = nextData;
+    setData(nextData);
+    persistLocalIfAllowed(nextData);
+    if (user?.id) {
+      const cloudRes = await cloudService.resolveTransactionAccount(user.id, txId, srcAcc.id, dstAcc?.id || null);
+      if (cloudRes?.success) {
+        removeOutboxOp(user.id, txId);
+      } else {
+        enqueueOutboxOp(user.id, {
+          txId,
+          opType: 'tx_resolve',
+          payload: { accountId: srcAcc.id, toAccountId: dstAcc?.id || null },
+          lastError: cloudRes?.error || null
+        });
+      }
+      const pending = refreshPendingSyncCount(user.id);
+      updateSyncStatusFromResult(cloudRes, pending);
+      return cloudRes;
+    }
+    return { success: true, transaction: updatedTx };
   };
 
   // --- TRANSACTIONS CRUD ---
   const addTransaction = async (tx) => {
     const txAmount = Number(tx.amount);
     if (!Number.isFinite(txAmount) || txAmount <= 0) return null;
-    if (tx.type === 'transfer' && (!tx.toAccountName || tx.accountName === tx.toAccountName)) {
-      console.warn('Transfer rejected: destination account is missing or identical to source account.');
+
+    const prev = dataRef.current || CLEAN_DATA;
+    const prevAccounts = Array.isArray(prev.accounts) ? prev.accounts : [];
+    const srcRes = resolveAccountByIdOrName(prevAccounts, tx.accountId, tx.accountName);
+    if (!srcRes.account) {
+      console.warn('Transaction rejected: source account could not be uniquely resolved by ID.');
       return null;
+    }
+    let dstAccount = null;
+    if (tx.type === 'transfer') {
+      const dstRes = resolveAccountByIdOrName(prevAccounts, tx.toAccountId, tx.toAccountName);
+      if (!dstRes.account || String(dstRes.account.id) === String(srcRes.account.id)) {
+        console.warn('Transfer rejected: destination account is missing, ambiguous, or identical to source account.');
+        return null;
+      }
+      dstAccount = dstRes.account;
     }
 
     const txId = tx.id || generateUUID();
     const newTx = {
       id: txId,
       date: tx.date || getLocalDateString(),
-      type: tx.type, // 'expense' | 'income' | 'transfer'
+      type: tx.type, // 'expense' | 'income' | 'transfer' | 'debt_out' | 'debt_in'
       category: tx.category,
       amount: txAmount,
-      accountName: tx.accountName,
-      toAccountName: tx.type === 'transfer' ? (tx.toAccountName || null) : null,
+      accountId: srcRes.account.id,
+      toAccountId: tx.type === 'transfer' ? dstAccount.id : null,
+      accountName: srcRes.account.name,
+      toAccountName: tx.type === 'transfer' ? dstAccount.name : null,
       merchant: tx.merchant || '-',
       note: tx.note || '',
       icon: tx.icon || '💸',
+      debtId: tx.debtId || null,
+      needsAccountResolution: false,
       createdAt: tx.createdAt || new Date().toISOString()
     };
 
-    const prev = dataRef.current || CLEAN_DATA;
-    const prevAccounts = Array.isArray(prev.accounts) ? prev.accounts : [];
-    const finalAccounts = prevAccounts.map(acc => {
-      let balance = Number(acc.balance) || 0;
-      if (acc.name === tx.accountName) {
-        if (tx.type === 'expense') {
-          balance -= newTx.amount;
-        } else if (tx.type === 'income') {
-          balance += newTx.amount;
-        } else if (tx.type === 'transfer') {
-          balance -= newTx.amount;
-        }
-        return { ...acc, balance, updated: 'Baru saja' };
-      }
-      if (tx.type === 'transfer' && acc.name === tx.toAccountName) {
-        balance += newTx.amount;
-        return { ...acc, balance, updated: 'Baru saja' };
-      }
-      return acc;
-    });
+    const finalAccounts = applyTransactionBalanceChange(prevAccounts, newTx);
     const changedAccounts = getChangedAccounts(prevAccounts, finalAccounts);
 
     const nextData = {
@@ -2345,8 +2494,19 @@ export const AppProvider = ({ children }) => {
     persistLocalIfAllowed(nextData);
 
     if (user?.id) {
-      const cloudRes = await cloudService.insertTransaction(user.id, newTx, changedAccounts);
-      updateSyncStatusFromResult(cloudRes);
+      const cloudRes = await cloudService.createTransactionAtomic(user.id, newTx);
+      if (cloudRes?.success) {
+        removeOutboxOp(user.id, newTx.id);
+      } else {
+        enqueueOutboxOp(user.id, {
+          txId: newTx.id,
+          opType: 'tx_create',
+          payload: newTx,
+          lastError: cloudRes?.error || null
+        });
+      }
+      const pending = refreshPendingSyncCount(user.id);
+      updateSyncStatusFromResult(cloudRes, pending);
     }
 
     return newTx;
@@ -2356,28 +2516,19 @@ export const AppProvider = ({ children }) => {
     const prev = dataRef.current || CLEAN_DATA;
     const prevAccounts = Array.isArray(prev.accounts) ? prev.accounts : [];
     const targetTx = (Array.isArray(prev.transactions) ? prev.transactions : []).find(t => String(t.id) === String(txId));
-    if (!targetTx) return;
+    if (!targetTx) return { success: false, error: 'Transaksi tidak ditemukan.' };
+
+    if (rollbackBalance && isTransactionAmbiguous(targetTx)) {
+      return {
+        success: false,
+        reason: 'ambiguous_account',
+        error: 'Transaksi lama ini belum terhubung ke ID dompet yang pasti. Pilih dompetnya terlebih dahulu sebelum menghapus.'
+      };
+    }
 
     let updatedAccounts = prevAccounts;
     if (rollbackBalance) {
-      updatedAccounts = prevAccounts.map(acc => {
-        let balance = Number(acc.balance) || 0;
-        if (acc.name === targetTx.accountName) {
-          if (targetTx.type === 'expense' || targetTx.type === 'debt_out') {
-            balance += Number(targetTx.amount) || 0;
-          } else if (targetTx.type === 'income' || targetTx.type === 'debt_in') {
-            balance -= Number(targetTx.amount) || 0;
-          } else if (targetTx.type === 'transfer') {
-            balance += Number(targetTx.amount) || 0;
-          }
-          return { ...acc, balance, updated: 'Baru saja' };
-        }
-        if (targetTx.type === 'transfer' && acc.name === targetTx.toAccountName) {
-          balance -= Number(targetTx.amount) || 0;
-          return { ...acc, balance, updated: 'Baru saja' };
-        }
-        return acc;
-      });
+      updatedAccounts = revertTransactionBalanceChange(prevAccounts, targetTx);
     }
     const changedAccounts = getChangedAccounts(prevAccounts, updatedAccounts);
 
@@ -2429,6 +2580,7 @@ export const AppProvider = ({ children }) => {
               ...b,
               isPaid: false,
               paidAt: null,
+              paidAccountId: null,
               paidAccountName: null,
               paidAmount: null,
               paidTransactionId: null
@@ -2463,9 +2615,22 @@ export const AppProvider = ({ children }) => {
       if (linkedBill) {
         cloudService.toggleBill(linkedBill.id, false, null, user.id).catch((err) => console.warn(err));
       }
-      const cloudRes = await cloudService.deleteTransaction(user.id, txId, changedAccounts);
-      updateSyncStatusFromResult(cloudRes);
+      const cloudRes = await cloudService.deleteTransactionAtomic(user.id, txId, rollbackBalance);
+      if (cloudRes?.success) {
+        removeOutboxOp(user.id, txId);
+      } else {
+        enqueueOutboxOp(user.id, {
+          txId,
+          opType: 'tx_delete',
+          payload: { rollbackBalance },
+          previousTx: targetTx,
+          lastError: cloudRes?.error || null
+        });
+      }
+      const pending = refreshPendingSyncCount(user.id);
+      updateSyncStatusFromResult(cloudRes, pending);
     }
+    return { success: true };
   };
 
   const editTransaction = async (txId, updatedFields) => {
@@ -2477,56 +2642,53 @@ export const AppProvider = ({ children }) => {
       return null;
     }
 
+    if (isTransactionAmbiguous(oldTx)) {
+      console.warn('Edit rejected: legacy transaction has ambiguous/missing accountId.');
+      return null;
+    }
+
     const nextAmount = updatedFields.amount !== undefined ? Number(updatedFields.amount) : Number(oldTx.amount);
     if (!Number.isFinite(nextAmount) || nextAmount <= 0) return null;
 
-    // Build updated transaction object & validate transfer accounts
+    // Build updated transaction object & validate account IDs strictly
     const nextType = updatedFields.type !== undefined ? updatedFields.type : oldTx.type;
-    const nextToAccountName = nextType === 'transfer'
-      ? (updatedFields.toAccountName !== undefined ? updatedFields.toAccountName : oldTx.toAccountName)
-      : null;
-    const nextAccountName = updatedFields.accountName !== undefined ? updatedFields.accountName : oldTx.accountName;
-    if (nextType === 'transfer' && (!nextToAccountName || nextAccountName === nextToAccountName)) {
-      console.warn('Edit transfer rejected: destination account is missing or identical to source account.');
+    const srcRes = resolveAccountByIdOrName(
+      prevAccounts,
+      updatedFields.accountId !== undefined ? updatedFields.accountId : oldTx.accountId,
+      updatedFields.accountName !== undefined ? updatedFields.accountName : oldTx.accountName
+    );
+    if (!srcRes.account) {
+      console.warn('Edit rejected: source account could not be uniquely resolved.');
       return null;
+    }
+    let dstAccount = null;
+    if (nextType === 'transfer') {
+      const dstRes = resolveAccountByIdOrName(
+        prevAccounts,
+        updatedFields.toAccountId !== undefined ? updatedFields.toAccountId : oldTx.toAccountId,
+        updatedFields.toAccountName !== undefined ? updatedFields.toAccountName : oldTx.toAccountName
+      );
+      if (!dstRes.account || String(dstRes.account.id) === String(srcRes.account.id)) {
+        console.warn('Edit transfer rejected: destination account is missing, ambiguous, or identical to source account.');
+        return null;
+      }
+      dstAccount = dstRes.account;
     }
 
     const newTx = {
       ...oldTx,
       ...updatedFields,
       type: nextType,
-      accountName: nextAccountName,
-      toAccountName: nextToAccountName,
+      accountId: srcRes.account.id,
+      toAccountId: nextType === 'transfer' ? dstAccount.id : null,
+      accountName: srcRes.account.name,
+      toAccountName: nextType === 'transfer' ? dstAccount.name : null,
+      needsAccountResolution: false,
       amount: nextAmount
     };
 
-    // Rollback old transaction effect on balances
-    const tempAccounts = prevAccounts.map(acc => {
-      let balance = Number(acc.balance) || 0;
-      if (acc.name === oldTx.accountName) {
-        if (oldTx.type === 'expense' || oldTx.type === 'debt_out') balance += Number(oldTx.amount) || 0;
-        else if (oldTx.type === 'income' || oldTx.type === 'debt_in') balance -= Number(oldTx.amount) || 0;
-        else if (oldTx.type === 'transfer') balance += Number(oldTx.amount) || 0;
-      }
-      if (oldTx.type === 'transfer' && acc.name === oldTx.toAccountName) {
-        balance -= Number(oldTx.amount) || 0;
-      }
-      return { ...acc, balance };
-    });
-
-    // Apply new transaction effect on balances
-    const finalAccounts = tempAccounts.map(acc => {
-      let balance = Number(acc.balance) || 0;
-      if (acc.name === newTx.accountName) {
-        if (newTx.type === 'expense' || newTx.type === 'debt_out') balance -= newTx.amount;
-        else if (newTx.type === 'income' || newTx.type === 'debt_in') balance += newTx.amount;
-        else if (newTx.type === 'transfer') balance -= newTx.amount;
-      }
-      if (newTx.type === 'transfer' && acc.name === newTx.toAccountName) {
-        balance += newTx.amount;
-      }
-      return { ...acc, balance, updated: 'Baru saja' };
-    });
+    // Rollback old + apply new strictly by accountId
+    const finalAccounts = editTransactionBalanceChange(prevAccounts, oldTx, newTx);
     const changedAccounts = getChangedAccounts(prevAccounts, finalAccounts);
 
     // Sync linked debt if editing a debt disbursement/payment transaction
@@ -2546,6 +2708,7 @@ export const AppProvider = ({ children }) => {
                 ...p,
                 amount: newTx.amount,
                 date: newTx.date || p.date,
+                accountId: newTx.accountId || p.accountId || null,
                 accountName: newTx.accountName || p.accountName,
                 note: newTx.note !== undefined ? newTx.note : p.note
               };
@@ -2585,6 +2748,7 @@ export const AppProvider = ({ children }) => {
             ...d,
             totalAmount: newTotal,
             remainingAmount: newRemaining,
+            accountId: newTx.accountId,
             accountName: newTx.accountName,
             createdDate: newTx.date || d.createdDate,
             status: newStatus,
@@ -2596,6 +2760,7 @@ export const AppProvider = ({ children }) => {
             id: d.id,
             totalAmount: newTotal,
             remainingAmount: newRemaining,
+            accountId: newTx.accountId,
             accountName: newTx.accountName,
             status: newStatus,
             settledDate: newSettledDate
@@ -2612,6 +2777,7 @@ export const AppProvider = ({ children }) => {
       billToSync = {
         ...linkedBill,
         paidAt: newTx.date || linkedBill.paidAt,
+        paidAccountId: newTx.accountId || linkedBill.paidAccountId || null,
         paidAccountName: newTx.accountName || linkedBill.paidAccountName,
         paidAmount: newTx.amount
       };
@@ -2638,13 +2804,26 @@ export const AppProvider = ({ children }) => {
       if (billToSync) {
         cloudService.toggleBill(billToSync.id, true, {
           paidAt: billToSync.paidAt ?? null,
+          paidAccountId: billToSync.paidAccountId ?? null,
           paidAccountName: billToSync.paidAccountName ?? null,
           paidAmount: billToSync.paidAmount,
           paidTransactionId: billToSync.paidTransactionId
         }, user.id).catch(err => console.warn(err));
       }
-      const cloudRes = await cloudService.updateTransaction(user.id, txId, newTx, changedAccounts);
-      updateSyncStatusFromResult(cloudRes);
+      const cloudRes = await cloudService.updateTransactionAtomic(user.id, txId, newTx);
+      if (cloudRes?.success) {
+        removeOutboxOp(user.id, txId);
+      } else {
+        enqueueOutboxOp(user.id, {
+          txId,
+          opType: 'tx_update',
+          payload: newTx,
+          previousTx: oldTx,
+          lastError: cloudRes?.error || null
+        });
+      }
+      const pending = refreshPendingSyncCount(user.id);
+      updateSyncStatusFromResult(cloudRes, pending);
     }
 
     return newTx;
@@ -2754,6 +2933,7 @@ export const AppProvider = ({ children }) => {
     if (!targetBill || targetBill.isPaid) return null;
 
     const {
+      accountId,
       accountName,
       amount = targetBill.amount,
       date = getLocalDateString(),
@@ -2765,9 +2945,13 @@ export const AppProvider = ({ children }) => {
     const payAmount = Number(amount) || Number(targetBill.amount) || 0;
     if (!Number.isFinite(payAmount) || payAmount <= 0) return null;
     const billTitle = targetBill.title || targetBill.name || 'Tagihan';
+    const resolvedAcc = recordTransaction
+      ? resolveAccountByIdOrName(prevBefore.accounts || [], accountId, accountName).account
+      : null;
+    if (recordTransaction && !resolvedAcc) return null;
     let createdTx = null;
 
-    if (recordTransaction && accountName) {
+    if (recordTransaction && resolvedAcc) {
       const txNote = note.trim()
         ? note.trim()
         : `Pembayaran tagihan ${billTitle}${targetBill.category ? ` (${targetBill.category})` : ''}`;
@@ -2776,7 +2960,8 @@ export const AppProvider = ({ children }) => {
         type: 'expense',
         category: category || 'Tagihan & utilitas',
         amount: payAmount,
-        accountName,
+        accountId: resolvedAcc.id,
+        accountName: resolvedAcc.name,
         date,
         merchant: billTitle,
         note: txNote,
@@ -2794,7 +2979,8 @@ export const AppProvider = ({ children }) => {
           ...b,
           isPaid: true,
           paidAt: date,
-          paidAccountName: recordTransaction ? accountName || null : null,
+          paidAccountId: recordTransaction ? resolvedAcc?.id || null : null,
+          paidAccountName: recordTransaction ? resolvedAcc?.name || null : null,
           paidAmount: payAmount,
           paidTransactionId: createdTx?.id || null
         };
@@ -2807,7 +2993,8 @@ export const AppProvider = ({ children }) => {
     if (user?.id) {
       cloudService.toggleBill(billId, true, {
         paidAt: date,
-        paidAccountName: recordTransaction ? accountName || null : null,
+        paidAccountId: recordTransaction ? resolvedAcc?.id || null : null,
+        paidAccountName: recordTransaction ? resolvedAcc?.name || null : null,
         paidAmount: payAmount,
         paidTransactionId: createdTx?.id || null
       }, user.id);
@@ -2981,6 +3168,13 @@ export const AppProvider = ({ children }) => {
     // Jika type payable, cek opsi affectsBalance (apakah pinjam cash atau non-cash seperti kasbon warung/makanan)
     const affectsBalance = debt.type === 'receivable' ? true : (debt.affectsBalance !== undefined ? Boolean(debt.affectsBalance) : true);
 
+    const activeAccounts = getActiveAccounts(prevAccounts);
+    const resolvedAcc = resolveAccountByIdOrName(prevAccounts, debt.accountId, debt.accountName).account
+      || activeAccounts.find(a => a.isPrimary)
+      || activeAccounts[0]
+      || null;
+    if ((debt.type === 'receivable' || affectsBalance) && !resolvedAcc) return null;
+
     const newDebt = {
       id: debtId,
       type: debt.type, // 'receivable' (piutang: orang pinjam ke kita) | 'payable' (utang: kita berutang)
@@ -2990,7 +3184,8 @@ export const AppProvider = ({ children }) => {
       description: debt.description || '',
       totalAmount: amount,
       remainingAmount: amount,
-      accountName: debt.accountName || prevAccounts[0]?.name || 'Dompet Utama (Cash)',
+      accountId: resolvedAcc?.id || null,
+      accountName: resolvedAcc?.name || debt.accountName || null,
       createdDate: debt.createdDate || getLocalDateString(),
       dueDate: debt.dueDate || null,
       status: 'active',
@@ -3006,7 +3201,8 @@ export const AppProvider = ({ children }) => {
         type: 'debt_out',
         category: 'Piutang Diberikan',
         amount: amount,
-        accountName: newDebt.accountName,
+        accountId: resolvedAcc.id,
+        accountName: resolvedAcc.name,
         merchant: newDebt.personName,
         note: `Pinjamkan uang: ${newDebt.description || newDebt.personName}`,
         icon: '📤',
@@ -3019,7 +3215,8 @@ export const AppProvider = ({ children }) => {
         type: 'debt_in',
         category: 'Penerimaan Utang',
         amount: amount,
-        accountName: newDebt.accountName,
+        accountId: resolvedAcc.id,
+        accountName: resolvedAcc.name,
         merchant: newDebt.personName,
         note: `Terima pinjaman cash: ${newDebt.description || newDebt.personName}`,
         icon: '📥',
@@ -3027,20 +3224,9 @@ export const AppProvider = ({ children }) => {
       };
     }
 
-    // Aritmatika eksak tanpa clamp agar saldo lokal & cloud selalu konsisten dan dapat di-rollback akurat
+    // Aritmatika eksak berdasarkan accountId agar saldo lokal & cloud selalu konsisten dan dapat di-rollback akurat
     const computedAccounts = shadowTx
-      ? prevAccounts.map(acc => {
-          let balance = Number(acc.balance) || 0;
-          if (acc.name === newDebt.accountName) {
-            if (shadowTx.type === 'debt_out') {
-              balance -= amount;
-            } else if (shadowTx.type === 'debt_in') {
-              balance += amount;
-            }
-            return { ...acc, balance, updated: 'Baru saja' };
-          }
-          return acc;
-        })
+      ? applyTransactionBalanceChange(prevAccounts, shadowTx)
       : prevAccounts;
     const changedAccounts = getChangedAccounts(prevAccounts, computedAccounts);
 
@@ -3060,8 +3246,19 @@ export const AppProvider = ({ children }) => {
       // Insert debt FIRST so transactions.debt_id FK constraint never fails
       const insertRes = await cloudService.insertDebt(user.id, newDebt);
       if (insertRes?.success !== false && shadowTx) {
-        const txRes = await cloudService.insertTransaction(user.id, shadowTx, changedAccounts);
-        updateSyncStatusFromResult(txRes);
+        const txRes = await cloudService.createTransactionAtomic(user.id, shadowTx);
+        if (txRes?.success) {
+          removeOutboxOp(user.id, shadowTx.id);
+        } else {
+          enqueueOutboxOp(user.id, {
+            txId: shadowTx.id,
+            opType: 'tx_create',
+            payload: shadowTx,
+            lastError: txRes?.error || null
+          });
+        }
+        const pending = refreshPendingSyncCount(user.id);
+        updateSyncStatusFromResult(txRes, pending);
       } else if (insertRes?.success === false) {
         updateSyncStatusFromResult(insertRes);
       }
@@ -3081,7 +3278,14 @@ export const AppProvider = ({ children }) => {
     if (!targetDebtSnapshot) return { success: false };
 
     const paymentDate = payment.date || getLocalDateString();
-    const accountName = payment.accountName || prevAccounts[0]?.name || 'Dompet Utama (Cash)';
+    const activeAccounts = getActiveAccounts(prevAccounts);
+    const resolvedAcc = resolveAccountByIdOrName(prevAccounts, payment.accountId, payment.accountName).account
+      || activeAccounts.find(a => a.isPrimary)
+      || activeAccounts[0]
+      || null;
+    if (!resolvedAcc) return { success: false, error: 'Dompet tidak valid.' };
+    const accountId = resolvedAcc.id;
+    const accountName = resolvedAcc.name;
     const note = payment.note || '';
     const paymentTxId = generateUUID();
 
@@ -3090,6 +3294,7 @@ export const AppProvider = ({ children }) => {
       transactionId: paymentTxId,
       amount: payAmount,
       date: paymentDate,
+      accountId,
       accountName,
       note
     };
@@ -3106,6 +3311,7 @@ export const AppProvider = ({ children }) => {
             type: 'debt_in',
             category: 'Pelunasan Piutang',
             amount: payAmount,
+            accountId,
             accountName,
             merchant: targetDebtSnapshot.personName,
             note: `Bayar piutang dari ${targetDebtSnapshot.personName}${note ? ': ' + note : ''}`,
@@ -3118,6 +3324,7 @@ export const AppProvider = ({ children }) => {
             type: 'debt_out',
             category: 'Bayar Utang',
             amount: payAmount,
+            accountId,
             accountName,
             merchant: targetDebtSnapshot.personName,
             note: `Bayar cicilan ke ${targetDebtSnapshot.personName}${note ? ': ' + note : ''}`,
@@ -3125,19 +3332,8 @@ export const AppProvider = ({ children }) => {
             debtId: debtId
           };
 
-    // Aritmatika eksak tanpa clamp agar saldo lokal & cloud selalu identik
-    const computedAccounts = prevAccounts.map(acc => {
-      let balance = Number(acc.balance) || 0;
-      if (acc.name === accountName) {
-        if (shadowTx.type === 'debt_in') {
-          balance += payAmount;
-        } else if (shadowTx.type === 'debt_out') {
-          balance -= payAmount;
-        }
-        return { ...acc, balance, updated: 'Baru saja' };
-      }
-      return acc;
-    });
+    // Aritmatika eksak berdasarkan accountId agar saldo lokal & cloud selalu identik
+    const computedAccounts = applyTransactionBalanceChange(prevAccounts, shadowTx);
     const changedAccounts = getChangedAccounts(prevAccounts, computedAccounts);
 
     const updatedDebts = currentDebtsSnapshot.map(d => {
@@ -3172,26 +3368,43 @@ export const AppProvider = ({ children }) => {
         payments: nextPayments
       }, user.id);
 
-      const txRes = await cloudService.insertTransaction(user.id, shadowTx, changedAccounts);
-      if (debtRes?.success === false) {
-        updateSyncStatusFromResult(debtRes);
+      const txRes = await cloudService.createTransactionAtomic(user.id, shadowTx);
+      if (txRes?.success) {
+        removeOutboxOp(user.id, shadowTx.id);
       } else {
-        updateSyncStatusFromResult(txRes);
+        enqueueOutboxOp(user.id, {
+          txId: shadowTx.id,
+          opType: 'tx_create',
+          payload: shadowTx,
+          lastError: txRes?.error || null
+        });
+      }
+      const pending = refreshPendingSyncCount(user.id);
+      if (debtRes?.success === false) {
+        updateSyncStatusFromResult(debtRes, pending);
+      } else {
+        updateSyncStatusFromResult(txRes, pending);
       }
     }
 
     return { success: true };
   };
 
-  const settleDebt = async (debtId, accountName = null) => {
+  const settleDebt = async (debtId, accountIdOrName = null) => {
     const prev = dataRef.current || CLEAN_DATA;
     const target = (Array.isArray(prev.debts) ? prev.debts : []).find(d => String(d.id) === String(debtId));
     if (!target || target.remainingAmount <= 0) return;
-    const targetAcc = accountName || target.accountName || prev.accounts?.[0]?.name;
+    const activeAccounts = getActiveAccounts(prev.accounts || []);
+    const targetAccObj = resolveAccountByIdOrName(prev.accounts || [], accountIdOrName || target.accountId, target.accountName).account
+      || activeAccounts.find(a => a.isPrimary)
+      || activeAccounts[0]
+      || null;
+    if (!targetAccObj) return;
     await recordDebtPayment(debtId, {
       amount: target.remainingAmount,
       date: getLocalDateString(),
-      accountName: targetAcc,
+      accountId: targetAccObj.id,
+      accountName: targetAccObj.name,
       note: 'Pelunasan penuh'
     });
   };
@@ -3240,25 +3453,19 @@ export const AppProvider = ({ children }) => {
 
     const linkedTxIds = linkedTxs.map(t => t.id);
 
-    // Aritmatika eksak tanpa clamp agar konsisten dengan deleteTransaction & addDebt
-    let computedAccounts = [...prevAccounts];
-    for (const tx of linkedTxs) {
-      const txAmount = Number(tx.amount) || 0;
-      if (txAmount <= 0) continue;
-
-      computedAccounts = computedAccounts.map(acc => {
-        if (acc.name === tx.accountName) {
-          let balance = Number(acc.balance) || 0;
-          if (tx.type === 'debt_out' || tx.type === 'expense') {
-            balance += txAmount;
-          } else if (tx.type === 'debt_in' || tx.type === 'income') {
-            balance -= txAmount;
-          }
-          return { ...acc, balance, updated: 'Baru saja' };
-        }
-        return acc;
-      });
+    // Aritmatika eksak berdasarkan accountId agar konsisten dengan deleteTransaction & addDebt
+    const ambiguousLinked = linkedTxs.filter(t => (Number(t.amount) || 0) > 0 && isTransactionAmbiguous(t));
+    if (ambiguousLinked.length > 0) {
+      return {
+        success: false,
+        reason: 'ambiguous_account',
+        error: 'Sebagian transaksi utang/piutang ini belum memiliki ID dompet yang pasti. Pilih dompetnya terlebih dahulu sebelum menghapus.'
+      };
     }
+    const reversalDeltas = linkedTxs
+      .filter(t => (Number(t.amount) || 0) > 0)
+      .flatMap(tx => computeTransactionDeltas(tx, -1));
+    const computedAccounts = applyAccountDeltas(prevAccounts, reversalDeltas);
     const changedAccounts = getChangedAccounts(prevAccounts, computedAccounts);
 
     const nextData = {
@@ -3367,9 +3574,15 @@ export const AppProvider = ({ children }) => {
       currentOdometer: Math.max(newOdo, currSettings.currentOdometer || 0)
     };
 
+    const fuelActiveAccs = getActiveAccounts(prevFuelState.accounts || []);
+    const fuelResolvedAcc = resolveAccountByIdOrName(prevFuelState.accounts || [], logData.accountId, logData.accountName).account
+      || fuelActiveAccs.find(a => a.isPrimary)
+      || fuelActiveAccs[0]
+      || null;
+
     let createdTx = null;
     // Auto-record to Financial Transactions (Category: "Transport & Bensin")
-    if (autoRecordTransaction && amount > 0) {
+    if (autoRecordTransaction && amount > 0 && fuelResolvedAcc) {
       const fuelNames = {
         pertalite: 'Pertalite',
         pertamax_90: 'Pertamax',
@@ -3383,7 +3596,8 @@ export const AppProvider = ({ children }) => {
         type: 'expense',
         category: 'Transport & Bensin',
         amount,
-        accountName: logData.accountName || data.accounts?.[0]?.name || 'Tunai',
+        accountId: fuelResolvedAcc.id,
+        accountName: fuelResolvedAcc.name,
         merchant: logData.station || 'SPBU Pertamina',
         note: `⛽ ${fuelLabel} ${calculatedLiters.toFixed(2)}L @ Rp${fuelPrice.toLocaleString('id-ID')}${odoText}`,
         icon: '⛽',
@@ -3402,7 +3616,8 @@ export const AppProvider = ({ children }) => {
       odometer: logData.odometer !== undefined && logData.odometer !== null && logData.odometer !== '' ? Number(logData.odometer) : null,
       tankLevel: newTankLevel,
       note: logData.note || '',
-      accountName: logData.accountName || data.accounts?.[0]?.name || 'Tunai',
+      accountId: fuelResolvedAcc?.id || null,
+      accountName: fuelResolvedAcc?.name || null,
       transactionId: createdTx?.id || null
     };
 
@@ -3510,24 +3725,32 @@ export const AppProvider = ({ children }) => {
       const fuelLabel = fuelNames[nextLog.fuelType] || 'BBM';
       const odoText = nextLog.odometer ? ` | Odo: ${Number(nextLog.odometer).toLocaleString('id-ID')} km` : '';
       const txNote = `⛽ ${fuelLabel} ${calculatedLiters.toFixed(2)}L @ Rp${fuelPrice.toLocaleString('id-ID')}${odoText}`;
-      const targetAccountName = updatedData.accountName || oldLog.accountName || linkedTx?.accountName || latestFuelSnap.accounts?.[0]?.name || 'Tunai';
+      const fuelActiveSnap = getActiveAccounts(latestFuelSnap.accounts || []);
+      const targetFuelAcc = resolveAccountByIdOrName(
+        latestFuelSnap.accounts || [],
+        updatedData.accountId || oldLog.accountId || linkedTx?.accountId,
+        updatedData.accountName || oldLog.accountName || linkedTx?.accountName
+      ).account || fuelActiveSnap.find(a => a.isPrimary) || fuelActiveSnap[0] || null;
 
-      if (linkedTx) {
+      if (linkedTx && targetFuelAcc) {
         savedUpdatedLog.transactionId = linkedTx.id;
-        savedUpdatedLog.accountName = targetAccountName;
+        savedUpdatedLog.accountId = targetFuelAcc.id;
+        savedUpdatedLog.accountName = targetFuelAcc.name;
         await editTransaction(linkedTx.id, {
           amount,
-          accountName: targetAccountName,
+          accountId: targetFuelAcc.id,
+          accountName: targetFuelAcc.name,
           merchant: nextLog.station || 'SPBU Pertamina',
           note: txNote,
           date: nextLog.date || getLocalDateString()
         });
-      } else if (amount > 0) {
+      } else if (amount > 0 && targetFuelAcc) {
         const newTx = await addTransaction({
           type: 'expense',
           category: 'Transport & Bensin',
           amount,
-          accountName: targetAccountName,
+          accountId: targetFuelAcc.id,
+          accountName: targetFuelAcc.name,
           merchant: nextLog.station || 'SPBU Pertamina',
           note: txNote,
           icon: '⛽',
@@ -3535,7 +3758,8 @@ export const AppProvider = ({ children }) => {
         });
         if (newTx?.id) {
           savedUpdatedLog.transactionId = newTx.id;
-          savedUpdatedLog.accountName = targetAccountName;
+          savedUpdatedLog.accountId = targetFuelAcc.id;
+          savedUpdatedLog.accountName = targetFuelAcc.name;
         }
       }
     }
@@ -3787,10 +4011,15 @@ export const AppProvider = ({ children }) => {
     const workshopName = (logData.workshopName || '').trim() || 'Bengkel Motor';
     const oilBrand = (logData.oilBrand || '').trim();
     const note = (logData.note || '').trim();
-    const accountName = logData.accountName || data.accounts?.[0]?.name || 'Tunai';
+    const prevMaintState = dataRef.current || CLEAN_DATA;
+    const activeMaintAccs = getActiveAccounts(prevMaintState.accounts || []);
+    const resolvedMaintAcc = resolveAccountByIdOrName(prevMaintState.accounts || [], logData.accountId, logData.accountName).account
+      || activeMaintAccs.find(a => a.isPrimary)
+      || activeMaintAccs[0]
+      || null;
 
     let createdTx = null;
-    if (syncTransaction && totalCost > 0) {
+    if (syncTransaction && totalCost > 0 && resolvedMaintAcc) {
       const itemLabels = items.map(it => it.label).filter(Boolean).join(', ');
       const odoText = odometerVal !== null ? ` | Odo: ${odometerVal.toLocaleString('id-ID')} km` : '';
       const brandText = oilBrand ? ` (${oilBrand})` : '';
@@ -3798,7 +4027,8 @@ export const AppProvider = ({ children }) => {
         type: 'expense',
         category: 'Transport & Bensin',
         amount: totalCost,
-        accountName,
+        accountId: resolvedMaintAcc.id,
+        accountName: resolvedMaintAcc.name,
         merchant: workshopName,
         note: `🔧 Servis: ${itemLabels || 'Perawatan Motor'}${brandText}${odoText}`,
         icon: '🔧',
@@ -3815,7 +4045,8 @@ export const AppProvider = ({ children }) => {
       workshopName,
       oilBrand,
       note,
-      accountName: createdTx ? accountName : null,
+      accountId: createdTx ? resolvedMaintAcc?.id || null : null,
+      accountName: createdTx ? resolvedMaintAcc?.name || null : null,
       transactionId: createdTx?.id || null,
       createdAt: new Date().toISOString()
     };
@@ -3936,9 +4167,16 @@ export const AppProvider = ({ children }) => {
     const note = updatedData.note !== undefined
       ? (updatedData.note || '').trim()
       : (oldLog.note || '');
-    const targetAccountName = updatedData.accountName || oldLog.accountName || data.accounts?.[0]?.name || 'Tunai';
+    const maintSnap0 = dataRef.current || CLEAN_DATA;
+    const activeMaintSnapAccs = getActiveAccounts(maintSnap0.accounts || []);
+    const targetMaintAcc = resolveAccountByIdOrName(
+      maintSnap0.accounts || [],
+      updatedData.accountId || oldLog.accountId,
+      updatedData.accountName || oldLog.accountName
+    ).account || activeMaintSnapAccs.find(a => a.isPrimary) || activeMaintSnapAccs[0] || null;
 
     let nextTxId = oldLog.transactionId || null;
+    let nextAccountId = oldLog.accountId || null;
     let nextAccountName = oldLog.accountName || null;
 
     const itemLabels = items.map(it => it.label).filter(Boolean).join(', ');
@@ -3946,7 +4184,7 @@ export const AppProvider = ({ children }) => {
     const brandText = oilBrand ? ` (${oilBrand})` : '';
     const txNote = `🔧 Servis: ${itemLabels || 'Perawatan Motor'}${brandText}${odoText}`;
 
-    if (syncTransaction && totalCost > 0) {
+    if (syncTransaction && totalCost > 0 && targetMaintAcc) {
       const latestMaintSnap = dataRef.current || CLEAN_DATA;
       const existingTx = nextTxId
         ? (latestMaintSnap.transactions || []).find(t => String(t.id) === String(nextTxId))
@@ -3955,19 +4193,22 @@ export const AppProvider = ({ children }) => {
       if (existingTx) {
         await editTransaction(existingTx.id, {
           amount: totalCost,
-          accountName: targetAccountName,
+          accountId: targetMaintAcc.id,
+          accountName: targetMaintAcc.name,
           merchant: workshopName,
           note: txNote,
           date: dateStr
         });
         nextTxId = existingTx.id;
-        nextAccountName = targetAccountName;
+        nextAccountId = targetMaintAcc.id;
+        nextAccountName = targetMaintAcc.name;
       } else {
         const newTx = await addTransaction({
           type: 'expense',
           category: 'Transport & Bensin',
           amount: totalCost,
-          accountName: targetAccountName,
+          accountId: targetMaintAcc.id,
+          accountName: targetMaintAcc.name,
           merchant: workshopName,
           note: txNote,
           icon: '🔧',
@@ -3975,12 +4216,14 @@ export const AppProvider = ({ children }) => {
         });
         if (newTx?.id) {
           nextTxId = newTx.id;
-          nextAccountName = targetAccountName;
+          nextAccountId = targetMaintAcc.id;
+          nextAccountName = targetMaintAcc.name;
         }
       }
     } else if (!syncTransaction && nextTxId) {
       await deleteTransaction(nextTxId, true);
       nextTxId = null;
+      nextAccountId = null;
       nextAccountName = null;
     }
 
@@ -3993,6 +4236,7 @@ export const AppProvider = ({ children }) => {
       workshopName,
       oilBrand,
       note,
+      accountId: nextAccountId,
       accountName: nextAccountName,
       transactionId: nextTxId
     };
@@ -4174,6 +4418,10 @@ export const AppProvider = ({ children }) => {
   const addDoctorVisit = async (visit) => {
     const visitId = visit.id || generateUUID();
     const cost = Number(visit.cost) || 0;
+    const prevV = dataRef.current || CLEAN_DATA;
+    const resolvedVisitAcc = (cost > 0 && (visit.accountId || visit.accountName))
+      ? resolveAccountByIdOrName(prevV.accounts || [], visit.accountId, visit.accountName).account
+      : null;
     const newVisit = {
       id: visitId,
       visitDate: visit.visitDate || getLocalDateString(),
@@ -4183,18 +4431,20 @@ export const AppProvider = ({ children }) => {
       diagnosis: visit.diagnosis || '',
       notes: visit.notes || '',
       cost,
-      accountName: visit.accountName || null,
+      accountId: resolvedVisitAcc?.id || null,
+      accountName: resolvedVisitAcc?.name || null,
       transactionId: null,
       nextVisitDate: visit.nextVisitDate || null
     };
 
     // Optional: catat biaya ke transaksi pengeluaran
-    if (cost > 0 && newVisit.accountName) {
+    if (cost > 0 && resolvedVisitAcc) {
       const tx = await addTransaction({
         type: 'expense',
         category: 'Kesehatan',
         amount: cost,
-        accountName: newVisit.accountName,
+        accountId: resolvedVisitAcc.id,
+        accountName: resolvedVisitAcc.name,
         merchant: newVisit.facilityName || newVisit.doctorName || 'Fasilitas Kesehatan',
         note: `🩺 Kunjungan dokter${newVisit.doctorName ? ': ' + newVisit.doctorName : ''}${newVisit.diagnosis ? ' — ' + newVisit.diagnosis : ''}`,
         icon: '🩺',
@@ -4256,6 +4506,10 @@ export const AppProvider = ({ children }) => {
   const addMedication = async (med) => {
     const medId = med.id || generateUUID();
     const cost = Number(med.cost) || 0;
+    const prevM = dataRef.current || CLEAN_DATA;
+    const resolvedMedAcc = (cost > 0 && (med.accountId || med.accountName))
+      ? resolveAccountByIdOrName(prevM.accounts || [], med.accountId, med.accountName).account
+      : null;
     const newMed = {
       id: medId,
       name: (med.name || 'Obat Baru').trim(),
@@ -4270,17 +4524,19 @@ export const AppProvider = ({ children }) => {
       doseLogs: [],
       doctorVisitId: med.doctorVisitId || null,
       cost,
-      accountName: med.accountName || null,
+      accountId: resolvedMedAcc?.id || null,
+      accountName: resolvedMedAcc?.name || null,
       transactionId: null
     };
 
     // Optional: catat biaya obat ke transaksi pengeluaran
-    if (cost > 0 && newMed.accountName) {
+    if (cost > 0 && resolvedMedAcc) {
       const tx = await addTransaction({
         type: 'expense',
         category: 'Kesehatan',
         amount: cost,
-        accountName: newMed.accountName,
+        accountId: resolvedMedAcc.id,
+        accountName: resolvedMedAcc.name,
         merchant: 'Apotek / Pembelian Obat',
         note: `💊 Beli obat: ${newMed.name}${newMed.dosage ? ' ' + newMed.dosage : ''}`,
         icon: '💊',
@@ -5350,8 +5606,15 @@ export const AppProvider = ({ children }) => {
         // Finance CRUD
         addAccount,
         editAccount,
+        archiveAccount,
+        restoreAccount,
         deleteAccount,
         setPrimaryAccount,
+        resolveTransactionAccount,
+        pendingSyncCount,
+        retryPendingSync,
+        storageWarning,
+        dismissStorageWarning,
         addTransaction,
         editTransaction,
         deleteTransaction,

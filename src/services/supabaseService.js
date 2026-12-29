@@ -2,6 +2,7 @@ import { supabase, isSupabaseConfigured } from './supabase';
 import { isValidUUID, isValidEmail, sanitizeText } from '../utils/security';
 import { normalizeBudgetCategories, normalizeCategoryName } from '../constants/initialData';
 import { getLocalDateString } from '../utils/formatters';
+import { fetchAllRows } from '../utils/pagination';
 
 /**
  * Supabase Service Layer: Menangani Otentikasi dan Sinkronisasi Database
@@ -600,22 +601,22 @@ export const dataSyncService = {
         maintenanceLogsRes
       ] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
-        supabase.from('accounts').select('*').eq('user_id', userId).order('created_at', { ascending: true }),
-        supabase.from('transactions').select('*').eq('user_id', userId).order('date', { ascending: false }),
-        supabase.from('courses').select('*').eq('user_id', userId).order('created_at', { ascending: true }),
-        supabase.from('assignments').select('*').eq('user_id', userId).order('deadline', { ascending: true }),
-        supabase.from('course_notes').select('*').eq('user_id', userId).order('week_number', { ascending: true }),
-        supabase.from('attendance').select('*').eq('user_id', userId),
-        supabase.from('bills').select('*').eq('user_id', userId),
-        supabase.from('savings_targets').select('*').eq('user_id', userId),
-        supabase.from('fuel_logs').select('*').eq('user_id', userId).order('date', { ascending: false }).then(r => r, () => ({ data: [] })),
+        fetchAllRows(() => supabase.from('accounts').select('*').eq('user_id', userId).order('created_at', { ascending: true }).order('id', { ascending: true })),
+        fetchAllRows(() => supabase.from('transactions').select('*').eq('user_id', userId).order('date', { ascending: false }).order('id', { ascending: true })),
+        fetchAllRows(() => supabase.from('courses').select('*').eq('user_id', userId).order('created_at', { ascending: true }).order('id', { ascending: true })),
+        fetchAllRows(() => supabase.from('assignments').select('*').eq('user_id', userId).order('deadline', { ascending: true }).order('id', { ascending: true })),
+        fetchAllRows(() => supabase.from('course_notes').select('*').eq('user_id', userId).order('week_number', { ascending: true }).order('id', { ascending: true })),
+        fetchAllRows(() => supabase.from('attendance').select('*').eq('user_id', userId).order('id', { ascending: true })),
+        fetchAllRows(() => supabase.from('bills').select('*').eq('user_id', userId).order('id', { ascending: true })),
+        fetchAllRows(() => supabase.from('savings_targets').select('*').eq('user_id', userId).order('id', { ascending: true })),
+        fetchAllRows(() => supabase.from('fuel_logs').select('*').eq('user_id', userId).order('date', { ascending: false }).order('id', { ascending: true })).then(r => r, () => ({ data: [] })),
         supabase.from('fuel_settings').select('*').eq('user_id', userId).maybeSingle().then(r => r, () => ({ data: null })),
-        supabase.from('debts').select('*').eq('user_id', userId).order('created_date', { ascending: false }).then(r => r, () => ({ data: [] })),
-        supabase.from('doctor_visits').select('*').eq('user_id', userId).order('visit_date', { ascending: false }).then(r => r, () => ({ data: [] })),
-        supabase.from('medications').select('*').eq('user_id', userId).order('created_at', { ascending: false }).then(r => r, () => ({ data: [] })),
+        fetchAllRows(() => supabase.from('debts').select('*').eq('user_id', userId).order('created_date', { ascending: false }).order('id', { ascending: true })).then(r => r, () => ({ data: [] })),
+        fetchAllRows(() => supabase.from('doctor_visits').select('*').eq('user_id', userId).order('visit_date', { ascending: false }).order('id', { ascending: true })).then(r => r, () => ({ data: [] })),
+        fetchAllRows(() => supabase.from('medications').select('*').eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: true })).then(r => r, () => ({ data: [] })),
         supabase.from('user_wellness').select('*').eq('user_id', userId).maybeSingle().then(r => r, () => ({ data: null })),
-        supabase.from('maintenance_schedules').select('*').eq('user_id', userId).order('created_at', { ascending: true }).then(r => r, () => ({ data: [] })),
-        supabase.from('maintenance_logs').select('*').eq('user_id', userId).order('date', { ascending: false }).then(r => r, () => ({ data: [] }))
+        fetchAllRows(() => supabase.from('maintenance_schedules').select('*').eq('user_id', userId).order('created_at', { ascending: true }).order('id', { ascending: true })).then(r => r, () => ({ data: [] })),
+        fetchAllRows(() => supabase.from('maintenance_logs').select('*').eq('user_id', userId).order('date', { ascending: false }).order('id', { ascending: true })).then(r => r, () => ({ data: [] }))
       ]);
 
       if (!profileRes.data) {
@@ -662,7 +663,8 @@ export const dataSyncService = {
           color: a.color || '#1665D8',
           isPrimary: a.is_primary,
           accountNumber: a.account_number || '',
-          notes: a.notes || ''
+          notes: a.notes || '',
+          archivedAt: a.archived_at || null
         })),
         transactions: (transactionsRes.data || []).map(t => {
           let txDate = t.date;
@@ -683,7 +685,9 @@ export const dataSyncService = {
             id: t.id,
             type: t.type,
             amount: Number(t.amount),
-            accountName: t.account_name || 'Bank',
+            accountId: t.account_id || null,
+            toAccountId: t.to_account_id || null,
+            accountName: t.account_name || null,
             toAccountName: t.to_account_name || null,
             category: t.type === 'transfer' ? 'Transfer Antar Akun' : normalizeCategoryName(t.category),
             merchant: t.merchant || '',
@@ -762,6 +766,7 @@ export const dataSyncService = {
           category: b.category,
           isPaid: Boolean(b.is_paid),
           paidAt: b.paid_at || null,
+          paidAccountId: b.paid_account_id || null,
           paidAccountName: b.paid_account_name || null,
           paidAmount: b.paid_amount !== null && b.paid_amount !== undefined ? Number(b.paid_amount) : null,
           paidTransactionId: b.paid_transaction_id || null
@@ -787,6 +792,7 @@ export const dataSyncService = {
           odometer: fl.odometer !== null && fl.odometer !== undefined ? Number(fl.odometer) : null,
           tankLevel: fl.tank_level !== null && fl.tank_level !== undefined ? Number(fl.tank_level) : 100,
           note: fl.note || '',
+          accountId: fl.account_id || null,
           accountName: fl.account_name || null,
           transactionId: fl.transaction_id || null
         })),
@@ -822,7 +828,8 @@ export const dataSyncService = {
           description: d.description || '',
           totalAmount: Number(d.total_amount),
           remainingAmount: Number(d.remaining_amount),
-          accountName: d.account_name || 'Dompet Utama (Cash)',
+          accountId: d.account_id || null,
+          accountName: d.account_name || null,
           createdDate: d.created_date,
           dueDate: d.due_date || null,
           status: d.status || 'active',
@@ -838,6 +845,7 @@ export const dataSyncService = {
           diagnosis: v.diagnosis || '',
           notes: v.notes || '',
           cost: Number(v.cost) || 0,
+          accountId: v.account_id || null,
           accountName: v.account_name || null,
           transactionId: v.transaction_id || null,
           nextVisitDate: v.next_visit_date || null
@@ -856,6 +864,7 @@ export const dataSyncService = {
           doseLogs: Array.isArray(m.dose_logs) ? m.dose_logs : [],
           doctorVisitId: m.doctor_visit_id || null,
           cost: Number(m.cost) || 0,
+          accountId: m.account_id || null,
           accountName: m.account_name || null,
           transactionId: m.transaction_id || null
         })),
@@ -895,6 +904,7 @@ export const dataSyncService = {
           workshopName: ml.workshop_name || '',
           oilBrand: ml.oil_brand || '',
           note: ml.note || '',
+          accountId: ml.account_id || null,
           accountName: ml.account_name || null,
           transactionId: ml.transaction_id || null,
           createdAt: ml.created_at || null
@@ -1187,12 +1197,23 @@ export const cloudService = {
         color: acc.color || '#1665D8',
         is_primary: Boolean(acc.isPrimary),
         account_number: acc.accountNumber || null,
-        notes: acc.notes || null
+        notes: acc.notes || null,
+        archived_at: acc.archivedAt || null
       };
-      const { error } = await supabase.from('accounts').insert(payload);
-      if (error) console.error('Cloud insert account error:', error);
+      let { error } = await supabase.from('accounts').insert(payload);
+      if (error && (error.code === '42703' || error.code === 'PGRST204' || String(error.message || '').includes('archived_at'))) {
+        delete payload.archived_at;
+        const retry = await supabase.from('accounts').insert(payload);
+        error = retry.error;
+      }
+      if (error) {
+        console.error('Cloud insert account error:', error);
+        return { success: false, error: error.message, code: error.code };
+      }
+      return { success: true };
     } catch (e) {
       console.error('Catch insertAccount:', e);
+      return { success: false, error: e.message };
     }
   },
 
@@ -1208,12 +1229,20 @@ export const cloudService = {
       if (fields.isPrimary !== undefined) payload.is_primary = Boolean(fields.isPrimary);
       if (fields.accountNumber !== undefined) payload.account_number = fields.accountNumber;
       if (fields.notes !== undefined) payload.notes = fields.notes;
+      if (fields.archivedAt !== undefined) payload.archived_at = fields.archivedAt;
       let query = supabase.from('accounts').update(payload).eq('id', accId);
       if (userId) query = query.eq('user_id', userId);
-      const { error } = await query;
+      let { error } = await query;
+      if (error && (error.code === '42703' || error.code === 'PGRST204' || String(error.message || '').includes('archived_at'))) {
+        delete payload.archived_at;
+        let retryQ = supabase.from('accounts').update(payload).eq('id', accId);
+        if (userId) retryQ = retryQ.eq('user_id', userId);
+        const retry = await retryQ;
+        error = retry.error;
+      }
       if (error) {
         console.error('Cloud update account error:', error);
-        return { success: false, error: error.message };
+        return { success: false, error: error.message, code: error.code };
       }
       return { success: true };
     } catch (e) {
@@ -1239,273 +1268,162 @@ export const cloudService = {
     }
   },
 
-  // TRANSACTIONS
-  async insertTransaction(userId, tx, updatedAccounts = []) {
+  // TRANSACTIONS (STRICT ATOMIC RPCs — NO silent fallback to non-atomic insert+update)
+  _classifyRpcError(error) {
+    const code = String(error?.code || '');
+    const msg = String(error?.message || 'Gagal sinkronisasi transaksi ke cloud.');
+    const isRpcMissing =
+      code === 'PGRST202' ||
+      code === '42883' ||
+      msg.toLowerCase().includes('could not find the function') ||
+      msg.toLowerCase().includes('does not exist');
+    if (isRpcMissing) {
+      return {
+        success: false,
+        code: 'RPC_MISSING',
+        retryable: true,
+        error: 'Fungsi RPC atomik belum tersedia di database Supabase. Transaksi disimpan di antrean lokal (pending) sampai migrasi diterapkan.'
+      };
+    }
+    const isNonRetryable = code === '42501' || code === '22023' || code === '23505';
+    return {
+      success: false,
+      code: code || 'RPC_ERROR',
+      retryable: !isNonRetryable,
+      error: msg
+    };
+  },
+
+  async createTransactionAtomic(userId, tx) {
     if (!isSupabaseConfigured() || !supabase || !userId) {
-      return { success: false, error: 'Layanan cloud belum aktif.' };
+      return { success: false, code: 'OFFLINE', retryable: true, error: 'Layanan cloud belum aktif.' };
+    }
+    if (!tx?.accountId) {
+      return { success: false, code: '22023', retryable: false, error: 'Dompet sumber wajib memiliki ID valid.' };
     }
     try {
-      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tx.id);
-      const validId = isUUID ? tx.id : generateUUID();
-      const payload = {
-        id: validId,
-        user_id: userId,
-        account_name: tx.accountName,
-        to_account_name: tx.toAccountName || null,
-        type: tx.type,
-        amount: Number(tx.amount),
-        category: tx.category,
-        merchant: tx.merchant || '',
-        note: tx.note || '',
-        icon: tx.icon || '💸',
-        date: tx.date || getLocalDateString(),
-        debt_id: tx.debtId || null
-      };
-      let { error } = await supabase.from('transactions').insert(payload);
-      if (error && error.message && error.message.includes('to_account_name')) {
-        delete payload.to_account_name;
-        const retry = await supabase.from('transactions').insert(payload);
-        error = retry.error;
-      }
+      const txId = isValidUUID(tx.id) ? tx.id : generateUUID();
+      const { data, error } = await supabase.rpc('rpc_create_transaction', {
+        p_id: txId,
+        p_type: tx.type,
+        p_amount: Number(tx.amount),
+        p_category: tx.category || 'Lainnya',
+        p_account_id: tx.accountId,
+        p_to_account_id: tx.type === 'transfer' ? (tx.toAccountId || null) : null,
+        p_merchant: tx.merchant || '-',
+        p_note: tx.note || '',
+        p_icon: tx.icon || '💸',
+        p_date: tx.date || getLocalDateString(),
+        p_debt_id: tx.debtId || null
+      });
       if (error) {
-        console.error('Cloud insert transaction error:', error);
-        return { success: false, error: error.message };
+        return this._classifyRpcError(error);
       }
-
-      if (updatedAccounts && updatedAccounts.length > 0) {
-        for (const acc of updatedAccounts) {
-          const accIsUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(acc.id);
-          if (accIsUUID) {
-            let balQuery = supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('id', acc.id);
-            if (userId) balQuery = balQuery.eq('user_id', userId);
-            const { error: balErr } = await balQuery;
-            if (balErr) {
-              console.error('Cloud balance update error (insertTransaction):', balErr);
-              return { success: false, error: balErr.message, id: validId };
-            }
-          } else {
-            const { error: balErr } = await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('user_id', userId).eq('name', acc.name);
-            if (balErr) {
-              console.error('Cloud balance update error (insertTransaction):', balErr);
-              return { success: false, error: balErr.message, id: validId };
-            }
-          }
-        }
-      }
-      return { success: true, id: validId };
+      return { success: true, data };
     } catch (e) {
-      console.error('Catch insertTransaction:', e);
-      return { success: false, error: e.message };
+      return { success: false, code: 'NETWORK_ERROR', retryable: true, error: e.message || 'Gagal terhubung ke cloud.' };
     }
+  },
+
+  async updateTransactionAtomic(userId, txId, tx) {
+    if (!isSupabaseConfigured() || !supabase || !userId || !isValidUUID(txId)) {
+      return { success: false, code: 'OFFLINE', retryable: true, error: 'Layanan cloud belum aktif atau ID tidak valid.' };
+    }
+    if (!tx?.accountId) {
+      return { success: false, code: '22023', retryable: false, error: 'Dompet sumber wajib memiliki ID valid.' };
+    }
+    try {
+      const { data, error } = await supabase.rpc('rpc_update_transaction', {
+        p_id: txId,
+        p_type: tx.type,
+        p_amount: Number(tx.amount),
+        p_category: tx.category || 'Lainnya',
+        p_account_id: tx.accountId,
+        p_to_account_id: tx.type === 'transfer' ? (tx.toAccountId || null) : null,
+        p_merchant: tx.merchant || '-',
+        p_note: tx.note || '',
+        p_icon: tx.icon || '💸',
+        p_date: tx.date || getLocalDateString(),
+        p_debt_id: tx.debtId || null
+      });
+      if (error) {
+        return this._classifyRpcError(error);
+      }
+      return { success: true, data };
+    } catch (e) {
+      return { success: false, code: 'NETWORK_ERROR', retryable: true, error: e.message || 'Gagal terhubung ke cloud.' };
+    }
+  },
+
+  async deleteTransactionAtomic(userId, txId, rollbackBalance = true) {
+    if (!isSupabaseConfigured() || !supabase || !userId || !isValidUUID(txId)) {
+      return { success: false, code: 'OFFLINE', retryable: true, error: 'Layanan cloud belum aktif atau ID tidak valid.' };
+    }
+    try {
+      const { data, error } = await supabase.rpc('rpc_delete_transaction', {
+        p_id: txId,
+        p_rollback_balance: Boolean(rollbackBalance)
+      });
+      if (error) {
+        return this._classifyRpcError(error);
+      }
+      return { success: true, data };
+    } catch (e) {
+      return { success: false, code: 'NETWORK_ERROR', retryable: true, error: e.message || 'Gagal terhubung ke cloud.' };
+    }
+  },
+
+  async resolveTransactionAccount(userId, txId, accountId, toAccountId = null) {
+    if (!isSupabaseConfigured() || !supabase || !userId || !isValidUUID(txId)) {
+      return { success: false, code: 'OFFLINE', retryable: true, error: 'Layanan cloud belum aktif atau ID tidak valid.' };
+    }
+    try {
+      const { data, error } = await supabase.rpc('rpc_resolve_transaction_account', {
+        p_id: txId,
+        p_account_id: accountId,
+        p_to_account_id: toAccountId || null
+      });
+      if (error) {
+        return this._classifyRpcError(error);
+      }
+      return { success: true, data };
+    } catch (e) {
+      return { success: false, code: 'NETWORK_ERROR', retryable: true, error: e.message || 'Gagal terhubung ke cloud.' };
+    }
+  },
+
+  // TRANSACTIONS (strict atomic wrappers — NEVER fall back to non-atomic insert+update)
+  async insertTransaction(userId, tx) {
+    return this.createTransactionAtomic(userId, tx);
   },
 
   async updateTransaction(arg1, arg2, arg3 = [], arg4 = null) {
-    if (!isSupabaseConfigured() || !supabase) {
-      return { success: false, error: 'Layanan cloud belum aktif.' };
+    let userId = null;
+    let txId = null;
+    let fields = {};
+    if (typeof arg2 === 'string') {
+      userId = arg1;
+      txId = arg2;
+      fields = arg3 || {};
+    } else {
+      txId = arg1;
+      fields = arg2 || {};
+      userId = arg4;
     }
-    try {
-      let userId = null;
-      let txId = null;
-      let fields = {};
-      let updatedAccounts = [];
-
-      if (typeof arg2 === 'string') {
-        // Called as updateTransaction(userId, txId, fields, updatedAccounts)
-        userId = arg1;
-        txId = arg2;
-        fields = arg3 || {};
-        updatedAccounts = Array.isArray(arg4) ? arg4 : [];
-      } else {
-        // Called as updateTransaction(txId, fields, updatedAccounts, userId)
-        txId = arg1;
-        fields = arg2 || {};
-        updatedAccounts = Array.isArray(arg3) ? arg3 : [];
-        userId = arg4;
-      }
-
-      if (!txId) return { success: false, error: 'ID transaksi tidak valid.' };
-
-      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(txId);
-
-      const payload = {};
-      if (fields.amount !== undefined) payload.amount = Number(fields.amount);
-      if (fields.type !== undefined) payload.type = fields.type;
-      if (fields.category !== undefined) payload.category = fields.category;
-      if (fields.accountName !== undefined) payload.account_name = fields.accountName;
-      if (fields.toAccountName !== undefined) {
-        payload.to_account_name = fields.toAccountName;
-      } else if (fields.type && fields.type !== 'transfer') {
-        payload.to_account_name = null;
-      }
-      if (fields.merchant !== undefined) payload.merchant = fields.merchant;
-      if (fields.note !== undefined) payload.note = fields.note;
-      if (fields.icon !== undefined) payload.icon = fields.icon;
-      if (fields.date !== undefined) payload.date = fields.date;
-      if (fields.debtId !== undefined) payload.debt_id = fields.debtId;
-
-      if (isUUID) {
-        let query = supabase.from('transactions').update(payload).eq('id', txId);
-        if (userId) {
-          query = query.eq('user_id', userId);
-        }
-        let { data: updatedRows, error } = await query.select();
-
-        if (error && error.message && error.message.includes('to_account_name')) {
-          delete payload.to_account_name;
-          let retryQuery = supabase.from('transactions').update(payload).eq('id', txId);
-          if (userId) retryQuery = retryQuery.eq('user_id', userId);
-          const retry = await retryQuery.select();
-          error = retry.error;
-          updatedRows = retry.data;
-        }
-
-        if (error) {
-          console.error('Cloud update transaction error:', error);
-          return { success: false, error: error.message };
-        } else if (!updatedRows || updatedRows.length === 0) {
-          // If transaction didn't exist in Supabase (e.g. created offline), insert it now so it is safely saved
-          if (userId) {
-            const insertPayload = {
-              id: txId,
-              user_id: userId,
-              account_name: fields.accountName || 'Tunai',
-              to_account_name: fields.toAccountName || null,
-              type: fields.type || 'expense',
-              amount: Number(fields.amount) || 0,
-              category: fields.category || 'Lainnya',
-              merchant: fields.merchant || '',
-              note: fields.note || '',
-              icon: fields.icon || '💸',
-              date: fields.date || getLocalDateString(),
-              debt_id: fields.debtId || null
-            };
-            let { error: insErr } = await supabase.from('transactions').insert(insertPayload);
-            if (insErr && insErr.message && insErr.message.includes('to_account_name')) {
-              delete insertPayload.to_account_name;
-              const retryIns = await supabase.from('transactions').insert(insertPayload);
-              insErr = retryIns.error;
-            }
-            if (insErr) {
-              console.error('Cloud insert fallback transaction error:', insErr);
-              return { success: false, error: insErr.message };
-            }
-          }
-        }
-      } else if (userId) {
-        // txId is not a UUID (e.g. legacy 'tx-1' from mock data).
-        // Insert as new row in Supabase so it gets persisted to cloud!
-        const newUUID = generateUUID();
-        const insertPayload = {
-          id: newUUID,
-          user_id: userId,
-          account_name: fields.accountName || 'Tunai',
-          to_account_name: fields.toAccountName || null,
-          type: fields.type || 'expense',
-          amount: Number(fields.amount) || 0,
-          category: fields.category || 'Lainnya',
-          merchant: fields.merchant || '',
-          note: fields.note || '',
-          icon: fields.icon || '💸',
-          date: fields.date || getLocalDateString(),
-          debt_id: fields.debtId || null
-        };
-        let { error: insErr } = await supabase.from('transactions').insert(insertPayload);
-        if (insErr && insErr.message && insErr.message.includes('to_account_name')) {
-          delete insertPayload.to_account_name;
-          const retryIns = await supabase.from('transactions').insert(insertPayload);
-          insErr = retryIns.error;
-        }
-        if (insErr) {
-          console.error('Cloud insert fallback for non-UUID transaction error:', insErr);
-          return { success: false, error: insErr.message };
-        }
-      }
-
-      // Sync account balances in Supabase ONLY after transaction mutation succeeded
-      if (updatedAccounts && updatedAccounts.length > 0) {
-        for (const acc of updatedAccounts) {
-          const accIsUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(acc.id);
-          if (accIsUUID) {
-            let balQuery = supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('id', acc.id);
-            if (userId) balQuery = balQuery.eq('user_id', userId);
-            const { error: balErr } = await balQuery;
-            if (balErr) {
-              console.error('Cloud balance update error (updateTransaction):', balErr);
-              return { success: false, error: balErr.message };
-            }
-          } else if (userId) {
-            const { error: balErr } = await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('user_id', userId).eq('name', acc.name);
-            if (balErr) {
-              console.error('Cloud balance update error (updateTransaction):', balErr);
-              return { success: false, error: balErr.message };
-            }
-          }
-        }
-      }
-      return { success: true };
-    } catch (e) {
-      console.error('Catch updateTransaction:', e);
-      return { success: false, error: e.message };
-    }
+    return this.updateTransactionAtomic(userId, txId, fields);
   },
 
   async deleteTransaction(arg1, arg2 = [], arg3 = []) {
-    if (!isSupabaseConfigured() || !supabase) {
-      return { success: false, error: 'Layanan cloud belum aktif.' };
+    let txId = null;
+    let userId = null;
+    if (typeof arg2 === 'string') {
+      userId = arg1;
+      txId = arg2;
+    } else {
+      txId = arg1;
+      userId = arg3;
     }
-    try {
-      let txId = null;
-      let updatedAccounts = [];
-      let userId = null;
-
-      if (typeof arg2 === 'string') {
-        userId = arg1;
-        txId = arg2;
-        updatedAccounts = Array.isArray(arg3) ? arg3 : [];
-      } else {
-        txId = arg1;
-        updatedAccounts = Array.isArray(arg2) ? arg2 : [];
-        userId = arg3;
-      }
-
-      if (!txId) return { success: false, error: 'ID transaksi tidak valid.' };
-
-      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(txId);
-      if (isUUID) {
-        let query = supabase.from('transactions').delete().eq('id', txId);
-        if (userId) query = query.eq('user_id', userId);
-        const { error } = await query;
-        if (error) {
-          console.error('Cloud delete transaction error:', error);
-          return { success: false, error: error.message };
-        }
-      }
-
-      if (updatedAccounts && updatedAccounts.length > 0) {
-        for (const acc of updatedAccounts) {
-          const accIsUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(acc.id);
-          if (accIsUUID) {
-            let balQuery = supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('id', acc.id);
-            if (userId) balQuery = balQuery.eq('user_id', userId);
-            const { error: balErr } = await balQuery;
-            if (balErr) {
-              console.error('Cloud balance update error (deleteTransaction):', balErr);
-              return { success: false, error: balErr.message };
-            }
-          } else if (userId) {
-            const { error: balErr } = await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('user_id', userId).eq('name', acc.name);
-            if (balErr) {
-              console.error('Cloud balance update error (deleteTransaction):', balErr);
-              return { success: false, error: balErr.message };
-            }
-          }
-        }
-      }
-      return { success: true };
-    } catch (e) {
-      console.error('Catch deleteTransaction:', e);
-      return { success: false, error: e.message };
-    }
+    return this.deleteTransactionAtomic(userId, txId, true);
   },
 
   // BILLS
@@ -1563,6 +1481,7 @@ export const cloudService = {
         ? {
             ...basePayload,
             paid_at: meta.paidAt ?? null,
+            paid_account_id: meta.paidAccountId ?? null,
             paid_account_name: meta.paidAccountName ?? null,
             paid_amount: meta.paidAmount !== null && meta.paidAmount !== undefined ? Number(meta.paidAmount) : null,
             paid_transaction_id: meta.paidTransactionId ?? null
@@ -1572,6 +1491,7 @@ export const cloudService = {
             : {
                 ...basePayload,
                 paid_at: null,
+                paid_account_id: null,
                 paid_account_name: null,
                 paid_amount: null,
                 paid_transaction_id: null
@@ -1679,11 +1599,13 @@ export const cloudService = {
         note: log.note || ''
       };
       if (log.transactionId) payload.transaction_id = log.transactionId;
+      if (log.accountId) payload.account_id = log.accountId;
       if (log.accountName) payload.account_name = log.accountName;
 
       let { error } = await supabase.from('fuel_logs').insert(payload);
       if (error && (error.code === 'PGRST204' || error.message?.includes('column'))) {
         delete payload.transaction_id;
+        delete payload.account_id;
         delete payload.account_name;
         const retryRes = await supabase.from('fuel_logs').insert(payload);
         error = retryRes.error;
@@ -1708,6 +1630,7 @@ export const cloudService = {
       if (log.tankLevel !== undefined) payload.tank_level = log.tankLevel !== null && log.tankLevel !== '' ? Number(log.tankLevel) : 100;
       if (log.note !== undefined) payload.note = log.note || '';
       if (log.transactionId !== undefined) payload.transaction_id = log.transactionId;
+      if (log.accountId !== undefined) payload.account_id = log.accountId;
       if (log.accountName !== undefined) payload.account_name = log.accountName;
 
       let query = supabase.from('fuel_logs').update(payload).eq('id', logId);
@@ -1717,6 +1640,7 @@ export const cloudService = {
       let { data: updatedRows, error } = await query.select();
       if (error && (error.code === 'PGRST204' || error.message?.includes('column'))) {
         delete payload.transaction_id;
+        delete payload.account_id;
         delete payload.account_name;
         let retryQuery = supabase.from('fuel_logs').update(payload).eq('id', logId);
         if (userId) retryQuery = retryQuery.eq('user_id', userId);
@@ -1817,6 +1741,7 @@ export const cloudService = {
         description: debt.description || '',
         total_amount: Number(debt.totalAmount || debt.amount || 0),
         remaining_amount: Number(debt.remainingAmount ?? debt.totalAmount ?? 0),
+        account_id: debt.accountId || null,
         account_name: debt.accountName || null,
         created_date: debt.createdDate || getLocalDateString(),
         due_date: debt.dueDate || null,
@@ -1849,6 +1774,7 @@ export const cloudService = {
       if (fields.description !== undefined) payload.description = fields.description;
       if (fields.totalAmount !== undefined) payload.total_amount = Number(fields.totalAmount);
       if (fields.remainingAmount !== undefined) payload.remaining_amount = Number(fields.remainingAmount);
+      if (fields.accountId !== undefined) payload.account_id = fields.accountId || null;
       if (fields.accountName !== undefined) payload.account_name = fields.accountName;
       if (fields.dueDate !== undefined) payload.due_date = fields.dueDate || null;
       if (fields.status !== undefined) payload.status = fields.status;
@@ -1908,12 +1834,6 @@ export const cloudService = {
               console.error('Cloud balance update error (deleteDebt):', accErr);
               return { success: false, error: accErr.message };
             }
-          } else if (userId) {
-            const { error: accErr } = await supabase.from('accounts').update({ balance: Number(acc.balance) }).eq('user_id', userId).eq('name', acc.name);
-            if (accErr) {
-              console.error('Cloud balance update error (deleteDebt):', accErr);
-              return { success: false, error: accErr.message };
-            }
           }
         }
       }
@@ -1939,6 +1859,7 @@ export const cloudService = {
         diagnosis: visit.diagnosis || '',
         notes: visit.notes || '',
         cost: Number(visit.cost) || 0,
+        account_id: visit.accountId || null,
         account_name: visit.accountName || null,
         transaction_id: visit.transactionId || null,
         next_visit_date: visit.nextVisitDate || null
@@ -1963,6 +1884,7 @@ export const cloudService = {
       if (fields.diagnosis !== undefined) payload.diagnosis = fields.diagnosis;
       if (fields.notes !== undefined) payload.notes = fields.notes;
       if (fields.cost !== undefined) payload.cost = Number(fields.cost) || 0;
+      if (fields.accountId !== undefined) payload.account_id = fields.accountId || null;
       if (fields.accountName !== undefined) payload.account_name = fields.accountName || null;
       if (fields.transactionId !== undefined) payload.transaction_id = fields.transactionId || null;
       if (fields.nextVisitDate !== undefined) payload.next_visit_date = fields.nextVisitDate || null;
@@ -2007,6 +1929,7 @@ export const cloudService = {
         dose_logs: Array.isArray(med.doseLogs) ? med.doseLogs : [],
         doctor_visit_id: med.doctorVisitId || null,
         cost: Number(med.cost) || 0,
+        account_id: med.accountId || null,
         account_name: med.accountName || null,
         transaction_id: med.transactionId || null
       };
@@ -2035,6 +1958,7 @@ export const cloudService = {
       if (fields.doseLogs !== undefined) payload.dose_logs = Array.isArray(fields.doseLogs) ? fields.doseLogs : [];
       if (fields.doctorVisitId !== undefined) payload.doctor_visit_id = fields.doctorVisitId || null;
       if (fields.cost !== undefined) payload.cost = Number(fields.cost) || 0;
+      if (fields.accountId !== undefined) payload.account_id = fields.accountId || null;
       if (fields.accountName !== undefined) payload.account_name = fields.accountName || null;
       if (fields.transactionId !== undefined) payload.transaction_id = fields.transactionId || null;
 
@@ -2184,6 +2108,7 @@ export const cloudService = {
         workshop_name: log.workshopName || '',
         oil_brand: log.oilBrand || '',
         note: log.note || '',
+        account_id: log.accountId || null,
         account_name: log.accountName || null,
         transaction_id: log.transactionId || null
       };
@@ -2211,6 +2136,7 @@ export const cloudService = {
       if (log.workshopName !== undefined) payload.workshop_name = log.workshopName || '';
       if (log.oilBrand !== undefined) payload.oil_brand = log.oilBrand || '';
       if (log.note !== undefined) payload.note = log.note || '';
+      if (log.accountId !== undefined) payload.account_id = log.accountId || null;
       if (log.accountName !== undefined) payload.account_name = log.accountName || null;
       if (log.transactionId !== undefined) payload.transaction_id = log.transactionId || null;
 
@@ -2238,6 +2164,42 @@ export const cloudService = {
       }
     } catch (e) {
       console.warn('Catch deleteMaintenanceLog:', e);
+    }
+  },
+
+  // ACCOUNT DELETION (via server-side Edge Function — NO service_role in frontend)
+  async deleteOwnAccount({ confirmText = 'HAPUS' } = {}) {
+    if (!isSupabaseConfigured() || !supabase) {
+      return { success: false, error: 'Layanan cloud belum aktif.' };
+    }
+    try {
+      const { data, error } = await supabase.functions.invoke('delete-account', {
+        body: { confirmText }
+      });
+      if (error) {
+        const msg = String(error.message || '');
+        const isNotDeployed =
+          msg.toLowerCase().includes('not found') ||
+          msg.toLowerCase().includes('failed to send a request') ||
+          error.status === 404;
+        return {
+          success: false,
+          code: isNotDeployed ? 'FUNCTION_UNAVAILABLE' : 'DELETE_FAILED',
+          error: isNotDeployed
+            ? 'Fitur hapus akun otomatis belum aktif di server cloud. Silakan ajukan penghapusan akun ke admin@mykuliahlife.web.id (diproses maksimal 3×24 jam).'
+            : msg || 'Gagal menghapus akun cloud.'
+        };
+      }
+      if (data?.error) {
+        return { success: false, code: data.code || 'DELETE_FAILED', error: data.error };
+      }
+      return { success: true, data };
+    } catch (e) {
+      return {
+        success: false,
+        code: 'NETWORK_ERROR',
+        error: 'Tidak dapat menghubungi layanan hapus akun. Silakan coba lagi atau hubungi admin@mykuliahlife.web.id.'
+      };
     }
   }
 };

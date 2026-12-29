@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { formatRupiahNumber, parseRupiahNumber } from '../../utils/formatters';
 import { getAccountBrandInfo, COLOR_SWATCHES } from '../../utils/accountBrand';
+import { validateAccountName } from '../../utils/financeLedger';
 
 const WALLET_PRESETS = [
   { name: 'SeaBank', type: 'bank', color: '#F97316' },
@@ -37,6 +38,7 @@ export const WalletFormModal = ({
   mode = 'add', // 'add' | 'edit'
   initialAccount = null,
   defaultType = 'bank',
+  existingAccounts = [],
   onClose,
   onSubmit
 }) => {
@@ -47,9 +49,11 @@ export const WalletFormModal = ({
   const [notes, setNotes] = useState('');
   const [isPrimary, setIsPrimary] = useState(false);
   const [color, setColor] = useState('');
+  const [nameError, setNameError] = useState('');
 
   useEffect(() => {
     if (!isOpen) return;
+    setNameError('');
     if (mode === 'edit' && initialAccount) {
       setName(initialAccount.name || '');
       setType(initialAccount.type || 'bank');
@@ -115,10 +119,16 @@ export const WalletFormModal = ({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    const check = validateAccountName(existingAccounts, name, {
+      excludeId: isEdit ? initialAccount?.id : null
+    });
+    if (!check.valid) {
+      setNameError(check.error);
+      return;
+    }
 
-    onSubmit({
-      name: name.trim(),
+    const res = onSubmit({
+      name: check.normalizedName,
       type,
       balance: numericBalance,
       accountNumber: isCash ? '' : accountNumber.trim(),
@@ -126,6 +136,11 @@ export const WalletFormModal = ({
       isPrimary,
       color: color || undefined
     });
+    if (res && res.success === false) {
+      setNameError(res.error || 'Gagal menyimpan dompet.');
+      return;
+    }
+    setNameError('');
   };
 
   return (
@@ -281,9 +296,27 @@ export const WalletFormModal = ({
                 className="fn-input"
                 placeholder="cth: SeaBank, BCA, GoPay, Uang Tunai"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (nameError) setNameError('');
+                }}
+                aria-invalid={Boolean(nameError)}
+                style={nameError ? { borderColor: '#DC2626' } : undefined}
                 required
               />
+              {nameError && (
+                <p
+                  role="alert"
+                  style={{
+                    margin: '6px 0 0',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    color: '#DC2626'
+                  }}
+                >
+                  {nameError}
+                </p>
+              )}
             </div>
 
             {/* Balance & Conditional Account Number (2-col on wider screens) */}

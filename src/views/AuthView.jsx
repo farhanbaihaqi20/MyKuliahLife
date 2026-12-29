@@ -449,7 +449,7 @@ export const AuthView = () => {
                 </p>
               </div>
 
-              <form onSubmit={handleVerifyOtp} className="auth-modern-form">
+              <form onSubmit={handleVerifyOtp} className="auth-modern-form" noValidate>
                 {/* 6 Digit Inputs */}
                 <div className="auth-otp-boxes-container">
                   {otpDigits.map((digit, idx) => (
@@ -575,7 +575,7 @@ export const AuthView = () => {
                 </p>
               </div>
 
-              <form onSubmit={handleForgotPassword} className="auth-modern-form">
+              <form onSubmit={handleForgotPassword} className="auth-modern-form" noValidate>
                 <div className="auth-field-group">
                   <label className="auth-field-label">Email Terdaftar</label>
                   <div className="auth-input-wrapper">
@@ -671,7 +671,7 @@ export const AuthView = () => {
               </div>
 
               {/* Email / Password Form */}
-              <form onSubmit={handleSubmit} className="auth-modern-form">
+              <form onSubmit={handleSubmit} className="auth-modern-form" noValidate>
                 {mode === 'register' && (
                   <div className="auth-field-group">
                     <label className="auth-field-label">Nama Lengkap</label>

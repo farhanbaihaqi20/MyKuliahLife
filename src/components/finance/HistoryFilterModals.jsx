@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { isAccountArchived } from '../../utils/financeLedger';
 import {
   X,
   Check,
@@ -237,19 +238,19 @@ export const HistoryFilterModal = ({
                 <span>Semua Dompet</span>
               </button>
               {accounts.map((acc) => {
-                const active = draftAccount === acc.name;
+                const active = String(draftAccount) === String(acc.id);
                 return (
                   <button
                     key={acc.id}
                     type="button"
                     className={`fn-preset-chip ${active ? 'active' : ''}`}
-                    onClick={() => setDraftAccount(active ? 'all' : acc.name)}
+                    onClick={() => setDraftAccount(active ? 'all' : acc.id)}
                   >
                     <span
                       className="fn-preset-dot"
                       style={{ backgroundColor: acc.color || '#1665D8' }}
                     />
-                    <span>{acc.name}</span>
+                    <span>{acc.name}{isAccountArchived(acc) ? ' (Arsip)' : ''}</span>
                   </button>
                 );
               })}

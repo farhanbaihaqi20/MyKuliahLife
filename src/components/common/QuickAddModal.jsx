@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { formatRupiahNumber, parseRupiahNumber, getLocalDateString } from '../../utils/formatters';
+import { getActiveAccounts } from '../../utils/financeLedger';
 import {
   X,
   Check,
@@ -71,12 +72,13 @@ export const QuickAddModal = () => {
   const [lastFinanceMode, setLastFinanceMode] = useState('transaction'); // 'transaction' | 'fuel'
   const [lastAcademicMode, setLastAcademicMode] = useState('assignment'); // 'assignment' | 'attendance' | 'note'
 
-  // Transaction form state
-  const primaryAccount = (data.accounts || []).find((a) => a.isPrimary) || data.accounts?.[0];
+  // Transaction form state (strictly ID-based; excludes archived wallets)
+  const activeAccounts = useMemo(() => getActiveAccounts(data.accounts || []), [data.accounts]);
+  const primaryAccount = activeAccounts.find((a) => a.isPrimary) || activeAccounts[0];
   const [txType, setTxType] = useState('expense'); // expense | income | transfer
   const [txAmount, setTxAmount] = useState('');
-  const [txAccount, setTxAccount] = useState(primaryAccount?.name || '');
-  const [txToAccount, setTxToAccount] = useState('');
+  const [txAccountId, setTxAccountId] = useState(primaryAccount?.id || '');
+  const [txToAccountId, setTxToAccountId] = useState('');
   const [txCategory, setTxCategory] = useState(data.budget?.categories?.[0]?.name || 'Makanan & minuman');
   const [txMerchant, setTxMerchant] = useState('');
   const [txNote, setTxNote] = useState('');
@@ -86,7 +88,7 @@ export const QuickAddModal = () => {
   // Express BBM (Fuel) form state
   const [fuelType, setFuelType] = useState('pertalite');
   const [fuelAmountStr, setFuelAmountStr] = useState('');
-  const [fuelAccount, setFuelAccount] = useState(primaryAccount?.name || '');
+  const [fuelAccountId, setFuelAccountId] = useState(primaryAccount?.id || '');
   const [fuelOdometer, setFuelOdometer] = useState('');
   const [fuelDate, setFuelDate] = useState(() => getLocalDateString());
   const [fuelStation, setFuelStation] = useState('SPBU Pertamina');
@@ -175,19 +177,19 @@ export const QuickAddModal = () => {
       setFuelOdometer('');
       setFuelNote('');
       setFuelAmountStr('');
-      setFuelSyncTx((data.accounts || []).length > 0);
+      setFuelSyncTx(activeAccounts.length > 0);
       setShowFuelAdvanced(false);
       setIsFuelSubmitting(false);
 
-      if (data.accounts && data.accounts.length > 0) {
-        const primary = data.accounts.find((a) => a.isPrimary) || data.accounts[0];
-        setTxAccount(primary.name);
-        setFuelAccount(primary.name);
-        const secondary = data.accounts.find((a) => a.name !== primary.name) || data.accounts[1];
-        setTxToAccount(secondary ? secondary.name : '');
+      if (activeAccounts.length > 0) {
+        const primary = activeAccounts.find((a) => a.isPrimary) || activeAccounts[0];
+        setTxAccountId(primary.id);
+        setFuelAccountId(primary.id);
+        const secondary = activeAccounts.find((a) => String(a.id) !== String(primary.id)) || activeAccounts[1];
+        setTxToAccountId(secondary ? secondary.id : '');
       }
     }
-  }, [isQuickAddOpen, data.accounts, fuelLogs]);
+  }, [isQuickAddOpen, activeAccounts, fuelLogs]);
 
   // Synchronize academic form course IDs with active semester courses
   useEffect(() => {
@@ -240,8 +242,8 @@ export const QuickAddModal = () => {
   );
 
   const selectedFuelAccountObj = useMemo(
-    () => (data.accounts || []).find((a) => a.name === fuelAccount) || data.accounts?.[0] || null,
-    [data.accounts, fuelAccount]
+    () => activeAccounts.find((a) => String(a.id) === String(fuelAccountId)) || activeAccounts[0] || null,
+    [activeAccounts, fuelAccountId]
   );
 
   const isFuelBalanceLow = Boolean(
@@ -291,27 +293,31 @@ export const QuickAddModal = () => {
       return;
     }
 
-    if (!data.accounts || data.accounts.length === 0) {
+    if (activeAccounts.length === 0) {
       setTxError('Kamu belum memiliki dompet aktif. Tambahkan dompet di menu Keuangan terlebih dahulu.');
       return;
     }
 
-    const currentAcc = data.accounts.find((a) => a.name === txAccount) || data.accounts[0];
+    const currentAcc = activeAccounts.find((a) => String(a.id) === String(txAccountId)) || activeAccounts[0];
     if (!currentAcc) {
       setTxError('Pilih dompet sumber transaksi yang valid.');
       return;
     }
 
+    const toAccObj = txType === 'transfer'
+      ? activeAccounts.find((a) => String(a.id) === String(txToAccountId)) || null
+      : null;
+
     if (txType === 'transfer') {
-      if (data.accounts.length < 2) {
+      if (activeAccounts.length < 2) {
         setTxError('Minimal butuh 2 dompet aktif untuk melakukan transfer antar akun.');
         return;
       }
-      if (!txToAccount) {
+      if (!toAccObj) {
         setTxError('Pilih akun tujuan transfer.');
         return;
       }
-      if (currentAcc.name === txToAccount) {
+      if (String(currentAcc.id) === String(toAccObj.id)) {
         setTxError('Akun sumber dan akun tujuan tidak boleh sama.');
         return;
       }
@@ -328,8 +334,10 @@ export const QuickAddModal = () => {
       date: txDate || getLocalDateString(),
       type: txType,
       amount: rawAmount,
+      accountId: currentAcc.id,
       accountName: currentAcc.name,
-      toAccountName: txType === 'transfer' ? txToAccount : undefined,
+      toAccountId: txType === 'transfer' ? toAccObj.id : undefined,
+      toAccountName: txType === 'transfer' ? toAccObj.name : undefined,
       category:
         txType === 'transfer'
           ? 'Transfer Antar Akun'
@@ -339,7 +347,7 @@ export const QuickAddModal = () => {
       merchant:
         txMerchant.trim() ||
         (txType === 'transfer'
-          ? `Transfer ke ${txToAccount}`
+          ? `Transfer ke ${toAccObj.name}`
           : txType === 'expense'
           ? txCategory
           : 'Pemasukan'),
@@ -369,7 +377,8 @@ export const QuickAddModal = () => {
         pricePerLiter: currentFuelPrice,
         station: fuelStation.trim() || 'SPBU Pertamina',
         odometer: fuelOdometer !== '' && !isNaN(Number(fuelOdometer)) ? Number(fuelOdometer) : null,
-        accountName: selectedFuelAccountObj?.name || data.accounts?.[0]?.name || 'Tunai',
+        accountId: selectedFuelAccountObj?.id || activeAccounts[0]?.id || null,
+        accountName: selectedFuelAccountObj?.name || activeAccounts[0]?.name || 'Tunai',
         note: fuelNote.trim()
       };
 
@@ -625,9 +634,9 @@ export const QuickAddModal = () => {
                   setQuickAddType('transaction');
                   setTxType('transfer');
                   setTxError('');
-                  if (!txToAccount || txToAccount === txAccount) {
-                    const other = (data.accounts || []).find((a) => a.name !== txAccount);
-                    if (other) setTxToAccount(other.name);
+                  if (!txToAccountId || String(txToAccountId) === String(txAccountId)) {
+                    const other = activeAccounts.find((a) => String(a.id) !== String(txAccountId));
+                    if (other) setTxToAccountId(other.id);
                   }
                 }}
               >
@@ -890,15 +899,15 @@ export const QuickAddModal = () => {
                   <select
                     id="qa-fuel-wallet"
                     className="fn-input"
-                    value={fuelAccount}
-                    onChange={(e) => setFuelAccount(e.target.value)}
-                    disabled={!fuelSyncTx || (data.accounts || []).length === 0}
+                    value={fuelAccountId}
+                    onChange={(e) => setFuelAccountId(e.target.value)}
+                    disabled={!fuelSyncTx || activeAccounts.length === 0}
                   >
-                    {(data.accounts || []).length === 0 ? (
-                      <option value="">Belum ada dompet</option>
+                    {activeAccounts.length === 0 ? (
+                      <option value="">Belum ada dompet aktif</option>
                     ) : (
-                      (data.accounts || []).map((acc) => (
-                        <option key={acc.id} value={acc.name}>
+                      activeAccounts.map((acc) => (
+                        <option key={acc.id} value={acc.id}>
                           {acc.name} (Rp {Number(acc.balance || 0).toLocaleString('id-ID')})
                         </option>
                       ))
@@ -1024,13 +1033,13 @@ export const QuickAddModal = () => {
                       aria-checked={fuelSyncTx}
                       tabIndex={0}
                       onClick={() => {
-                        if ((data.accounts || []).length === 0) return;
+                        if (activeAccounts.length === 0) return;
                         setFuelSyncTx((prev) => !prev);
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          if ((data.accounts || []).length === 0) return;
+                          if (activeAccounts.length === 0) return;
                           setFuelSyncTx((prev) => !prev);
                         }
                       }}
@@ -1073,11 +1082,11 @@ export const QuickAddModal = () => {
 
               {txType === 'transfer' ? (
                 <div className="fn-qa-transfer-block">
-                  {(data.accounts || []).length < 2 ? (
+                  {activeAccounts.length < 2 ? (
                     <div className="fn-qa-error-box">
                       <AlertTriangle size={14} />
                       <span>
-                        <strong>Perlu minimal 2 dompet:</strong> Tambahkan dompet baru di menu Keuangan untuk transfer saldo.
+                        <strong>Perlu minimal 2 dompet aktif:</strong> Tambahkan dompet baru di menu Keuangan untuk transfer saldo.
                       </span>
                     </div>
                   ) : (
@@ -1086,18 +1095,18 @@ export const QuickAddModal = () => {
                         <label className="fn-field-label">Dari Dompet</label>
                         <select
                           className="fn-input"
-                          value={txAccount}
+                          value={txAccountId}
                           onChange={(e) => {
                             const newFrom = e.target.value;
-                            setTxAccount(newFrom);
-                            if (txToAccount === newFrom) {
-                              const nextTo = (data.accounts || []).find((a) => a.name !== newFrom);
-                              if (nextTo) setTxToAccount(nextTo.name);
+                            setTxAccountId(newFrom);
+                            if (String(txToAccountId) === String(newFrom)) {
+                              const nextTo = activeAccounts.find((a) => String(a.id) !== String(newFrom));
+                              if (nextTo) setTxToAccountId(nextTo.id);
                             }
                           }}
                         >
-                          {data.accounts.map((acc) => (
-                            <option key={acc.id} value={acc.name}>
+                          {activeAccounts.map((acc) => (
+                            <option key={acc.id} value={acc.id}>
                               {acc.name} (Rp {acc.balance.toLocaleString('id-ID')})
                             </option>
                           ))}
@@ -1107,13 +1116,13 @@ export const QuickAddModal = () => {
                         <label className="fn-field-label">Ke Dompet</label>
                         <select
                           className="fn-input"
-                          value={txToAccount}
-                          onChange={(e) => setTxToAccount(e.target.value)}
+                          value={txToAccountId}
+                          onChange={(e) => setTxToAccountId(e.target.value)}
                         >
-                          {data.accounts
-                            .filter((acc) => acc.name !== txAccount)
+                          {activeAccounts
+                            .filter((acc) => String(acc.id) !== String(txAccountId))
                             .map((acc) => (
-                              <option key={acc.id} value={acc.name}>
+                              <option key={acc.id} value={acc.id}>
                                 {acc.name} (Rp {acc.balance.toLocaleString('id-ID')})
                               </option>
                             ))}
@@ -1133,11 +1142,11 @@ export const QuickAddModal = () => {
                     <label className="fn-field-label">Dompet / Akun</label>
                     <select
                       className="fn-input"
-                      value={txAccount}
-                      onChange={(e) => setTxAccount(e.target.value)}
+                      value={txAccountId}
+                      onChange={(e) => setTxAccountId(e.target.value)}
                     >
-                      {(data.accounts || []).map((acc) => (
-                        <option key={acc.id} value={acc.name}>
+                      {activeAccounts.map((acc) => (
+                        <option key={acc.id} value={acc.id}>
                           {acc.name}{acc.isPrimary ? ' (Utama)' : ''} · Rp {acc.balance.toLocaleString('id-ID')}
                         </option>
                       ))}

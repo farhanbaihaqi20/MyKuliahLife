@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { formatRupiahNumber, parseRupiahNumber, getLocalDateString } from '../../utils/formatters';
+import { getActiveAccounts } from '../../utils/financeLedger';
 
 const SPECIALTY_OPTIONS = [
   'Umum', 'Gigi', 'Mata', 'THT', 'Kulit', 'Penyakit Dalam',
@@ -21,7 +22,8 @@ export const DoctorVisitFormModal = ({ isOpen, onClose, initialData = null }) =>
   const [hasNextVisit, setHasNextVisit] = useState(false);
   const [trackCost, setTrackCost] = useState(false);
   const [costStr, setCostStr] = useState('');
-  const [accountName, setAccountName] = useState('');
+  const activeAccounts = getActiveAccounts(data.accounts || []);
+  const [accountId, setAccountId] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
@@ -36,8 +38,11 @@ export const DoctorVisitFormModal = ({ isOpen, onClose, initialData = null }) =>
       setHasNextVisit(Boolean(initialData.nextVisitDate));
       setTrackCost(false);
       setCostStr(initialData.cost ? formatRupiahNumber(initialData.cost) : '');
-      setAccountName(initialData.accountName || data.accounts?.[0]?.name || '');
+      const active = getActiveAccounts(data.accounts || []);
+      const matched = initialData.accountId ? active.find(a => String(a.id) === String(initialData.accountId)) : null;
+      setAccountId(matched?.id || active[0]?.id || '');
     } else {
+      const active = getActiveAccounts(data.accounts || []);
       setVisitDate(getLocalDateString());
       setDoctorName('');
       setFacilityName('');
@@ -48,7 +53,7 @@ export const DoctorVisitFormModal = ({ isOpen, onClose, initialData = null }) =>
       setHasNextVisit(false);
       setTrackCost(false);
       setCostStr('');
-      setAccountName(data.accounts?.find(a => a.isPrimary)?.name || data.accounts?.[0]?.name || '');
+      setAccountId(active.find(a => a.isPrimary)?.id || active[0]?.id || '');
     }
     setErrorMsg('');
   }, [initialData, isOpen, data.accounts]);
@@ -77,10 +82,12 @@ export const DoctorVisitFormModal = ({ isOpen, onClose, initialData = null }) =>
     if (initialData) {
       editDoctorVisit(initialData.id, payload);
     } else {
+      const selectedAcc = activeAccounts.find(a => String(a.id) === String(accountId)) || null;
       await addDoctorVisit({
         ...payload,
         cost: numericCost,
-        accountName: numericCost > 0 ? accountName : null
+        accountId: numericCost > 0 ? selectedAcc?.id || null : null,
+        accountName: numericCost > 0 ? selectedAcc?.name || null : null
       });
     }
 
@@ -224,12 +231,12 @@ export const DoctorVisitFormModal = ({ isOpen, onClose, initialData = null }) =>
                   </div>
                   <select
                     className="health-select"
-                    value={accountName}
-                    onChange={(e) => setAccountName(e.target.value)}
+                    value={accountId}
+                    onChange={(e) => setAccountId(e.target.value)}
                     style={{ marginTop: 8 }}
                   >
-                    {data.accounts?.map((acc) => (
-                      <option key={acc.id} value={acc.name}>
+                    {activeAccounts.map((acc) => (
+                      <option key={acc.id} value={acc.id}>
                         {acc.icon} {acc.name} (Rp {formatRupiahNumber(acc.balance)})
                       </option>
                     ))}

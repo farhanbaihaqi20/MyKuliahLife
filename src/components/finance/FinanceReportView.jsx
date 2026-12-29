@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { getFinancialCycleForMonthOffset } from '../../utils/dateCycle';
 import { maskMoney, formatCompactRupiah } from '../../utils/formatters';
 import { getAccountBrandInfo } from '../../utils/accountBrand';
+import { getAccountDisplayName } from '../../utils/financeLedger';
 import { DonutChart } from '../charts/DonutChart';
 import { CategoryIcon } from '../common/CategoryIcon';
 import {
@@ -168,26 +169,27 @@ export const FinanceReportView = ({ onEditTransaction }) => {
   }, [monthExpenses, data.budget?.categories, totalMonthExpense]);
 
   // ----------------------------------------------------
-  // 2. DATA AKUN / DOMPET
+  // 2. DATA AKUN / DOMPET (grouped strictly by accountId)
   // ----------------------------------------------------
   const accountData = useMemo(() => {
     const map = {};
     monthExpenses.forEach((t) => {
-      const acc = t.accountName || 'Lainnya';
-      if (!map[acc]) {
-        map[acc] = { label: acc, amount: 0, count: 0, transactions: [] };
+      const key = t.accountId ? `id:${t.accountId}` : `name:${t.accountName || 'Lainnya'}`;
+      const label = getAccountDisplayName(data.accounts, t.accountId, t.accountName || 'Lainnya');
+      if (!map[key]) {
+        map[key] = { key, accountId: t.accountId || null, label, amount: 0, count: 0, transactions: [] };
       }
-      map[acc].amount += Number(t.amount) || 0;
-      map[acc].count += 1;
-      map[acc].transactions.push(t);
+      map[key].amount += Number(t.amount) || 0;
+      map[key].count += 1;
+      map[key].transactions.push(t);
     });
 
     const items = Object.values(map).sort((a, b) => b.amount - a.amount);
 
     return items.map((item, idx) => {
-      const matchAcc = (data.accounts || []).find(
-        (a) => a.name.toLowerCase() === item.label.toLowerCase()
-      );
+      const matchAcc = item.accountId
+        ? (data.accounts || []).find((a) => String(a.id) === String(item.accountId))
+        : null;
       const brand = matchAcc ? getAccountBrandInfo(matchAcc) : null;
       const color = brand?.color || matchAcc?.color || COLOR_PALETTE[idx % COLOR_PALETTE.length];
       const monogram = (brand?.shortCode || item.label.slice(0, 3)).slice(0, 4).toUpperCase();
@@ -1108,7 +1110,7 @@ export const FinanceReportView = ({ onEditTransaction }) => {
                               {tx.merchant && tx.merchant !== '-' ? tx.merchant : tx.category || 'Transaksi'}
                             </div>
                             <div className="fn-breakdown-meta">
-                              {dateDisplay} · {tx.accountName || 'Tunai'}
+                              {dateDisplay} · {getAccountDisplayName(data.accounts, tx.accountId, tx.accountName || 'Tunai')}
                               {tx.note ? ` · ${tx.note}` : ''}
                             </div>
                           </div>

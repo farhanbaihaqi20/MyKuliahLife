@@ -140,8 +140,8 @@ export const buildMigrationPayloads = (userId, guestData) => {
   const profilePayload = {
     id: userId,
     full_name: clipStr(data.profile?.fullName, 150, 'Mahasiswa'),
-    university: clipStr(data.profile?.university, 200, 'Universitas'),
-    major: clipStr(data.profile?.major, 200, 'Program Studi'),
+    university: clipStr(data.profile?.university, 200, ''),
+    major: clipStr(data.profile?.major, 200, ''),
     active_semester: activeSemester,
     unlocked_semesters: unlockedSemesters,
     target_gpa: targetGpa,
@@ -151,16 +151,36 @@ export const buildMigrationPayloads = (userId, guestData) => {
     updated_at: new Date().toISOString()
   };
 
-  // Wave 1: Accounts
+  // Wave 1: Accounts (reject duplicate wallet names; track unambiguous name -> id map)
   const accountIdSet = new Set();
-  const accountIdByName = new Map();
-  const accounts = (Array.isArray(data.accounts) ? data.accounts : [])
-    .filter((a) => a && typeof a === 'object' && clipStr(a.name, 100))
+  const accountNameCounts = new Map();
+  const duplicateAccountNames = [];
+  const rawValidAccounts = (Array.isArray(data.accounts) ? data.accounts : [])
+    .filter((a) => a && typeof a === 'object' && clipStr(a.name, 100));
+
+  for (const a of rawValidAccounts) {
+    const norm = clipStr(a.name, 100, 'Dompet').trim().toLowerCase();
+    accountNameCounts.set(norm, (accountNameCounts.get(norm) || 0) + 1);
+  }
+  for (const [norm, count] of accountNameCounts.entries()) {
+    if (count > 1) duplicateAccountNames.push(norm);
+  }
+
+  const accountIdByUniqueName = new Map();
+  const seenAccountNorms = new Set();
+  const accounts = rawValidAccounts
     .map((a) => {
       const id = normalizeId(a.id);
-      const name = clipStr(a.name, 100, 'Dompet');
+      const name = clipStr(a.name, 100, 'Dompet').trim();
+      const norm = name.toLowerCase();
+      if (seenAccountNorms.has(norm)) {
+        return null;
+      }
+      seenAccountNorms.add(norm);
       accountIdSet.add(id);
-      accountIdByName.set(name.toLowerCase(), id);
+      if (accountNameCounts.get(norm) === 1) {
+        accountIdByUniqueName.set(norm, id);
+      }
       return {
         id,
         user_id: userId,
@@ -171,9 +191,18 @@ export const buildMigrationPayloads = (userId, guestData) => {
         color: safeColor(a.color, '#1665D8'),
         is_primary: Boolean(a.isPrimary),
         account_number: clipStr(a.accountNumber, 80, '') || null,
-        notes: clipStr(a.notes, 500, '') || null
+        notes: clipStr(a.notes, 500, '') || null,
+        archived_at: a.archivedAt || a.archived_at || null
       };
-    });
+    })
+    .filter(Boolean);
+
+  const resolveUniqueAccountId = (rawId, rawName) => {
+    const byId = resolveExistingId(rawId, accountIdSet);
+    if (byId) return byId;
+    if (!rawName) return null;
+    return accountIdByUniqueName.get(String(rawName).trim().toLowerCase()) || null;
+  };
 
   // Wave 1: Courses
   const courseIdSet = new Set();
@@ -223,6 +252,7 @@ export const buildMigrationPayloads = (userId, guestData) => {
         description: clipStr(d.description, 500, ''),
         total_amount: totalAmount,
         remaining_amount: remainingAmount,
+        account_id: resolveUniqueAccountId(d.accountId || d.account_id, d.accountName),
         account_name: clipStr(d.accountName, 100, '') || null,
         created_date: safeDate(d.createdDate, today),
         due_date: safeDate(d.dueDate, null),
@@ -276,15 +306,18 @@ export const buildMigrationPayloads = (userId, guestData) => {
       const id = normalizeId(tx.id);
       txIdSet.add(id);
       const accountName = clipStr(tx.accountName, 100, '') || null;
-      const resolvedAccountId =
-        resolveExistingId(tx.accountId, accountIdSet) ||
-        (accountName ? accountIdByName.get(accountName.toLowerCase()) || null : null);
+      const toAccountName = tx.type === 'transfer' ? (clipStr(tx.toAccountName || tx.to_account_name, 100, '') || null) : null;
+      const resolvedAccountId = resolveUniqueAccountId(tx.accountId || tx.account_id, accountName);
+      const resolvedToAccountId = tx.type === 'transfer'
+        ? resolveUniqueAccountId(tx.toAccountId || tx.to_account_id, toAccountName)
+        : null;
       return {
         id,
         user_id: userId,
         account_id: resolvedAccountId,
+        to_account_id: resolvedToAccountId,
         account_name: accountName,
-        to_account_name: clipStr(tx.toAccountName || tx.to_account_name, 100, '') || null,
+        to_account_name: toAccountName,
         type: VALID_TX_TYPES.has(tx.type) ? tx.type : 'expense',
         amount: Math.max(0, safeNum(tx.amount, 0)),
         category: clipStr(tx.category, 100, 'Lainnya'),
@@ -307,6 +340,7 @@ export const buildMigrationPayloads = (userId, guestData) => {
     diagnosis: clipStr(v.diagnosis, 500, ''),
     notes: clipStr(v.notes, 1000, ''),
     cost: Math.max(0, safeNum(v.cost, 0)),
+    account_id: resolveUniqueAccountId(v.accountId || v.account_id, v.accountName),
     account_name: clipStr(v.accountName, 100, '') || null,
     transaction_id: resolveExistingId(v.transactionId, txIdSet),
     next_visit_date: safeDate(v.nextVisitDate, null)
@@ -391,6 +425,7 @@ export const buildMigrationPayloads = (userId, guestData) => {
       dose_logs: Array.isArray(m.doseLogs) ? m.doseLogs : [],
       doctor_visit_id: resolveExistingId(m.doctorVisitId, visitIdSet),
       cost: Math.max(0, safeNum(m.cost, 0)),
+      account_id: resolveUniqueAccountId(m.accountId || m.account_id, m.accountName),
       account_name: clipStr(m.accountName, 100, '') || null,
       transaction_id: resolveExistingId(m.transactionId, txIdSet)
     }));
@@ -428,6 +463,7 @@ export const buildMigrationPayloads = (userId, guestData) => {
       odometer: clampNum(f.odometer, 0, 9999999, null),
       tank_level: clampNum(f.tankLevel, 0, 100, 100),
       note: clipStr(f.note, 500, ''),
+      account_id: resolveUniqueAccountId(f.accountId || f.account_id, f.accountName),
       account_name: clipStr(f.accountName, 100, '') || null,
       transaction_id: resolveExistingId(f.transactionId, txIdSet)
     }));
@@ -470,6 +506,7 @@ export const buildMigrationPayloads = (userId, guestData) => {
       workshop_name: clipStr(l.workshopName, 150, ''),
       oil_brand: clipStr(l.oilBrand, 120, ''),
       note: clipStr(l.note, 500, ''),
+      account_id: resolveUniqueAccountId(l.accountId || l.account_id, l.accountName),
       account_name: clipStr(l.accountName, 100, '') || null,
       transaction_id: resolveExistingId(l.transactionId, txIdSet)
     }));
@@ -508,6 +545,7 @@ export const buildMigrationPayloads = (userId, guestData) => {
   return {
     profilePayload,
     accounts,
+    duplicateAccountNames,
     courses,
     debts,
     bills,
@@ -615,15 +653,23 @@ export const migrateGuestDataToCloud = async (userId, guestData, { onProgress, l
   const errors = [];
   const p = buildMigrationPayloads(userId, guestData);
 
+  if (p.duplicateAccountNames && p.duplicateAccountNames.length > 0) {
+    return {
+      success: false,
+      error: `Ditemukan nama dompet duplikat (${p.duplicateAccountNames.join(', ')}). Ganti nama dompet agar unik terlebih dahulu sebelum migrasi ke cloud.`,
+      errors: [{ table: 'accounts', message: 'Duplicate account names detected' }]
+    };
+  }
+
   // Wave 1: Root entities
   report('Menyiapkan profil, dompet, dan mata kuliah...');
   const profRes = await upsertChunked('profiles', [p.profilePayload], 'id');
   if (!profRes.ok) errors.push({ table: 'profiles', message: profRes.error });
 
   const wave1 = [
-    ['accounts', p.accounts, 'id', {}],
+    ['accounts', p.accounts, 'id', { stripColumnsOnSchemaErr: ['archived_at'] }],
     ['courses', p.courses, 'id', {}],
-    ['debts', p.debts, 'id', { optional: true }],
+    ['debts', p.debts, 'id', { optional: true, stripColumnsOnSchemaErr: ['account_id'] }],
     ['bills', p.bills, 'id', {}],
     ['savings_targets', p.savingsTargets, 'id', {}]
   ];
@@ -637,7 +683,7 @@ export const migrateGuestDataToCloud = async (userId, guestData, { onProgress, l
   // Wave 2: Transactions & Course children
   report('Memindahkan transaksi, tugas, catatan, dan presensi...');
   const txRes = await upsertChunked('transactions', p.transactions, 'id', {
-    stripColumnsOnSchemaErr: ['to_account_name']
+    stripColumnsOnSchemaErr: ['to_account_id', 'to_account_name']
   });
   if (!txRes.ok) errors.push({ table: 'transactions', message: txRes.error });
 
@@ -645,7 +691,7 @@ export const migrateGuestDataToCloud = async (userId, guestData, { onProgress, l
     ['assignments', p.assignments, 'id', {}],
     ['course_notes', p.courseNotes, 'id', {}],
     ['attendance', p.attendance, 'user_id,course_id,meeting_number', {}],
-    ['doctor_visits', p.doctorVisits, 'id', { optional: true }]
+    ['doctor_visits', p.doctorVisits, 'id', { optional: true, stripColumnsOnSchemaErr: ['account_id'] }]
   ];
 
   for (const [table, rows, conflict, opts] of wave2) {
@@ -655,7 +701,10 @@ export const migrateGuestDataToCloud = async (userId, guestData, { onProgress, l
   }
 
   if (p.medications.length > 0) {
-    const medRes = await upsertChunked('medications', p.medications, 'id', { optional: true });
+    const medRes = await upsertChunked('medications', p.medications, 'id', {
+      optional: true,
+      stripColumnsOnSchemaErr: ['account_id']
+    });
     if (!medRes.ok) errors.push({ table: 'medications', message: medRes.error });
   }
 
@@ -669,7 +718,7 @@ export const migrateGuestDataToCloud = async (userId, guestData, { onProgress, l
   if (p.fuelLogs.length > 0) {
     const flRes = await upsertChunked('fuel_logs', p.fuelLogs, 'id', {
       optional: true,
-      stripColumnsOnSchemaErr: ['transaction_id', 'account_name']
+      stripColumnsOnSchemaErr: ['transaction_id', 'account_id', 'account_name']
     });
     if (!flRes.ok) errors.push({ table: 'fuel_logs', message: flRes.error });
   }
@@ -682,7 +731,10 @@ export const migrateGuestDataToCloud = async (userId, guestData, { onProgress, l
   }
 
   if (p.maintenanceLogs.length > 0) {
-    const mlRes = await upsertChunked('maintenance_logs', p.maintenanceLogs, 'id', { optional: true });
+    const mlRes = await upsertChunked('maintenance_logs', p.maintenanceLogs, 'id', {
+      optional: true,
+      stripColumnsOnSchemaErr: ['account_id']
+    });
     if (!mlRes.ok) errors.push({ table: 'maintenance_logs', message: mlRes.error });
   }
 

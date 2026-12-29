@@ -3,12 +3,14 @@ import { X, RefreshCw, AlertCircle } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useApp } from '../../context/AppContext';
 import { formatRupiahNumber, parseRupiahNumber, getLocalDateString } from '../../utils/formatters';
+import { getActiveAccounts } from '../../utils/financeLedger';
 
 export const DebtPaymentModal = ({ isOpen, onClose, debt, onSuccess }) => {
   const { data, recordDebtPayment } = useApp();
+  const activeAccounts = getActiveAccounts(data.accounts || []);
 
   const [amountStr, setAmountStr] = useState('');
-  const [accountName, setAccountName] = useState('');
+  const [accountId, setAccountId] = useState('');
   const [paymentDate, setPaymentDate] = useState('');
   const [note, setNote] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -16,11 +18,13 @@ export const DebtPaymentModal = ({ isOpen, onClose, debt, onSuccess }) => {
 
   useEffect(() => {
     if (debt) {
+      const active = getActiveAccounts(data.accounts || []);
       setAmountStr(formatRupiahNumber(debt.remainingAmount || 0));
-      setAccountName(
-        debt.accountName ||
-          data.accounts?.find((a) => a.isPrimary)?.name ||
-          data.accounts?.[0]?.name ||
+      const matched = active.find((a) => String(a.id) === String(debt.accountId || ''));
+      setAccountId(
+        matched?.id ||
+          active.find((a) => a.isPrimary)?.id ||
+          active[0]?.id ||
           ''
       );
       setPaymentDate(getLocalDateString());
@@ -64,8 +68,9 @@ export const DebtPaymentModal = ({ isOpen, onClose, debt, onSuccess }) => {
       return;
     }
 
-    if (!accountName) {
-      setErrorMsg('Pilih akun dompet atau rekening.');
+    const selectedAcc = activeAccounts.find((a) => String(a.id) === String(accountId)) || null;
+    if (!selectedAcc) {
+      setErrorMsg('Pilih akun dompet atau rekening aktif.');
       return;
     }
 
@@ -76,7 +81,8 @@ export const DebtPaymentModal = ({ isOpen, onClose, debt, onSuccess }) => {
       await recordDebtPayment(debt.id, {
         amount: numericAmount,
         date: paymentDate || getLocalDateString(),
-        accountName,
+        accountId: selectedAcc.id,
+        accountName: selectedAcc.name,
         note: note.trim()
       });
 
@@ -92,7 +98,7 @@ export const DebtPaymentModal = ({ isOpen, onClose, debt, onSuccess }) => {
       if (onSuccess) {
         onSuccess(
           isFull
-            ? `Catatan ${debt.personName} telah lunas dan saldo ${accountName} diperbarui.`
+            ? `Catatan ${debt.personName} telah lunas dan saldo ${selectedAcc.name} diperbarui.`
             : `Pembayaran Rp ${formatRupiahNumber(numericAmount)} untuk ${debt.personName} berhasil dicatat.`
         );
       }
@@ -199,12 +205,12 @@ export const DebtPaymentModal = ({ isOpen, onClose, debt, onSuccess }) => {
             </label>
             <select
               className="debt-select"
-              value={accountName}
-              onChange={(e) => setAccountName(e.target.value)}
+              value={accountId}
+              onChange={(e) => setAccountId(e.target.value)}
               disabled={isSubmitting}
             >
-              {data.accounts?.map((acc) => (
-                <option key={acc.id} value={acc.name}>
+              {activeAccounts.map((acc) => (
+                <option key={acc.id} value={acc.id}>
                   {acc.name} (Rp {formatRupiahNumber(acc.balance)})
                 </option>
               ))}

@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { X, Sparkles, Wallet, ChevronRight, Layers } from 'lucide-react';
 import { AccountDetailModal } from './AccountDetailModal';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { getActiveAccounts, isAccountArchived } from '../../utils/financeLedger';
 
 export const AccumulativeBalanceModal = ({ isOpen, onClose }) => {
   const {
@@ -10,6 +11,7 @@ export const AccumulativeBalanceModal = ({ isOpen, onClose }) => {
     totalBalance,
     isBalanceVisible,
     navigateTo,
+    archiveAccount,
     deleteAccount,
     setQuickAddType,
     setIsQuickAddOpen
@@ -210,15 +212,29 @@ export const AccumulativeBalanceModal = ({ isOpen, onClose }) => {
           navigateTo('finance', 'accounts');
         }}
         onDelete={(accId, accName) => {
-          if (data.accounts.length <= 1) {
+          const targetAcc = (data.accounts || []).find((a) => String(a.id) === String(accId));
+          const activeCount = getActiveAccounts(data.accounts || []).length;
+          if (targetAcc && !isAccountArchived(targetAcc) && activeCount <= 1) {
             alert('Kamu harus memiliki minimal satu dompet aktif!');
             return;
           }
           setConfirmState({
             title: 'Hapus Dompet?',
-            description: `Dompet "${accName}" akan dihapus dari daftar akun Anda.`,
+            description: `Dompet "${accName}" akan dihapus jika tidak memiliki riwayat transaksi. Jika masih ada transaksi, Anda akan ditawarkan opsi Arsipkan.`,
             onConfirm: () => {
-              deleteAccount(accId);
+              const res = deleteAccount(accId);
+              if (res && res.success === false && res.reason === 'has_transactions') {
+                setConfirmState({
+                  title: 'Tidak Bisa Dihapus Permanen',
+                  description: `${res.error} Apakah Anda ingin mengarsipkan "${accName}" sekarang?`,
+                  onConfirm: () => {
+                    archiveAccount(accId);
+                    setSelectedAccountForDetail(null);
+                    setConfirmState(null);
+                  }
+                });
+                return;
+              }
               setSelectedAccountForDetail(null);
               setConfirmState(null);
             }

@@ -1025,6 +1025,13 @@ select,
   align-items: center;
   justify-content: center;
   position: relative;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #F1F5F9 25%, #E2E8F0 50%, #F1F5F9 75%);
+  background-size: 200% 100%;
+}
+
+.action-icon-box:has(img) {
+  background: #F1F5F9;
 }
 
 .action-icon-img {
@@ -1810,7 +1817,11 @@ select,
   font-weight: 700;
   color: var(--text-secondary);
   white-space: nowrap;
-  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 155px;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .transaction-right {

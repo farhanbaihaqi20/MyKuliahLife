@@ -3,6 +3,12 @@ import { useApp } from '../../context/AppContext';
 import { maskMoney } from '../../utils/formatters';
 import { getAccountBrandInfo } from '../../utils/accountBrand';
 import {
+  txInvolvesAccount,
+  isTransferFromAccount,
+  isTransferToAccount,
+  getAccountDisplayName
+} from '../../utils/financeLedger';
+import {
   X,
   Copy,
   Check,
@@ -48,37 +54,33 @@ export const AccountDetailModal = ({
 
   const accountTransactions = useMemo(() => {
     if (!account) return [];
-    const txs = (data?.transactions || []).filter(
-      (t) => t.accountName === account.name || (t.type === 'transfer' && t.toAccountName === account.name)
-    );
+    const txs = (data?.transactions || []).filter((t) => txInvolvesAccount(t, account.id));
     if (txFilter === 'all') return txs;
     if (txFilter === 'expense') {
       return txs.filter(
         (t) =>
           t.type === 'expense' ||
           t.type === 'debt_out' ||
-          (t.type === 'transfer' && t.accountName === account.name)
+          isTransferFromAccount(t, account.id)
       );
     }
     return txs.filter(
       (t) =>
         t.type === 'income' ||
         t.type === 'debt_in' ||
-        (t.type === 'transfer' && t.toAccountName === account.name)
+        isTransferToAccount(t, account.id)
     );
-  }, [data?.transactions, account?.name, txFilter]);
+  }, [data?.transactions, account?.id, txFilter]);
 
   const stats = useMemo(() => {
     if (!account) return { totalIncome: 0, totalExpense: 0, netFlow: 0, portfolioPct: 0 };
-    const allAccountTxs = (data?.transactions || []).filter(
-      (t) => t.accountName === account.name || (t.type === 'transfer' && t.toAccountName === account.name)
-    );
+    const allAccountTxs = (data?.transactions || []).filter((t) => txInvolvesAccount(t, account.id));
     const totalIncome = allAccountTxs
       .filter(
         (t) =>
           t.type === 'income' ||
           t.type === 'debt_in' ||
-          (t.type === 'transfer' && t.toAccountName === account.name)
+          isTransferToAccount(t, account.id)
       )
       .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
 
@@ -87,7 +89,7 @@ export const AccountDetailModal = ({
         (t) =>
           t.type === 'expense' ||
           t.type === 'debt_out' ||
-          (t.type === 'transfer' && t.accountName === account.name)
+          isTransferFromAccount(t, account.id)
       )
       .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
 
@@ -98,7 +100,7 @@ export const AccountDetailModal = ({
         : 0;
 
     return { totalIncome, totalExpense, netFlow, portfolioPct };
-  }, [data?.transactions, account?.name, account?.balance, totalBalance]);
+  }, [data?.transactions, account?.id, account?.balance, totalBalance]);
 
   if (!isOpen || !account) return null;
 
@@ -410,21 +412,23 @@ export const AccountDetailModal = ({
                   const isOutgoing =
                     tx.type === 'expense' ||
                     tx.type === 'debt_out' ||
-                    (tx.type === 'transfer' && tx.accountName === account.name);
+                    isTransferFromAccount(tx, account.id);
                   const isIncoming =
                     tx.type === 'income' ||
                     tx.type === 'debt_in' ||
-                    (tx.type === 'transfer' && tx.toAccountName === account.name);
+                    isTransferToAccount(tx, account.id);
 
                   let txTitle = tx.merchant && tx.merchant !== '-' ? tx.merchant : tx.category || 'Transaksi';
                   let txSub = `${tx.date} · ${tx.category || (isOutgoing ? 'Pengeluaran' : 'Pemasukan')}`;
 
                   if (tx.type === 'transfer') {
-                    if (tx.accountName === account.name) {
-                      txTitle = `Transfer ke ${tx.toAccountName || 'Dompet Lain'}`;
+                    const srcLabel = getAccountDisplayName(data?.accounts, tx.accountId, tx.accountName || 'Dompet Lain');
+                    const dstLabel = getAccountDisplayName(data?.accounts, tx.toAccountId, tx.toAccountName || 'Dompet Lain');
+                    if (isTransferFromAccount(tx, account.id)) {
+                      txTitle = `Transfer ke ${dstLabel}`;
                       txSub = `${tx.date}${tx.note ? ` · ${tx.note}` : ''}`;
                     } else {
-                      txTitle = `Transfer dari ${tx.accountName || 'Dompet Lain'}`;
+                      txTitle = `Transfer dari ${srcLabel}`;
                       txSub = `${tx.date}${tx.note ? ` · ${tx.note}` : ''}`;
                     }
                   }

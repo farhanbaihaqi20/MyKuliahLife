@@ -11,6 +11,7 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { getAccountDisplayName } from '../../utils/financeLedger';
 
 export const FuelHistoryList = ({ fuelLogs = [], onEditLog }) => {
   const { deleteFuelLog, data, findLinkedTransaction } = useApp();
@@ -137,7 +138,13 @@ export const FuelHistoryList = ({ fuelLogs = [], onEditLog }) => {
             {fuelLogs.map((log) => {
               const config = getFuelConfig(log.fuelType);
               const linkedTx = findLinkedTransaction(data?.transactions, log);
-              const accountUsed = log.accountName || linkedTx?.accountName;
+              const accountUsed = (log.accountId || linkedTx?.accountId || log.accountName || linkedTx?.accountName)
+            ? getAccountDisplayName(
+                data.accounts,
+                log.accountId || linkedTx?.accountId || null,
+                log.accountName || linkedTx?.accountName || ''
+              )
+            : '';
 
               return (
                 <div key={log.id} className="fuel-minimal-card fn-fuel-log-card">
@@ -321,7 +328,7 @@ export const FuelHistoryList = ({ fuelLogs = [], onEditLog }) => {
                     <strong>Hapus Transaksi &amp; Kembalikan Saldo</strong>
                     <span>
                       {alsoDeleteTx
-                        ? `Hapus pengeluaran terkait & kembalikan saldo ke ${deletingTarget.linkedTx.accountName}`
+                        ? `Hapus pengeluaran terkait & kembalikan saldo ke ${getAccountDisplayName(data.accounts, deletingTarget.linkedTx.accountId, deletingTarget.linkedTx.accountName)}`
                         : 'Hanya hapus catatan BBM; transaksi di Riwayat tetap disimpan'}
                     </span>
                   </div>

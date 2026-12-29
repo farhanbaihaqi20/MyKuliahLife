@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { maskMoney } from '../../utils/formatters';
+import { getAccountDisplayName } from '../../utils/financeLedger';
 import { MascotEmptyState } from '../common/MascotEmptyState';
 import DebtFormModal from './DebtFormModal';
 import DebtPaymentModal from './DebtPaymentModal';
@@ -130,7 +131,8 @@ export const DebtDashboard = ({ onBack }) => {
         const query = searchQuery.toLowerCase();
         const nameMatch = d.personName?.toLowerCase().includes(query);
         const descMatch = d.description?.toLowerCase().includes(query);
-        const accMatch = d.accountName?.toLowerCase().includes(query);
+        const accLabel = getAccountDisplayName(data?.accounts, d.accountId, d.accountName || '', { includeArchivedTag: false });
+      const accMatch = accLabel.toLowerCase().includes(query);
         return nameMatch || descMatch || accMatch;
       }
 
@@ -459,7 +461,7 @@ export const DebtDashboard = ({ onBack }) => {
                       <div className="dt-meta-line">
                         <span className="dt-meta-wallet">
                           <Wallet size={11} />
-                          <span>{debt.accountName || 'Dompet'}</span>
+                          <span>{getAccountDisplayName(data?.accounts, debt.accountId, debt.accountName || 'Dompet')}</span>
                         </span>
                         {debt.description && (
                           <>

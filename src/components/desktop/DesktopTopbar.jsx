@@ -49,7 +49,9 @@ export const DesktopTopbar = () => {
     isBalanceVisible,
     setIsBalanceVisible,
     setIsQuickAddOpen,
-    setQuickAddType
+    setQuickAddType,
+    isLocalAccount,
+    isDemoMode
   } = useApp();
 
   const breadcrumb = useMemo(() => {
@@ -82,7 +84,7 @@ export const DesktopTopbar = () => {
       case 'profile':
         return {
           section: 'Pengaturan',
-          title: 'Profil & Sinkronisasi Cloud'
+          title: isDemoMode || isLocalAccount ? 'Profil & Penyimpanan Lokal' : 'Profil & Sinkronisasi Cloud'
         };
       default:
         return {
@@ -90,7 +92,7 @@ export const DesktopTopbar = () => {
           title: 'Dashboard'
         };
     }
-  }, [activeTab, financeSubtab, academicTab, extrasSubtab, data.profile?.fullName]);
+  }, [activeTab, financeSubtab, academicTab, extrasSubtab, data.profile?.fullName, isLocalAccount, isDemoMode]);
 
   const formattedToday = useMemo(() => {
     return new Date().toLocaleDateString('id-ID', {

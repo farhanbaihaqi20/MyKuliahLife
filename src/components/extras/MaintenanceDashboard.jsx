@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { maskMoney } from '../../utils/formatters';
+import { getAccountDisplayName } from '../../utils/financeLedger';
 import { formatMaintenanceDate } from '../../utils/maintenanceHelpers';
 import { MascotEmptyState } from '../common/MascotEmptyState';
 import MaintenanceLogModal from './MaintenanceLogModal';
@@ -648,7 +649,7 @@ export const MaintenanceDashboard = ({ onBack }) => {
                             <span>·</span>
                             <span className="mt-history-wallet">
                               <Wallet size={11} />
-                              {log.accountName || 'Dompet'}
+                              {getAccountDisplayName(data.accounts, log.accountId, log.accountName || 'Dompet')}
                             </span>
                           </>
                         )}
@@ -772,7 +773,7 @@ export const MaintenanceDashboard = ({ onBack }) => {
                   />
                   <span>
                     Ikut hapus transaksi di Keuangan &amp; kembalikan saldo{' '}
-                    <strong>{deletingLog.accountName || 'Dompet'}</strong>
+                    <strong>{getAccountDisplayName(data.accounts, deletingLog.accountId, deletingLog.accountName || 'Dompet')}</strong>
                   </span>
                 </label>
               )}

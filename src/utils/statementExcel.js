@@ -425,16 +425,19 @@ export async function exportStatementExcel({
     const isTransfer = tx.type === 'transfer';
     const isIn = tx.delta > 0;
     const isOut = tx.delta < 0;
+    const srcLabel = tx.accountDisplayName || tx.accountName || '-';
+    const dstLabel = tx.toAccountDisplayName || tx.toAccountName || 'Akun Lain';
+    const isFromSelected = Boolean(selectedAccount && tx.accountId && String(tx.accountId) === String(selectedAccount.id));
     const title = isTransfer
       ? selectedAccount
-        ? tx.accountName === selectedAccount.name
-          ? `Transfer ke ${tx.toAccountName || 'Akun Lain'}`
-          : `Transfer dari ${tx.accountName || 'Akun Lain'}`
-        : `${tx.accountName || '-'} → ${tx.toAccountName || 'Akun Lain'}`
+        ? isFromSelected
+          ? `Transfer ke ${dstLabel}`
+          : `Transfer dari ${srcLabel}`
+        : `${srcLabel} → ${dstLabel}`
       : tx.merchant || tx.category || 'Transaksi';
-    const accountCol = isTransfer && tx.toAccountName
-      ? `${tx.accountName} → ${tx.toAccountName}`
-      : tx.accountName || '-';
+    const accountCol = isTransfer && (tx.toAccountId || tx.toAccountName)
+      ? `${srcLabel} → ${dstLabel}`
+      : srcLabel;
     const kindLabel = isIn ? 'Kredit' : isOut ? 'Debit' : 'Transfer';
     const zebra = idx % 2 === 1 ? 'FFF8FAFC' : 'FFFFFFFF';
 

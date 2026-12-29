@@ -23,6 +23,7 @@ import confetti from 'canvas-confetti';
 import mascotSafe from '../../assets/mascot/mascot-safe.png';
 import { getAccountTypeIcon } from '../../utils/accountBrand';
 import { OnboardingLiveStage, OnboardingMobileMiniPreview } from './OnboardingLiveStage';
+import { validateAccountName } from '../../utils/financeLedger';
 
 const POPULAR_ACCOUNTS = [
   { name: 'BCA', type: 'bank', icon: '🏦', color: '#0052CC' },
@@ -56,7 +57,7 @@ const STEP_META = [
 ];
 
 export const OnboardingModal = () => {
-  const { isOnboardingOpen, completeOnboarding, data, user } = useApp();
+  const { isOnboardingOpen, completeOnboarding, data, user, isLocalAccount } = useApp();
 
   const [step, setStep] = useState(0); // 0: Welcome, 1: Identity, 2: Budget, 3: Wallets, 4: Ready
   const [maxVisitedStep, setMaxVisitedStep] = useState(0);
@@ -207,7 +208,11 @@ export const OnboardingModal = () => {
 
   const handleAddCustomAccount = (e) => {
     if (e?.preventDefault) e.preventDefault();
-    if (!customAccName.trim()) return;
+    const check = validateAccountName(accounts, customAccName);
+    if (!check.valid) {
+      setInlineError(check.error);
+      return;
+    }
 
     const typeIcons = { bank: '🏦', ewallet: '📱', cash: '💵', other: '💳' };
     const typeColors = { bank: '#1665D8', ewallet: '#00AED6', cash: '#10B981', other: '#8B5CF6' };
@@ -216,7 +221,7 @@ export const OnboardingModal = () => {
       ...accounts,
       {
         id: `acc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        name: customAccName.trim(),
+        name: check.normalizedName,
         type: customAccType,
         balance: parseRupiahNumber(customAccBal) || 0,
         isPrimary: accounts.length === 0,
@@ -264,8 +269,8 @@ export const OnboardingModal = () => {
       await completeOnboarding({
         profile: {
           fullName: fullName.trim() || 'Mahasiswa',
-          university: useDefaults ? 'Universitas' : (university.trim() || 'Universitas'),
-          major: useDefaults ? 'Program Studi' : (major.trim() || 'Program Studi'),
+          university: useDefaults ? '' : university.trim(),
+          major: useDefaults ? '' : major.trim(),
           semester: chosenSem,
           targetGpa: useDefaults ? 3.80 : (Number(targetGpa) || 3.80),
           primaryFocus
@@ -283,7 +288,11 @@ export const OnboardingModal = () => {
       }
     } catch (err) {
       console.error('Onboarding completion error:', err);
-      setInlineError('Sinkronisasi cloud sedang sibuk, namun profilmu aman dicadangkan secara lokal. Klik lagi untuk masuk.');
+      setInlineError(
+        isLocalAccount
+          ? 'Tersimpan di perangkat ini, belum tersinkron ke cloud. Klik lagi untuk masuk.'
+          : 'Sinkronisasi cloud sedang sibuk, namun profilmu aman dicadangkan secara lokal. Klik lagi untuk masuk.'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -384,7 +393,11 @@ export const OnboardingModal = () => {
                 </div>
 
                 <p className="ob-subheading">
-                  Satu ruang kerja cerdas untuk mengatur <strong>keuangan bulanan</strong>, <strong>jadwal & IPK kuliah</strong>, hingga <strong>kesehatan harianmu di SehatKu</strong> — tersinkron rapi di HP & Desktop.
+                  {isLocalAccount ? (
+                    <>Satu ruang kerja cerdas untuk mengatur <strong>keuangan bulanan</strong>, <strong>jadwal &amp; IPK kuliah</strong>, hingga <strong>kesehatan harianmu di SehatKu</strong> — tersimpan di perangkat ini, belum tersinkron ke cloud.</>
+                  ) : (
+                    <>Satu ruang kerja cerdas untuk mengatur <strong>keuangan bulanan</strong>, <strong>jadwal &amp; IPK kuliah</strong>, hingga <strong>kesehatan harianmu di SehatKu</strong> — tersinkron rapi di HP &amp; Desktop.</>
+                  )}
                 </p>
 
                 <div className="ob-meta-strip">
@@ -870,7 +883,7 @@ export const OnboardingModal = () => {
                         {fullName.trim() || 'Mahasiswa'} · Semester {semester}
                       </div>
                       <div style={{ fontSize: 12, color: '#475569' }}>
-                        {university.trim() || 'Universitas'} · {major.trim() || 'Program Studi'} · Target IPK {Number(targetGpa).toFixed(2)}
+                        {[university.trim(), major.trim()].filter(Boolean).join(' · ') || 'Profil kampus dapat dilengkapi nanti'} · Target IPK {Number(targetGpa).toFixed(2)}
                       </div>
                     </div>
                     <button type="button" className="ob-edit-link" onClick={() => goToStep(1)}>Ubah</button>

@@ -9,6 +9,7 @@ import {
 import { supabase, isSupabaseConfigured } from './supabase';
 import { profileService, dataSyncService, cloudService } from './supabaseService';
 import { getLocalDateString } from '../utils/formatters';
+import { backfillLocalAccountIds } from '../utils/financeLedger';
 
 const BASE_STORAGE_KEY = 'mykuliahlife_app_data';
 const LEGACY_STORAGE_KEY = 'myuang_app_data';
@@ -281,7 +282,7 @@ export const loadLocalData = (userId = null) => {
         parsed.accounts = CLEAN_DATA.accounts;
       }
 
-      return {
+      const hydrated = {
         ...CLEAN_DATA,
         ...parsed,
         accounts: Array.isArray(parsed.accounts) ? parsed.accounts : CLEAN_DATA.accounts,
@@ -319,6 +320,7 @@ export const loadLocalData = (userId = null) => {
           ...(typeof parsed.profile === 'object' && parsed.profile !== null ? parsed.profile : {})
         }
       };
+      return backfillLocalAccountIds(hydrated);
     }
   } catch (e) {
     console.error('Error loading local storage data:', e);
@@ -334,17 +336,38 @@ export const setGuestWriteLock = (locked) => {
 
 export const isGuestWriteLocked = () => guestWriteLocked;
 
+let storageErrorListener = null;
+
+export const registerStorageErrorListener = (fn) => {
+  storageErrorListener = typeof fn === 'function' ? fn : null;
+};
+
 export const saveLocalData = (data, userId = null) => {
   try {
     // Protect saved local guest account from being overwritten by Demo Mode or unauthenticated AuthView state
-    if (!userId && guestWriteLocked) return;
-    if (!userId && isDemoSnapshot(data)) return;
+    if (!userId && guestWriteLocked) return { ok: true, skipped: true };
+    if (!userId && isDemoSnapshot(data)) return { ok: true, skipped: true };
     const key = getStorageKey(userId);
     localStorage.setItem(key, JSON.stringify(data));
     const legacyKey = getLegacyStorageKey(userId);
     localStorage.removeItem(legacyKey);
+    return { ok: true };
   } catch (e) {
+    const isQuota = Boolean(
+      e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014)
+    );
+    const errorMsg = isQuota
+      ? 'Penyimpanan perangkat penuh. Data terbaru gagal disimpan secara lokal — hapus data tidak perlu atau ekspor cadangan.'
+      : 'Data gagal disimpan ke penyimpanan lokal browser.';
     console.error('Error saving local storage data:', e);
+    if (storageErrorListener) {
+      try {
+        storageErrorListener({ isQuota, message: errorMsg, rawError: e });
+      } catch {
+        // ignore listener errors
+      }
+    }
+    return { ok: false, isQuota, error: errorMsg };
   }
 };
 

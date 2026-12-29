@@ -41,7 +41,11 @@ export const Header = () => {
     setIsCycleModalOpen,
     activeSemester,
     localAvatar,
-    saveLocalAvatar
+    saveLocalAvatar,
+    isLocalAccount,
+    isDemoMode,
+    pendingSyncCount,
+    retryPendingSync
   } = useApp();
 
   // Header Tab: 'cycle' = Arus Kas Periode (Kas Harian & Siklus), 'total' = Kotak Total Saldo Akumulatif
@@ -254,14 +258,32 @@ export const Header = () => {
             style={{ cursor: 'pointer' }}
             title="Klik untuk rincian semua dompet"
           >
-            {syncStatus.mode === 'online' ? (
+            {syncStatus.mode === 'online' && !isLocalAccount && !isDemoMode ? (
               <Cloud size={12} style={{ opacity: 0.85, flexShrink: 0 }} />
             ) : (
               <CloudOff size={12} style={{ opacity: 0.85, flexShrink: 0 }} />
             )}
-            <span>{data.accounts.length} Dompet Aktif</span>
+            <span>{data.accounts.length} Dompet</span>
             <span>•</span>
-            <span>{syncStatus.mode === 'online' ? 'Tersinkron Cloud' : 'Mode Offline'}</span>
+            <span
+              title={
+                isDemoMode
+                  ? 'Mode Demo — data simulasi tidak disimpan'
+                  : isLocalAccount
+                  ? 'Tersimpan di perangkat ini, belum tersinkron ke cloud'
+                  : syncStatus.message
+              }
+            >
+              {isDemoMode
+                ? 'Mode Demo'
+                : isLocalAccount
+                ? 'Tersimpan di perangkat ini, belum tersinkron ke cloud'
+                : syncStatus.mode === 'pending'
+                ? `${pendingSyncCount} menunggu sync`
+                : syncStatus.mode === 'online'
+                ? 'Tersinkron Cloud'
+                : 'Mode Offline'}
+            </span>
           </div>
 
           {/* Account Summary Pills with Clean Modern Actions */}

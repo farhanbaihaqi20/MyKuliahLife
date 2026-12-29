@@ -4,6 +4,11 @@ import { useApp } from '../../context/AppContext';
 import { formatRupiahNumber, parseRupiahNumber, getLocalDateString } from '../../utils/formatters';
 import { DEFAULT_BUDGET_CATEGORIES } from '../../constants/initialData';
 import { CategoryIcon } from '../common/CategoryIcon';
+import {
+  getSelectableAccounts,
+  isAccountArchived,
+  isTransactionAmbiguous
+} from '../../utils/financeLedger';
 
 const INCOME_CATEGORIES = [
   { name: 'Kiriman Ortu', icon: '💰' },
@@ -19,8 +24,8 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
   const [type, setType] = useState('expense');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('');
-  const [accountName, setAccountName] = useState('');
-  const [toAccountName, setToAccountName] = useState('');
+  const [accountId, setAccountId] = useState('');
+  const [toAccountId, setToAccountId] = useState('');
   const [merchant, setMerchant] = useState('');
   const [note, setNote] = useState('');
   const [date, setDate] = useState('');
@@ -53,19 +58,35 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
     return list;
   }, [data.budget?.categories, transaction]);
 
+  const isAmbiguousLegacy = Boolean(transaction && isTransactionAmbiguous(transaction));
+
+  const selectableFromAccounts = useMemo(
+    () => getSelectableAccounts(data.accounts || [], transaction?.accountId || null),
+    [data.accounts, transaction?.accountId]
+  );
+
+  const selectableToAccounts = useMemo(
+    () => getSelectableAccounts(data.accounts || [], transaction?.toAccountId || null),
+    [data.accounts, transaction?.toAccountId]
+  );
+
   useEffect(() => {
     if (isOpen && transaction) {
       setType(transaction.type || 'expense');
       setAmount(transaction.amount ? formatRupiahNumber(transaction.amount) : '');
       setCategory(transaction.category || 'Makanan & minuman');
-      const fromAcc = transaction.accountName || (data.accounts[0]?.name || 'Tunai');
-      setAccountName(fromAcc);
-      const fallbackTo = (data.accounts || []).find(a => a.name !== fromAcc)?.name || '';
-      setToAccountName(transaction.toAccountName || fallbackTo);
+      const allAccs = data.accounts || [];
+      const fromAcc = allAccs.find((a) => String(a.id) === String(transaction.accountId || '')) || null;
+      const fromId = fromAcc?.id || selectableFromAccounts[0]?.id || '';
+      setAccountId(fromId);
+      const toAcc = allAccs.find((a) => String(a.id) === String(transaction.toAccountId || '')) || null;
+      const fallbackToId = selectableToAccounts.find((a) => String(a.id) !== String(fromId))?.id || '';
+      setToAccountId(toAcc?.id || fallbackToId);
       setMerchant(transaction.merchant === '-' ? '' : (transaction.merchant || ''));
       setNote(transaction.note || '');
       setDate(transaction.date || getLocalDateString());
       setIcon(transaction.icon || '💸');
+      setFormError('');
       setIsSubmitting(false);
     }
   }, [isOpen, transaction?.id]);
@@ -101,16 +122,29 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
     setFormError('');
     if (!rawAmount || rawAmount <= 0 || isSubmitting) return;
 
+    if (isAmbiguousLegacy) {
+      setFormError('Transaksi lama ini belum memiliki ID dompet yang pasti. Pilih dompetnya terlebih dahulu di daftar peringatan dompet sebelum mengubah transaksi.');
+      return;
+    }
+
+    const fromAccObj = (data.accounts || []).find((a) => String(a.id) === String(accountId));
+    const toAccObj = type === 'transfer' ? (data.accounts || []).find((a) => String(a.id) === String(toAccountId)) : null;
+
+    if (!fromAccObj) {
+      setFormError('Pilih akun / dompet sumber.');
+      return;
+    }
+
     if (type === 'transfer') {
-      if (!data.accounts || data.accounts.length < 2) {
+      if (selectableToAccounts.length < 2) {
         setFormError('Kamu perlu minimal 2 akun/dompet aktif untuk transfer saldo.');
         return;
       }
-      if (!toAccountName) {
+      if (!toAccObj) {
         setFormError('Pilih akun / dompet tujuan transfer.');
         return;
       }
-      if (accountName === toAccountName) {
+      if (String(fromAccObj.id) === String(toAccObj.id)) {
         setFormError('Akun sumber (asal) dan akun tujuan tidak boleh sama.');
         return;
       }
@@ -122,9 +156,11 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
         type,
         amount: rawAmount,
         category: type === 'transfer' ? 'Transfer Antar Akun' : category,
-        accountName,
-        toAccountName: type === 'transfer' ? toAccountName : null,
-        merchant: type === 'transfer' ? (merchant.trim() || `Transfer ke ${toAccountName}`) : (merchant.trim() || '-'),
+        accountId: fromAccObj.id,
+        accountName: fromAccObj.name,
+        toAccountId: type === 'transfer' ? toAccObj.id : null,
+        toAccountName: type === 'transfer' ? toAccObj.name : null,
+        merchant: type === 'transfer' ? (merchant.trim() || `Transfer ke ${toAccObj.name}`) : (merchant.trim() || '-'),
         note: note.trim(),
         date,
         icon: type === 'transfer' ? '🔄' : icon
@@ -300,19 +336,19 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
               <label className="input-label">{type === 'transfer' ? 'Dari Akun' : 'Akun / Dompet'}</label>
               <select
                 className="input-field"
-                value={accountName}
+                value={accountId}
                 onChange={(e) => {
                   const newFrom = e.target.value;
-                  setAccountName(newFrom);
-                  if (toAccountName === newFrom) {
-                    const nextTo = (data.accounts || []).find(a => a.name !== newFrom)?.name || '';
-                    setToAccountName(nextTo);
+                  setAccountId(newFrom);
+                  if (String(toAccountId) === String(newFrom)) {
+                    const nextTo = selectableToAccounts.find(a => String(a.id) !== String(newFrom))?.id || '';
+                    setToAccountId(nextTo);
                   }
                 }}
               >
-                {data.accounts.map(acc => (
-                  <option key={acc.id} value={acc.name}>
-                    {acc.name}
+                {selectableFromAccounts.map(acc => (
+                  <option key={acc.id} value={acc.id}>
+                    {acc.name}{isAccountArchived(acc) ? ' (Diarsipkan)' : ''}
                   </option>
                 ))}
               </select>
@@ -323,12 +359,12 @@ export default function EditTransactionModal({ transaction, isOpen, onClose }) {
                 <label className="input-label">Ke Akun Tujuan</label>
                 <select
                   className="input-field"
-                  value={toAccountName}
-                  onChange={(e) => setToAccountName(e.target.value)}
+                  value={toAccountId}
+                  onChange={(e) => setToAccountId(e.target.value)}
                 >
-                  {data.accounts.filter(acc => acc.name !== accountName).map(acc => (
-                    <option key={acc.id} value={acc.name}>
-                      {acc.name}
+                  {selectableToAccounts.filter(acc => String(acc.id) !== String(accountId)).map(acc => (
+                    <option key={acc.id} value={acc.id}>
+                      {acc.name}{isAccountArchived(acc) ? ' (Diarsipkan)' : ''}
                     </option>
                   ))}
                 </select>

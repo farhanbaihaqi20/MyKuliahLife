@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { getAccountDisplayName } from '../utils/financeLedger';
 import { useApp } from '../context/AppContext';
 import { maskMoney, getRelativeDateInfo, getLocalDateString } from '../utils/formatters';
 import { SmartBudgetTipCard } from '../components/finance/SmartBudgetTipCard';
@@ -536,9 +537,9 @@ export const HomeView = () => {
                     </div>
                     <div className="transaction-subtitle">
                       <span className="account-badge-micro">
-                        {tx.type === 'transfer' && tx.toAccountName
-                          ? `${tx.accountName} ➔ ${tx.toAccountName}`
-                          : tx.accountName}
+                        {tx.type === 'transfer' && (tx.toAccountId || tx.toAccountName)
+                          ? `${getAccountDisplayName(data.accounts, tx.accountId, tx.accountName || '?')} ➔ ${getAccountDisplayName(data.accounts, tx.toAccountId, tx.toAccountName || '?')}`
+                          : getAccountDisplayName(data.accounts, tx.accountId, tx.accountName || 'Dompet')}
                       </span>
                       <span className="transaction-subtitle-text">
                         {tx.type === 'transfer' ? (tx.note || 'Pindah Saldo') : (tx.merchant || tx.note)}

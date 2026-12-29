@@ -2,14 +2,19 @@ import React, { useState, useEffect } from 'react';
 import { X, Info, RefreshCw, AlertCircle } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { formatRupiahNumber, parseRupiahNumber } from '../../utils/formatters';
+import { getActiveAccounts, getSelectableAccounts, isAccountArchived } from '../../utils/financeLedger';
 
 export const DebtFormModal = ({ isOpen, onClose, initialData = null, onSuccess }) => {
-  const { data, addDebt, editDebt } = useApp();
+  const { data, addDebt, editDebt, isLocalAccount, isDemoMode } = useApp();
+  const activeAccounts = getActiveAccounts(data.accounts || []);
+  const selectableAccounts = initialData
+    ? getSelectableAccounts(data.accounts || [], initialData.accountId || null)
+    : activeAccounts;
 
   const [type, setType] = useState('receivable'); // 'receivable' | 'payable'
   const [personName, setPersonName] = useState('');
   const [amountStr, setAmountStr] = useState('');
-  const [accountName, setAccountName] = useState('');
+  const [accountId, setAccountId] = useState('');
   const [affectsBalance, setAffectsBalance] = useState(false); // Default to Kasbon (non-cash) when payable
   const [dueDate, setDueDate] = useState('');
   const [description, setDescription] = useState('');
@@ -17,11 +22,13 @@ export const DebtFormModal = ({ isOpen, onClose, initialData = null, onSuccess }
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
+    const active = getActiveAccounts(data.accounts || []);
     if (initialData) {
       setType(initialData.type || 'receivable');
       setPersonName(initialData.personName || '');
       setAmountStr(initialData.totalAmount ? formatRupiahNumber(initialData.totalAmount) : '');
-      setAccountName(initialData.accountName || data.accounts?.[0]?.name || '');
+      const matched = (data.accounts || []).find((a) => String(a.id) === String(initialData.accountId || ''));
+      setAccountId(matched?.id || active[0]?.id || '');
       setAffectsBalance(initialData.affectsBalance !== undefined ? Boolean(initialData.affectsBalance) : false);
       setDueDate(initialData.dueDate || '');
       setDescription(initialData.description || '');
@@ -29,7 +36,7 @@ export const DebtFormModal = ({ isOpen, onClose, initialData = null, onSuccess }
       setType('receivable');
       setPersonName('');
       setAmountStr('');
-      setAccountName(data.accounts?.find((a) => a.isPrimary)?.name || data.accounts?.[0]?.name || '');
+      setAccountId(active.find((a) => a.isPrimary)?.id || active[0]?.id || '');
       setAffectsBalance(false);
       setDueDate('');
       setDescription('');
@@ -78,18 +85,20 @@ export const DebtFormModal = ({ isOpen, onClose, initialData = null, onSuccess }
         });
         if (onSuccess) onSuccess(`Catatan ${cleanName} berhasil diperbarui.`);
       } else {
+        const selectedAcc = (data.accounts || []).find((a) => String(a.id) === String(accountId)) || null;
         await addDebt({
           type,
           personName: cleanName,
           totalAmount: numericAmount,
-          accountName,
+          accountId: selectedAcc?.id || null,
+          accountName: selectedAcc?.name || '',
           affectsBalance: type === 'payable' ? affectsBalance : true,
           dueDate: dueDate || null,
           description: description.trim()
         });
         if (onSuccess) {
           onSuccess(
-            `${type === 'receivable' ? 'Piutang' : 'Utang'} untuk ${cleanName} berhasil dicatat & disinkronkan.`
+            `${type === 'receivable' ? 'Piutang' : 'Utang'} untuk ${cleanName} berhasil dicatat.`
           );
         }
       }
@@ -124,7 +133,11 @@ export const DebtFormModal = ({ isOpen, onClose, initialData = null, onSuccess }
             <span className="debt-modal-sub">
               {initialData
                 ? 'Perbarui nama, jatuh tempo, atau keterangan catatan'
-                : 'Tercatat otomatis di ledger dan tersinkron ke Cloud'}
+                : isDemoMode
+                ? 'Simulasi demo — data tidak disimpan ke perangkat maupun cloud'
+                : isLocalAccount
+                ? 'Tersimpan di perangkat ini, belum tersinkron ke cloud'
+                : 'Tercatat otomatis di ledger dan disinkronkan ke cloud'}
             </span>
           </div>
 
@@ -231,13 +244,13 @@ export const DebtFormModal = ({ isOpen, onClose, initialData = null, onSuccess }
               </label>
               <select
                 className="debt-select"
-                value={accountName}
-                onChange={(e) => setAccountName(e.target.value)}
+                value={accountId}
+                onChange={(e) => setAccountId(e.target.value)}
                 disabled={isSubmitting}
               >
-                {data.accounts?.map((acc) => (
-                  <option key={acc.id} value={acc.name}>
-                    {acc.name} (Rp {formatRupiahNumber(acc.balance)})
+                {selectableAccounts.map((acc) => (
+                  <option key={acc.id} value={acc.id}>
+                    {acc.name}{isAccountArchived(acc) ? ' (Diarsipkan)' : ''} (Rp {formatRupiahNumber(acc.balance)})
                   </option>
                 ))}
               </select>
@@ -245,18 +258,21 @@ export const DebtFormModal = ({ isOpen, onClose, initialData = null, onSuccess }
           )}
 
           {/* Balance Impact Preview (Heuristic #5: Error Prevention & Visibility) */}
-          {!initialData && numericAmount > 0 && (
-            <div className="dt-impact-note">
-              <Info size={14} />
-              <span>
-                {type === 'receivable'
-                  ? `Saldo ${accountName || 'dompet'} akan otomatis berkurang Rp ${formatRupiahNumber(numericAmount)} saat piutang dicatat.`
-                  : affectsBalance
-                  ? `Saldo ${accountName || 'dompet'} akan otomatis bertambah Rp ${formatRupiahNumber(numericAmount)} sebagai dana pinjaman masuk.`
-                  : 'Mode Kasbon tidak mengubah saldo dompet sekarang. Saldo baru terpotong saat Anda mencatat pembayaran.'}
-              </span>
-            </div>
-          )}
+          {!initialData && numericAmount > 0 && (() => {
+            const selectedAccName = (data.accounts || []).find((a) => String(a.id) === String(accountId))?.name || 'dompet';
+            return (
+              <div className="dt-impact-note">
+                <Info size={14} />
+                <span>
+                  {type === 'receivable'
+                    ? `Saldo ${selectedAccName} akan otomatis berkurang Rp ${formatRupiahNumber(numericAmount)} saat piutang dicatat.`
+                    : affectsBalance
+                    ? `Saldo ${selectedAccName} akan otomatis bertambah Rp ${formatRupiahNumber(numericAmount)} sebagai dana pinjaman masuk.`
+                    : 'Mode Kasbon tidak mengubah saldo dompet sekarang. Saldo baru terpotong saat Anda mencatat pembayaran.'}
+                </span>
+              </div>
+            );
+          })()}
 
           <div className="debt-form-group">
             <label className="debt-form-label">Jatuh Tempo (Opsional)</label>

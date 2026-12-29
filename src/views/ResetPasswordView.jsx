@@ -208,7 +208,7 @@ export const ResetPasswordView = () => {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="auth-modern-form">
+          <form onSubmit={handleSubmit} className="auth-modern-form" noValidate>
             <div className="auth-field-group">
               <label className="auth-field-label" htmlFor="reset-new-password">
                 Kata Sandi Baru

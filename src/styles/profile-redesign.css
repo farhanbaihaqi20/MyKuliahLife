@@ -36,16 +36,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   margin-bottom: 18px;
+  flex-wrap: wrap;
 }
 
 .pf-hero-kicker-group {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex: 1 1 auto;
   flex-wrap: nowrap;
   min-width: 0;
+  overflow: hidden;
 }
 
 .pf-kicker-short,
@@ -81,6 +84,10 @@
   border: 1px solid rgba(255, 255, 255, 0.26);
   color: #FFFFFF;
   white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .pf-hero-status-chip.is-offline {
@@ -150,6 +157,19 @@
   background: rgba(255, 255, 255, 0.18);
   border-color: rgba(255, 255, 255, 0.28);
   transform: translateY(-1px);
+}
+
+@media (max-width: 360px) {
+  .pf-hero-top {
+    align-items: flex-start;
+  }
+  .pf-hero-kicker-group {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .pf-hero-actions {
+    margin-left: auto;
+  }
 }
 
 .pf-hero-body {
@@ -1387,7 +1407,7 @@
 /* ----------------------------------------------------------------------------
    7. MOBILE SMALL-SCREEN TUNING (< 600px — Fits 320px to 430px phones cleanly)
    ---------------------------------------------------------------------------- */
-@media (max-width: 600px) {
+@media (max-width: 680px) {
   .pf-root {
     padding: 12px 14px 92px;
     gap: 14px;

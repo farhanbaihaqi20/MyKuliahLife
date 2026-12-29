@@ -54,6 +54,15 @@ import {
   Star
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import {
+  getActiveAccounts,
+  getArchivedAccounts,
+  getAccountDisplayName,
+  getAmbiguousTransactions,
+  txInvolvesAccount,
+  isAccountArchived,
+  isTransactionAmbiguous
+} from '../utils/financeLedger';
 
 export const FinanceView = () => {
   const {
@@ -78,8 +87,13 @@ export const FinanceView = () => {
     deleteTransaction,
     addAccount,
     editAccount,
+    archiveAccount,
+    restoreAccount,
     deleteAccount,
     setPrimaryAccount,
+    resolveTransactionAccount,
+    isLocalAccount,
+    isDemoMode,
     setIsQuickAddOpen,
     setQuickAddType,
     setQuickAddCategory,
@@ -171,7 +185,7 @@ export const FinanceView = () => {
 
   const matchTransactionFilters = useMemo(() => {
     const q = historySearch.trim().toLowerCase();
-    return (tx, typesList, accountName, periodPreset, customRange) => {
+    return (tx, typesList, accountIdFilter, periodPreset, customRange) => {
       // 1. Type filter (supports multi-select; debt_out maps to expense, debt_in to income)
       if (typesList && typesList.length > 0) {
         const normalizedType =
@@ -179,12 +193,11 @@ export const FinanceView = () => {
         if (!typesList.includes(normalizedType)) return false;
       }
 
-      // 2. Account filter
+      // 2. Account filter (strictly by account ID)
       if (
-        accountName &&
-        accountName !== 'all' &&
-        tx.accountName !== accountName &&
-        !(tx.type === 'transfer' && tx.toAccountName === accountName)
+        accountIdFilter &&
+        accountIdFilter !== 'all' &&
+        !txInvolvesAccount(tx, accountIdFilter)
       ) {
         return false;
       }
@@ -200,13 +213,15 @@ export const FinanceView = () => {
 
       // 4. Search query
       if (q) {
-        const hay = `${tx.category || ''} ${tx.merchant || ''} ${tx.note || ''} ${tx.accountName || ''} ${tx.toAccountName || ''}`.toLowerCase();
+        const srcName = getAccountDisplayName(data.accounts, tx.accountId, tx.accountName || '', { includeArchivedTag: false });
+        const dstName = tx.type === 'transfer' ? getAccountDisplayName(data.accounts, tx.toAccountId, tx.toAccountName || '', { includeArchivedTag: false }) : '';
+        const hay = `${tx.category || ''} ${tx.merchant || ''} ${tx.note || ''} ${srcName} ${dstName}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
 
       return true;
     };
-  }, [historySearch, financialCycle]);
+  }, [historySearch, financialCycle, data.accounts]);
 
   const filteredTransactions = useMemo(() => {
     return (data.transactions || []).filter((tx) =>
@@ -276,10 +291,16 @@ export const FinanceView = () => {
   // Filter state for accounts tab: 'all' | 'bank' | 'ewallet' | 'cash' | 'other'
   const [accountTypeFilter, setAccountTypeFilter] = useState('all');
 
-  const bankAccounts = useMemo(() => (data.accounts || []).filter(a => a.type === 'bank'), [data.accounts]);
-  const ewalletAccounts = useMemo(() => (data.accounts || []).filter(a => a.type === 'ewallet'), [data.accounts]);
-  const cashAccounts = useMemo(() => (data.accounts || []).filter(a => a.type === 'cash'), [data.accounts]);
-  const otherAccounts = useMemo(() => (data.accounts || []).filter(a => !['bank', 'ewallet', 'cash'].includes(a.type)), [data.accounts]);
+  const activeAccounts = useMemo(() => getActiveAccounts(data.accounts || []), [data.accounts]);
+  const archivedAccounts = useMemo(() => getArchivedAccounts(data.accounts || []), [data.accounts]);
+  const ambiguousTransactions = useMemo(() => getAmbiguousTransactions(data.transactions || []), [data.transactions]);
+  const [archiveError, setArchiveError] = useState('');
+  const [resolutionDrafts, setResolutionDrafts] = useState({});
+
+  const bankAccounts = useMemo(() => activeAccounts.filter(a => a.type === 'bank'), [activeAccounts]);
+  const ewalletAccounts = useMemo(() => activeAccounts.filter(a => a.type === 'ewallet'), [activeAccounts]);
+  const cashAccounts = useMemo(() => activeAccounts.filter(a => a.type === 'cash'), [activeAccounts]);
+  const otherAccounts = useMemo(() => activeAccounts.filter(a => !['bank', 'ewallet', 'cash'].includes(a.type)), [activeAccounts]);
 
   const bankTotal = useMemo(() => bankAccounts.reduce((s, a) => s + (Number(a.balance) || 0), 0), [bankAccounts]);
   const ewalletTotal = useMemo(() => ewalletAccounts.reduce((s, a) => s + (Number(a.balance) || 0), 0), [ewalletAccounts]);
@@ -292,13 +313,13 @@ export const FinanceView = () => {
   const pctCash = useMemo(() => totalBalance > 0 ? Math.max(0, 100 - pctBank - pctEwallet - pctOther) : 0, [totalBalance, pctBank, pctEwallet, pctOther]);
 
   const filteredAccounts = useMemo(() => {
-    if (accountTypeFilter === 'all') return data.accounts || [];
+    if (accountTypeFilter === 'all') return activeAccounts;
     if (accountTypeFilter === 'bank') return bankAccounts;
     if (accountTypeFilter === 'ewallet') return ewalletAccounts;
     if (accountTypeFilter === 'cash') return cashAccounts;
     if (accountTypeFilter === 'other') return otherAccounts;
-    return data.accounts || [];
-  }, [data.accounts, accountTypeFilter, bankAccounts, ewalletAccounts, cashAccounts, otherAccounts]);
+    return activeAccounts;
+  }, [activeAccounts, accountTypeFilter, bankAccounts, ewalletAccounts, cashAccounts, otherAccounts]);
 
   const getBillUrgency = (dueDateStr) => {
     if (!dueDateStr) return { tone: 'scheduled', label: 'Terjadwal', diffDays: 9999 };
@@ -488,26 +509,54 @@ export const FinanceView = () => {
   const [confirmState, setConfirmState] = useState(null);
 
   const handleDeleteAccount = (accId, accName) => {
-    if (data.accounts.length <= 1) {
-      alert('Kamu harus memiliki minimal satu dompet aktif!');
+    setArchiveError('');
+    const targetAcc = (data.accounts || []).find(a => String(a.id) === String(accId));
+    if (!targetAcc) return;
+    if (!isAccountArchived(targetAcc) && activeAccounts.length <= 1) {
+      setArchiveError('Kamu harus memiliki minimal satu dompet aktif!');
       return;
     }
     setConfirmState({
       title: 'Hapus Dompet?',
-      description: `Dompet "${accName}" akan dihapus dari daftar akun Anda.`,
+      description: `Dompet "${accName}" akan dihapus jika tidak memiliki riwayat transaksi. Jika masih ada transaksi, dompet akan ditawarkan untuk diarsipkan agar riwayat tetap utuh.`,
       onConfirm: () => {
-        deleteAccount(accId);
+        const res = deleteAccount(accId);
+        if (res && res.success === false) {
+          if (res.reason === 'has_transactions') {
+            setConfirmState({
+              title: 'Tidak Bisa Dihapus Permanen',
+              description: `${res.error} Apakah Anda ingin mengarsipkan "${accName}" sekarang? Saldo tetap dihitung di total dan dapat dipulihkan kapan saja.`,
+              onConfirm: () => {
+                const archRes = archiveAccount(accId);
+                if (archRes && archRes.success === false) {
+                  setArchiveError(archRes.error || 'Gagal mengarsipkan dompet.');
+                }
+                setConfirmState(null);
+              }
+            });
+            return;
+          }
+          setArchiveError(res.error || 'Gagal menghapus dompet.');
+        }
         setConfirmState(null);
       }
     });
   };
 
   const handleDeleteTransaction = (txId, note, amount) => {
+    const targetTx = (data.transactions || []).find(t => String(t.id) === String(txId));
+    if (targetTx && isTransactionAmbiguous(targetTx)) {
+      setArchiveError('Transaksi lama ini belum terhubung ke ID dompet yang pasti. Pilih dompetnya terlebih dahulu di daftar peringatan pada tab Dompet atau Riwayat sebelum menghapus.');
+      return;
+    }
     setConfirmState({
       title: 'Hapus Transaksi?',
       description: `Transaksi "${note || 'Transaksi'}" sebesar Rp ${Number(amount || 0).toLocaleString('id-ID')} akan dihapus. Saldo dompet akan otomatis dikoreksi.`,
-      onConfirm: () => {
-        deleteTransaction(txId, true);
+      onConfirm: async () => {
+        const res = await deleteTransaction(txId, true);
+        if (res && res.success === false) {
+          setArchiveError(res.error || 'Gagal menghapus transaksi.');
+        }
         setConfirmState(null);
       }
     });
@@ -538,7 +587,11 @@ export const FinanceView = () => {
   const desktopMeta = {
     accounts: {
       title: 'Dompet & Kekayaan',
-      desc: `${(data.accounts || []).length} rekening & dompet aktif · Sinkron otomatis`
+      desc: isDemoMode
+        ? `${activeAccounts.length} dompet simulasi · Mode Demo (tidak disimpan)`
+        : isLocalAccount
+        ? `${activeAccounts.length} dompet aktif · Tersimpan di perangkat ini, belum tersinkron ke cloud`
+        : `${activeAccounts.length} rekening & dompet aktif`
     },
     budget: {
       title: 'Budget Siklus',
@@ -1094,7 +1147,7 @@ export const FinanceView = () => {
                       }}
                       title="Hapus filter dompet"
                     >
-                      <span>{historyAccountFilter}</span>
+                      <span>{getAccountDisplayName(data.accounts, historyAccountFilter, 'Dompet')}</span>
                       <X size={11} />
                     </button>
                   )}
@@ -1192,9 +1245,9 @@ export const FinanceView = () => {
                                 </div>
                                 <div className="transaction-subtitle">
                                   <span className="account-badge-micro">
-                                    {tx.type === 'transfer' && tx.toAccountName
-                                      ? `${tx.accountName} ➔ ${tx.toAccountName}`
-                                      : tx.accountName}
+                                    {tx.type === 'transfer' && (tx.toAccountId || tx.toAccountName)
+                                      ? `${getAccountDisplayName(data.accounts, tx.accountId, tx.accountName || '?')} ➔ ${getAccountDisplayName(data.accounts, tx.toAccountId, tx.toAccountName || '?')}`
+                                      : getAccountDisplayName(data.accounts, tx.accountId, tx.accountName || 'Perlu pilih dompet')}
                                   </span>
                                   <span className="transaction-subtitle-text">
                                     {tx.type === 'transfer'
@@ -1518,8 +1571,8 @@ export const FinanceView = () => {
                         </span>
                       ) : (
                         <span className="fn-bill-provenance-pill">
-                          {bill.paidAccountName
-                            ? `Via ${bill.paidAccountName}${formattedPaidAt ? ` · ${formattedPaidAt}` : ''}`
+                          {(bill.paidAccountId || bill.paidAccountName)
+                            ? `Via ${getAccountDisplayName(data.accounts, bill.paidAccountId, bill.paidAccountName)}${formattedPaidAt ? ` · ${formattedPaidAt}` : ''}`
                             : 'Tercatat Lunas'}
                         </span>
                       )}
@@ -1890,7 +1943,11 @@ export const FinanceView = () => {
                   <div className="fn-wealth-subtitle">
                     {accountTypeFilter !== 'all'
                       ? `Filter: ${filteredAccounts.length} akun ${accountTypeFilter === 'bank' ? 'Bank' : accountTypeFilter === 'ewallet' ? 'E-Wallet' : accountTypeFilter === 'cash' ? 'Tunai' : 'Lainnya'}`
-                      : `${(data.accounts || []).length} rekening & dompet aktif · Sinkron otomatis`}
+                      : isDemoMode
+                      ? `${activeAccounts.length} dompet simulasi · Mode Demo`
+                      : isLocalAccount
+                      ? `${activeAccounts.length} dompet aktif · Tersimpan di perangkat ini, belum tersinkron ke cloud`
+                      : `${activeAccounts.length} rekening & dompet aktif`}
                   </div>
                   {accountTypeFilter !== 'all' && (
                     <button
@@ -2076,7 +2133,7 @@ export const FinanceView = () => {
                 onClick={() => setAccountTypeFilter('all')}
               >
                 <span>Semua</span>
-                <span className="cnt">{data.accounts.length}</span>
+                <span className="cnt">{activeAccounts.length}</span>
               </button>
               <button
                 type="button"
@@ -2216,6 +2273,116 @@ export const FinanceView = () => {
             )}
           </div>
 
+          {archiveError && (
+            <div role="alert" style={{ marginTop: 12, padding: '10px 12px', borderRadius: 10, background: '#FEF2F2', border: '1px solid #FECACA', color: '#B91C1C', fontSize: 12.5, fontWeight: 600, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <span>{archiveError}</span>
+              <button type="button" onClick={() => setArchiveError('')} style={{ background: 'none', border: 'none', color: '#B91C1C', cursor: 'pointer', fontWeight: 700 }}>Tutup</button>
+            </div>
+          )}
+
+          {ambiguousTransactions.length > 0 && (
+            <section style={{ marginTop: 14, padding: 14, borderRadius: 14, background: '#FFFBEB', border: '1px solid #FDE68A' }} aria-label="Transaksi Perlu Pilih Dompet">
+              <div style={{ fontSize: 13, fontWeight: 800, color: '#92400E', marginBottom: 4 }}>
+                {ambiguousTransactions.length} transaksi lama perlu dipilih dompetnya
+              </div>
+              <p style={{ fontSize: 12, color: '#B45309', margin: '0 0 10px' }}>
+                Edit dan hapus dengan pengembalian saldo ditahan sementara sampai ID dompet dipastikan agar saldo tidak salah potong.
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {ambiguousTransactions.slice(0, 10).map((tx) => {
+                  const draft = resolutionDrafts[tx.id] || {};
+                  const srcVal = draft.accountId || activeAccounts[0]?.id || '';
+                  const dstVal = draft.toAccountId || activeAccounts.find(a => String(a.id) !== String(srcVal))?.id || '';
+                  return (
+                    <div key={tx.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: 8, borderRadius: 10, background: '#FFFFFF', border: '1px solid #FDE68A' }}>
+                      <div style={{ flex: '1 1 180px', fontSize: 12 }}>
+                        <strong style={{ color: '#0F172A' }}>{tx.merchant || tx.category}</strong>
+                        <div style={{ color: '#64748B' }}>{tx.date} · Rp {Number(tx.amount || 0).toLocaleString('id-ID')} · Nama lama: {tx.accountName || '-'}{tx.type === 'transfer' ? ` → ${tx.toAccountName || '-'}` : ''}</div>
+                      </div>
+                      <select
+                        className="fn-input"
+                        style={{ width: 'auto', minWidth: 120, padding: '6px 8px', fontSize: 12 }}
+                        value={srcVal}
+                        onChange={(e) => setResolutionDrafts(prev => ({ ...prev, [tx.id]: { ...draft, accountId: e.target.value } }))}
+                      >
+                        {(data.accounts || []).map(a => (
+                          <option key={a.id} value={a.id}>{a.name}{isAccountArchived(a) ? ' (Arsip)' : ''}</option>
+                        ))}
+                      </select>
+                      {tx.type === 'transfer' && (
+                        <select
+                          className="fn-input"
+                          style={{ width: 'auto', minWidth: 120, padding: '6px 8px', fontSize: 12 }}
+                          value={dstVal}
+                          onChange={(e) => setResolutionDrafts(prev => ({ ...prev, [tx.id]: { ...draft, toAccountId: e.target.value } }))}
+                        >
+                          {(data.accounts || []).filter(a => String(a.id) !== String(srcVal)).map(a => (
+                            <option key={a.id} value={a.id}>{a.name}{isAccountArchived(a) ? ' (Arsip)' : ''}</option>
+                          ))}
+                        </select>
+                      )}
+                      <button
+                        type="button"
+                        className="fn-primary-btn"
+                        style={{ padding: '6px 12px', fontSize: 12 }}
+                        onClick={async () => {
+                          const res = await resolveTransactionAccount(tx.id, srcVal, tx.type === 'transfer' ? dstVal : null);
+                          if (res && res.success === false) {
+                            setArchiveError(res.error || 'Gagal menautkan dompet.');
+                          }
+                        }}
+                      >
+                        Simpan Dompet
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {archivedAccounts.length > 0 && (
+            <section style={{ marginTop: 18 }} aria-label="Dompet Terarsip">
+              <div className="fn-section-head">
+                <h3 className="fn-section-title">
+                  <span>Dompet Terarsip</span>
+                  <span className="fn-count-tag">{archivedAccounts.length}</span>
+                </h3>
+              </div>
+              <p style={{ fontSize: 12, color: '#64748B', margin: '0 0 10px' }}>
+                Saldo dompet terarsip tetap dihitung dalam total aset, namun disembunyikan dari pilihan transaksi baru.
+              </p>
+              <div className="fn-wallet-grid">
+                {archivedAccounts.map((acc) => (
+                  <div key={acc.id} className="fn-wallet-card" style={{ opacity: 0.85 }}>
+                    <div className="fn-wallet-card-top">
+                      <div className="fn-wallet-name-wrap">
+                        <div className="fn-wallet-name">{acc.name}</div>
+                        <span style={{ fontSize: 11, color: '#64748B', fontWeight: 600 }}>Diarsipkan</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="fn-outline-btn"
+                        style={{ padding: '5px 10px', fontSize: 12 }}
+                        onClick={() => {
+                          const res = restoreAccount(acc.id);
+                          if (res && res.success === false) {
+                            setArchiveError(res.error || 'Gagal memulihkan dompet.');
+                          }
+                        }}
+                      >
+                        Pulihkan
+                      </button>
+                    </div>
+                    <div className="fn-wallet-balance-row" style={{ marginTop: 8 }}>
+                      <span className="fn-wallet-balance">{maskMoney(acc.balance, isBalanceVisible)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Cross-Module Finance Pulse (Surface Budget, Bills, Targets & Report in 1 Click!) */}
           <section className="fn-pulse-section" aria-label="Ringkasan Modul Keuangan Lain">
             <div className="fn-section-head">
@@ -2314,10 +2481,13 @@ export const FinanceView = () => {
             isOpen={isAddAccountOpen}
             mode="add"
             defaultType={newAccType}
+            existingAccounts={data.accounts || []}
             onClose={() => setIsAddAccountOpen(false)}
             onSubmit={(payload) => {
-              addAccount(payload);
+              const res = addAccount(payload);
+              if (res && res.success === false) return res;
               setIsAddAccountOpen(false);
+              return res;
             }}
           />
 
@@ -2325,14 +2495,17 @@ export const FinanceView = () => {
             isOpen={Boolean(editingAccount)}
             mode="edit"
             initialAccount={editingAccount}
+            existingAccounts={data.accounts || []}
             onClose={() => setEditingAccount(null)}
             onSubmit={(payload) => {
-              if (!editingAccount) return;
-              editAccount(editingAccount.id, payload);
+              if (!editingAccount) return { success: false, error: 'Dompet tidak ditemukan.' };
+              const res = editAccount(editingAccount.id, payload);
+              if (res && res.success === false) return res;
               if (selectedAccountDetail && selectedAccountDetail.id === editingAccount.id) {
                 setSelectedAccountDetail((prev) => ({ ...prev, ...payload }));
               }
               setEditingAccount(null);
+              return res;
             }}
           />
         </div>

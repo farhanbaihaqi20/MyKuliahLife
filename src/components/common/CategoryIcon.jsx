@@ -124,7 +124,8 @@ export const CategoryIcon = ({
           flexShrink: 0,
           ...style
         }}
-        loading="lazy"
+        loading="eager"
+        decoding="async"
       />
     );
   }

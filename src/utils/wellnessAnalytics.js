@@ -370,13 +370,14 @@ export const generateSmartInsights = ({
     });
   }
 
-  // 3. Time-aware hydration pacing
+  // 3. Time-aware hydration pacing (matches device clock: siang / sore / malam)
   if (hour >= 13 && waterPct < 40) {
+    const timeLabel = hour >= 18 ? 'malam' : hour >= 15 ? 'sore' : 'siang';
     insights.push({
       id: 'hydration-pace',
       category: 'water',
       tone: 'info',
-      title: `Hidrasi masih ${waterPct}% padahal sudah siang`,
+      title: `Hidrasi masih ${waterPct}% padahal sudah ${timeLabel}`,
       body: 'Dehidrasi ringan bisa menurunkan fokus kuliah hingga 20%. Minum 1 gelas besar (+350 ml) sekarang.'
     });
   } else if (waterPct >= 100) {

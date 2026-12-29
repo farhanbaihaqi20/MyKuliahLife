@@ -48,7 +48,10 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
     todayVitality,
     localAvatar,
     saveLocalAvatar,
-    syncStatus
+    syncStatus,
+    isLocalAccount,
+    isDemoMode,
+    pendingSyncCount
   } = useApp();
 
   const [financeOpen, setFinanceOpen] = useState(true);
@@ -342,7 +345,13 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
           type="button"
           className={`desktop-profile-pill ${activeTab === 'profile' ? 'active' : ''}`}
           onClick={() => navigateTo('profile')}
-          title="Buka Profil, Pengaturan & Sinkronisasi Cloud"
+          title={
+            isDemoMode
+              ? 'Buka Profil & Pengaturan (Mode Demo)'
+              : isLocalAccount
+              ? 'Buka Profil & Pengaturan (Tersimpan di perangkat ini, belum tersinkron ke cloud)'
+              : 'Buka Profil, Pengaturan & Sinkronisasi Cloud'
+          }
         >
           <div className="desktop-profile-avatar">
             {avatarSrc ? (
@@ -355,7 +364,7 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
               <User size={18} />
             )}
             <span
-              className={`desktop-sync-dot ${syncStatus.mode === 'online' ? 'online' : 'offline'}`}
+              className={`desktop-sync-dot ${syncStatus.mode === 'online' && !isLocalAccount && !isDemoMode ? 'online' : 'offline'}`}
             />
           </div>
 
@@ -363,7 +372,22 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
             <div className="desktop-profile-meta">
               <div className="desktop-profile-name">{firstName}</div>
               <div className="desktop-profile-sub">
-                {syncStatus.mode === 'online' ? (
+                {isDemoMode ? (
+                  <>
+                    <CloudOff size={11} />
+                    <span>Smt {currentSemNum} · Mode Demo</span>
+                  </>
+                ) : isLocalAccount ? (
+                  <>
+                    <CloudOff size={11} />
+                    <span title="Tersimpan di perangkat ini, belum tersinkron ke cloud">Smt {currentSemNum} · Lokal (belum sync)</span>
+                  </>
+                ) : syncStatus.mode === 'pending' ? (
+                  <>
+                    <CloudOff size={11} />
+                    <span>Smt {currentSemNum} · {pendingSyncCount} Pending</span>
+                  </>
+                ) : syncStatus.mode === 'online' ? (
                   <>
                     <Cloud size={11} />
                     <span>Smt {currentSemNum} · Cloud Aktif</span>

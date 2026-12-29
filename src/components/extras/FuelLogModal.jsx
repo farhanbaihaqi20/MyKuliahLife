@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { getLocalDateString, formatRupiahNumber, parseRupiahNumber } from '../../utils/formatters';
+import { getActiveAccounts, getSelectableAccounts, isAccountArchived } from '../../utils/financeLedger';
 
 export const FuelLogModal = ({
   isOpen,
@@ -60,18 +61,18 @@ export const FuelLogModal = ({
       setCustomPrice(editingLog.pricePerLiter ? Number(editingLog.pricePerLiter) : null);
       setSyncTransaction(true);
 
-      if (editingLog.accountName) {
-        setSelectedAccount(editingLog.accountName);
-      } else {
-        const linkedTx = findLinkedTransaction(data.transactions, editingLog);
-        if (linkedTx?.accountName) {
-          setSelectedAccount(linkedTx.accountName);
-        } else if (data.accounts && data.accounts.length > 0) {
-          const primary = data.accounts.find((a) => a.isPrimary) || data.accounts[0];
-          setSelectedAccount(primary.name);
-        }
+      const selectable = getSelectableAccounts(data.accounts || [], editingLog.accountId || null);
+      const linkedTx = findLinkedTransaction(data.transactions, editingLog);
+      const preferredId = editingLog.accountId || linkedTx?.accountId || null;
+      const matched = preferredId ? selectable.find((a) => String(a.id) === String(preferredId)) : null;
+      if (matched) {
+        setSelectedAccount(matched.id);
+      } else if (selectable.length > 0) {
+        const primary = selectable.find((a) => a.isPrimary) || selectable[0];
+        setSelectedAccount(primary.id);
       }
     } else {
+      const active = getActiveAccounts(data.accounts || []);
       setFuelType(initialFuelType || 'pertalite');
       setNominalStr('');
       setDate(getLocalDateString());
@@ -79,11 +80,11 @@ export const FuelLogModal = ({
       setOdometer('');
       setNote('');
       setCustomPrice(null);
-      setSyncTransaction((data.accounts || []).length > 0);
+      setSyncTransaction(active.length > 0);
 
-      if (data.accounts && data.accounts.length > 0) {
-        const primary = data.accounts.find((a) => a.isPrimary) || data.accounts[0];
-        setSelectedAccount(primary.name);
+      if (active.length > 0) {
+        const primary = active.find((a) => a.isPrimary) || active[0];
+        setSelectedAccount(primary.id);
       }
     }
     setIsSubmitting(false);
@@ -129,6 +130,7 @@ export const FuelLogModal = ({
 
     setIsSubmitting(true);
     try {
+      const chosenAcc = (data.accounts || []).find((a) => String(a.id) === String(selectedAccount)) || null;
       const payload = {
         date,
         fuelType,
@@ -137,7 +139,8 @@ export const FuelLogModal = ({
         pricePerLiter: currentPrice,
         station: station.trim() || 'SPBU Pertamina',
         odometer: odometer !== '' && !isNaN(Number(odometer)) ? Number(odometer) : null,
-        accountName: selectedAccount,
+        accountId: chosenAcc?.id || null,
+        accountName: chosenAcc?.name || '',
         note: note.trim()
       };
 
@@ -285,19 +288,26 @@ export const FuelLogModal = ({
               <label htmlFor="fl-wallet-select" className="fn-field-label">
                 Dompet Pembayaran
               </label>
-              <select
-                id="fl-wallet-select"
-                className="fn-input"
-                value={selectedAccount}
-                onChange={(e) => setSelectedAccount(e.target.value)}
-                disabled={!syncTransaction || (data.accounts || []).length === 0}
-              >
-                {(data.accounts || []).map((acc) => (
-                  <option key={acc.id} value={acc.name}>
-                    {acc.name} (Rp {Number(acc.balance || 0).toLocaleString('id-ID')})
-                  </option>
-                ))}
-              </select>
+              {(() => {
+                const walletChoices = isEditMode
+                  ? getSelectableAccounts(data.accounts || [], editingLog?.accountId || null)
+                  : getActiveAccounts(data.accounts || []);
+                return (
+                  <select
+                    id="fl-wallet-select"
+                    className="fn-input"
+                    value={selectedAccount}
+                    onChange={(e) => setSelectedAccount(e.target.value)}
+                    disabled={!syncTransaction || walletChoices.length === 0}
+                  >
+                    {walletChoices.map((acc) => (
+                      <option key={acc.id} value={acc.id}>
+                        {acc.name}{isAccountArchived(acc) ? ' (Diarsipkan)' : ''} (Rp {Number(acc.balance || 0).toLocaleString('id-ID')})
+                      </option>
+                    ))}
+                  </select>
+                );
+              })()}
             </div>
 
             <div className="fn-field">

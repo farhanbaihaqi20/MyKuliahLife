@@ -32,6 +32,11 @@ import {
 import GoogleIcon from '../components/auth/GoogleIcon';
 import confetti from 'canvas-confetti';
 import { sanitizeImageUrl } from '../utils/security';
+import { getActiveAccounts } from '../utils/financeLedger';
+import { cloudService } from '../services/supabaseService';
+import { supabase } from '../services/supabase';
+import { getStorageKey, getLegacyStorageKey } from '../services/db';
+import { clearOutbox } from '../services/syncOutbox';
 
 export const ProfileSyncView = () => {
   const {
@@ -62,12 +67,18 @@ export const ProfileSyncView = () => {
     linkGoogle,
     unlinkGoogle,
     getLinkedIdentities,
-    navigateTo
+    navigateTo,
+    pendingSyncCount
   } = useApp();
 
   const fileInputRef = useRef(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [statusNotice, setStatusNotice] = useState(null);
+  const [isDeleteCloudOpen, setIsDeleteCloudOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [isDeletingCloud, setIsDeletingCloud] = useState(false);
   const [isManualSyncing, setIsManualSyncing] = useState(false);
 
   // Linked Identities State
@@ -362,8 +373,74 @@ export const ProfileSyncView = () => {
   );
 
   const safeAvatarUrl = sanitizeImageUrl(localAvatar);
-  const displayUniversity = data.profile?.university || 'Universitas belum diatur';
-  const displayMajor = data.profile?.major || 'Program Studi';
+  const rawUniv = (data.profile?.university || '').trim();
+  const rawMajor = (data.profile?.major || '').trim();
+  const isPlaceholderUniv = !rawUniv || rawUniv.toLowerCase() === 'universitas' || rawUniv.toLowerCase() === 'universitas belum diatur';
+  const isPlaceholderMajor = !rawMajor || rawMajor.toLowerCase() === 'program studi';
+  const hasCampusProfile = !isPlaceholderUniv || !isPlaceholderMajor;
+  const activeWalletCount = getActiveAccounts(data.accounts || []).length;
+
+  const isEmailPasswordUser = Boolean(
+    user?.identities?.some((id) => id.provider === 'email') ||
+    user?.app_metadata?.provider === 'email'
+  );
+
+  const handleConfirmDeleteCloudAccount = async (e) => {
+    e.preventDefault();
+    setDeleteError('');
+    if (deleteConfirmText.trim().toUpperCase() !== 'HAPUS') {
+      setDeleteError('Ketik HAPUS untuk mengonfirmasi penghapusan permanen.');
+      return;
+    }
+    setIsDeletingCloud(true);
+    try {
+      if (isEmailPasswordUser) {
+        if (!deletePassword) {
+          setDeleteError('Masukkan kata sandi Anda untuk verifikasi ulang.');
+          setIsDeletingCloud(false);
+          return;
+        }
+        const { error: reauthErr } = await supabase.auth.signInWithPassword({
+          email: user.email,
+          password: deletePassword
+        });
+        if (reauthErr) {
+          setDeleteError('Kata sandi salah. Verifikasi ulang gagal.');
+          setIsDeletingCloud(false);
+          return;
+        }
+      } else {
+        const lastSignInMs = user?.last_sign_in_at ? Date.parse(user.last_sign_in_at) : 0;
+        if (!lastSignInMs || Date.now() - lastSignInMs > 10 * 60 * 1000) {
+          setDeleteError('Untuk keamanan, keluar lalu login ulang terlebih dahulu (maksimal 10 menit lalu) sebelum menghapus akun cloud.');
+          setIsDeletingCloud(false);
+          return;
+        }
+      }
+
+      const res = await cloudService.deleteOwnAccount({ confirmText: 'HAPUS' });
+      if (!res?.success) {
+        setDeleteError(res?.error || 'Gagal menghapus akun cloud.');
+        setIsDeletingCloud(false);
+        return;
+      }
+
+      const uid = user?.id;
+      try {
+        localStorage.removeItem(getStorageKey(uid));
+        localStorage.removeItem(getLegacyStorageKey(uid));
+      } catch {
+        // ignore
+      }
+      clearOutbox(uid);
+      setIsDeleteCloudOpen(false);
+      await logout();
+    } catch (err) {
+      setDeleteError(err?.message || 'Terjadi kesalahan saat menghapus akun cloud.');
+    } finally {
+      setIsDeletingCloud(false);
+    }
+  };
 
   return (
     <div className="pf-root">
@@ -456,9 +533,30 @@ export const ProfileSyncView = () => {
 
             <div className="pf-identity-meta">
               <h2 className="pf-student-name">{data.profile?.fullName || 'Mahasiswa'}</h2>
-              <p className="pf-student-academic">
-                {displayUniversity} &middot; {displayMajor}
-              </p>
+              {hasCampusProfile ? (
+                <p className="pf-student-academic">
+                  {[!isPlaceholderUniv ? rawUniv : null, !isPlaceholderMajor ? rawMajor : null].filter(Boolean).join(' · ')}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleOpenEdit}
+                  className="pf-student-academic"
+                  style={{
+                    background: 'rgba(255,255,255,0.14)',
+                    border: '1px dashed rgba(255,255,255,0.35)',
+                    borderRadius: '8px',
+                    padding: '3px 9px',
+                    color: '#FFFFFF',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    marginTop: '4px'
+                  }}
+                >
+                  Lengkapi profil kampus &amp; jurusan →
+                </button>
+              )}
               <p className="pf-student-email">
                 {isDemoMode
                   ? 'Sesi eksplorasi dengan data contoh'
@@ -484,7 +582,7 @@ export const ProfileSyncView = () => {
             <div className="pf-telemetry-item pf-telemetry-saldo">
               <span className="pf-telemetry-label">Total Saldo</span>
               <span className="pf-telemetry-value">{maskMoney(totalBalance, isBalanceVisible)}</span>
-              <span className="pf-telemetry-sub">{(data.accounts || []).length} dompet</span>
+              <span className="pf-telemetry-sub">{activeWalletCount} dompet aktif</span>
             </div>
           </div>
         </div>
@@ -628,7 +726,7 @@ export const ProfileSyncView = () => {
                     </span>
                   </div>
                   <div className="pf-kpi-sub" style={{ marginTop: '4px' }}>
-                    Dari {(data.accounts || []).length} dompet aktif
+                    Dari {activeWalletCount} dompet aktif
                   </div>
                 </div>
 
@@ -954,6 +1052,8 @@ export const ProfileSyncView = () => {
                       <p className="pf-card-subtitle">
                         {isDemoMode
                           ? 'Sesi simulasi sementara'
+                          : pendingSyncCount > 0
+                          ? `${pendingSyncCount} perubahan lokal menunggu sync cloud`
                           : syncStatus.lastSynced
                           ? `Terakhir sinkron pukul ${syncStatus.lastSynced}`
                           : syncStatus.message || 'Sinkronisasi otomatis aktif'}
@@ -961,7 +1061,7 @@ export const ProfileSyncView = () => {
                     </div>
                   </div>
                   <span className={`sync-status-pill ${syncStatus.mode}`}>
-                    {isDemoMode ? 'Demo' : syncStatus.mode === 'online' ? 'Aktif' : 'Offline'}
+                    {isDemoMode ? 'Demo' : syncStatus.mode === 'pending' ? `${pendingSyncCount} Pending` : syncStatus.mode === 'online' ? 'Aktif' : 'Offline'}
                   </span>
                 </div>
 
@@ -999,7 +1099,130 @@ export const ProfileSyncView = () => {
                     <span>{isDemoMode ? 'Keluar Mode Demo' : 'Keluar Akun'}</span>
                   </button>
                 </div>
+
+                {!isGuestMode && user?.id && (
+                  <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid #F1F5F9' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <div style={{ fontSize: 12, color: '#64748B' }}>
+                        <strong style={{ color: '#991B1B', display: 'block' }}>Hapus Akun Cloud Permanen</strong>
+                        Menghapus akun, seluruh data cloud, avatar, dan data lokal perangkat ini.
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleteError('');
+                          setDeletePassword('');
+                          setDeleteConfirmText('');
+                          setIsDeleteCloudOpen(true);
+                        }}
+                        style={{
+                          padding: '7px 12px',
+                          borderRadius: 10,
+                          border: '1px solid #FECACA',
+                          background: '#FEF2F2',
+                          color: '#B91C1C',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        Hapus Akun
+                      </button>
+                    </div>
+                  </div>
+                )}
               </section>
+
+              {isDeleteCloudOpen && (
+                <div
+                  className="fn-dialog-overlay"
+                  onClick={() => !isDeletingCloud && setIsDeleteCloudOpen(false)}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Hapus Akun Cloud Permanen"
+                >
+                  <form
+                    className="fn-dialog-shell"
+                    style={{ maxWidth: 420, padding: 20 }}
+                    onClick={(e) => e.stopPropagation()}
+                    onSubmit={handleConfirmDeleteCloudAccount}
+                    noValidate
+                  >
+                    <h3 style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 800, color: '#991B1B' }}>
+                      Hapus Akun Cloud Permanen?
+                    </h3>
+                    <p style={{ margin: '0 0 14px', fontSize: 12.5, color: '#475569', lineHeight: 1.5 }}>
+                      Tindakan ini tidak dapat dibatalkan. Seluruh data keuangan, akademik, kesehatan, dan sesi di perangkat ini akan dihapus.
+                    </p>
+
+                    {isEmailPasswordUser ? (
+                      <div style={{ marginBottom: 10 }}>
+                        <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
+                          Verifikasi Kata Sandi
+                        </label>
+                        <input
+                          type="password"
+                          className="fn-input"
+                          value={deletePassword}
+                          onChange={(e) => setDeletePassword(e.target.value)}
+                          placeholder="Masukkan kata sandi akun Anda"
+                          autoComplete="current-password"
+                        />
+                      </div>
+                    ) : (
+                      <p style={{ fontSize: 12, color: '#B45309', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 8, padding: '8px 10px', marginBottom: 10 }}>
+                        Akun Google/OAuth memerlukan sesi login baru (maks. 10 menit terakhir). Jika ditolak, silakan keluar lalu masuk kembali terlebih dahulu.
+                      </p>
+                    )}
+
+                    <div style={{ marginBottom: 12 }}>
+                      <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
+                        Ketik <strong>HAPUS</strong> untuk konfirmasi
+                      </label>
+                      <input
+                        type="text"
+                        className="fn-input"
+                        value={deleteConfirmText}
+                        onChange={(e) => setDeleteConfirmText(e.target.value)}
+                        placeholder="HAPUS"
+                      />
+                    </div>
+
+                    {deleteError && (
+                      <div role="alert" style={{ marginBottom: 12, fontSize: 12, color: '#B91C1C', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '8px 10px' }}>
+                        {deleteError}
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                      <button
+                        type="button"
+                        className="fn-outline-btn"
+                        disabled={isDeletingCloud}
+                        onClick={() => setIsDeleteCloudOpen(false)}
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isDeletingCloud}
+                        style={{
+                          padding: '9px 16px',
+                          borderRadius: 10,
+                          border: 'none',
+                          background: '#DC2626',
+                          color: '#FFFFFF',
+                          fontWeight: 700,
+                          fontSize: 13,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {isDeletingCloud ? 'Menghapus...' : 'Hapus Permanen'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
             </>
           )}
 

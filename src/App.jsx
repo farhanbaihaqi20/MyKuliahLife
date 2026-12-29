@@ -13,6 +13,8 @@ import { GradesView } from './views/GradesView';
 import { ProfileSyncView } from './views/ProfileSyncView';
 import { AuthView } from './views/AuthView';
 import { ExtrasView } from './views/ExtrasView';
+import { NotFoundView } from './views/NotFoundView';
+import { hasAuthCallbackParams } from './utils/navigationState';
 import { ResetPasswordView } from './views/ResetPasswordView';
 import { LinkAccountModal } from './components/auth/LinkAccountModal';
 import { GuestMigrationModal } from './components/auth/GuestMigrationModal';
@@ -192,8 +194,22 @@ const MainScreen = () => {
 };
 
 const AppContent = () => {
-  const { session, isGuestMode, isAuthLoading, isResetPasswordModalOpen } = useApp();
+  const { session, isGuestMode, isAuthLoading, isResetPasswordModalOpen, storageWarning, dismissStorageWarning, pendingSyncCount, retryPendingSync, syncStatus } = useApp();
   const isDesktop = useIsDesktop();
+  const [routePath, setRoutePath] = useState(() => (typeof window !== 'undefined' ? window.location.pathname : '/'));
+
+  const isAllowedPath =
+    routePath === '/' ||
+    routePath === '' ||
+    routePath === '/index.html' ||
+    hasAuthCallbackParams() ||
+    (import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('onboarding') === 'preview');
+
+  useEffect(() => {
+    const onPop = () => setRoutePath(window.location.pathname);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   if (isAuthLoading) {
     return (
@@ -217,7 +233,7 @@ const AppContent = () => {
 
           <div className="app-splash-security-tag">
             <ShieldCheck size={12} strokeWidth={2.4} />
-            <span>Sesi Terenkripsi & Terproteksi Cloud</span>
+            <span>Menyiapkan Ruang Kerja Aman</span>
           </div>
         </div>
       </div>
@@ -233,8 +249,105 @@ const AppContent = () => {
     );
   }
 
+  // URL tidak dikenal -> tampilkan halaman 404 yang jelas (tanpa merusak auth callback / reset password)
+  if (!isAllowedPath) {
+    return (
+      <NotFoundView
+        onGoHome={() => {
+          setRoutePath('/');
+        }}
+      />
+    );
+  }
+
   return (
     <>
+      {storageWarning && (
+        <div
+          role="alert"
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            zIndex: 9999,
+            background: '#FEF2F2',
+            borderBottom: '1px solid #FECACA',
+            color: '#991B1B',
+            padding: '10px 14px',
+            fontSize: '12.5px',
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px'
+          }}
+        >
+          <span>{storageWarning}</span>
+          <button
+            type="button"
+            onClick={dismissStorageWarning}
+            style={{
+              background: '#FEE2E2',
+              border: '1px solid #FCA5A5',
+              color: '#991B1B',
+              borderRadius: '8px',
+              padding: '4px 10px',
+              fontSize: '12px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              flexShrink: 0
+            }}
+          >
+            Tutup
+          </button>
+        </div>
+      )}
+      {session && !isGuestMode && pendingSyncCount > 0 && (
+        <div
+          role="status"
+          style={{
+            position: 'fixed',
+            bottom: isDesktop ? '16px' : '82px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 9990,
+            background: '#FFFBEB',
+            border: '1px solid #FDE68A',
+            color: '#92400E',
+            padding: '8px 14px',
+            borderRadius: '999px',
+            fontSize: '12px',
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+            boxShadow: '0 8px 24px rgba(15, 23, 42, 0.12)',
+            maxWidth: 'calc(100vw - 24px)'
+          }}
+        >
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {syncStatus.message || `${pendingSyncCount} perubahan menunggu sync cloud`}
+          </span>
+          <button
+            type="button"
+            onClick={() => retryPendingSync()}
+            style={{
+              background: '#D97706',
+              color: '#FFFFFF',
+              border: 'none',
+              borderRadius: '999px',
+              padding: '4px 10px',
+              fontSize: '11.5px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              flexShrink: 0
+            }}
+          >
+            Coba Lagi
+          </button>
+        </div>
+      )}
       {!session && !isGuestMode ? (
         <div className={isDesktop ? 'desktop-auth-frame' : 'mobile-device-frame'}>
           <AuthView />

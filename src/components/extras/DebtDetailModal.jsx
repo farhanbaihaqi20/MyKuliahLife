@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { formatRupiahNumber } from '../../utils/formatters';
+import { getAccountDisplayName } from '../../utils/financeLedger';
 
 const formatShortDateId = (isoStr) => {
   if (!isoStr) return '-';
@@ -152,7 +153,7 @@ export const DebtDetailModal = ({ isOpen, onClose, debt, onEdit, onPay, onDelete
                 <span>{formatShortDateId(debt.createdDate)}</span>
                 <span>&middot;</span>
                 <Wallet size={11} />
-                <span>{debt.accountName || 'Dompet'}</span>
+                <span>{getAccountDisplayName(data?.accounts, debt.accountId, debt.accountName || 'Dompet')}</span>
               </span>
             </div>
           </div>
@@ -241,7 +242,7 @@ export const DebtDetailModal = ({ isOpen, onClose, debt, onEdit, onPay, onDelete
                   <div>
                     <div className="debt-history-note">{p.note || 'Pembayaran'}</div>
                     <div className="debt-history-date">
-                      {formatShortDateId(p.date)} &middot; {p.accountName}
+                      {formatShortDateId(p.date)} &middot; {getAccountDisplayName(data?.accounts, p.accountId, p.accountName || 'Dompet')}
                     </div>
                   </div>
                   <div className="debt-history-amount">+Rp {formatRupiahNumber(p.amount)}</div>

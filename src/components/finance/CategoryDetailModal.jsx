@@ -9,6 +9,8 @@ import {
   Sliders
 } from 'lucide-react';
 import { maskMoney, formatRupiahNumber } from '../../utils/formatters';
+import { useApp } from '../../context/AppContext';
+import { getAccountDisplayName } from '../../utils/financeLedger';
 import { CategoryIcon } from '../common/CategoryIcon';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 
@@ -24,6 +26,7 @@ export const CategoryDetailModal = ({
   onAddTransactionForCategory,
   onOpenBudgetSettings
 }) => {
+  const { data: appData } = useApp();
   const [filterPeriod, setFilterPeriod] = useState('cycle'); // 'cycle' | 'all'
 
   // Close cleanly with Escape key
@@ -271,10 +274,10 @@ export const CategoryDetailModal = ({
                         </span>
                         <div className="cat-tx-meta-line">
                           <span>{formattedDate}</span>
-                          {tx.accountName && (
+                          {(tx.accountId || tx.accountName) && (
                             <>
                               <span className="meta-sep">•</span>
-                              <span className="meta-acc">{tx.accountName}</span>
+                              <span className="meta-acc">{getAccountDisplayName(appData?.accounts, tx.accountId, tx.accountName)}</span>
                             </>
                           )}
                           {tx.note && tx.note !== txTitle && (

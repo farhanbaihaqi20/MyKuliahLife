@@ -13,6 +13,12 @@ import {
 } from 'lucide-react';
 import { getLocalDateString } from '../../utils/formatters';
 import { exportStatementExcel } from '../../utils/statementExcel';
+import {
+  txInvolvesAccount,
+  isTransferFromAccount,
+  isTransferToAccount,
+  getAccountDisplayName
+} from '../../utils/financeLedger';
 import { CategoryIcon } from '../common/CategoryIcon';
 import { getAccountTypeIcon } from '../../utils/accountBrand';
 
@@ -149,12 +155,7 @@ export const FinancialStatementModal = ({
   const { transactionsChronological, summary, isTypeFiltered } = useMemo(() => {
     const matchAccountScope = (t) => {
       if (!selectedAccount) return true;
-      return (
-        t.accountName === selectedAccount.name ||
-        t.accountId === selectedAccount.id ||
-        t.sourceAccountId === selectedAccount.id ||
-        (t.type === 'transfer' && t.toAccountName === selectedAccount.name)
-      );
+      return txInvolvesAccount(t, selectedAccount.id);
     };
 
     const getTxDelta = (tx) => {
@@ -162,8 +163,8 @@ export const FinancialStatementModal = ({
       if (tx.type === 'income' || tx.type === 'debt_in') return amt;
       if (tx.type === 'expense' || tx.type === 'debt_out') return -amt;
       if (tx.type === 'transfer' && selectedAccount) {
-        if (tx.toAccountName === selectedAccount.name) return amt;
-        if (tx.accountName === selectedAccount.name) return -amt;
+        if (isTransferToAccount(tx, selectedAccount.id)) return amt;
+        if (isTransferFromAccount(tx, selectedAccount.id)) return -amt;
       }
       return 0;
     };
@@ -209,6 +210,8 @@ export const FinancialStatementModal = ({
       running += delta;
       return {
         ...tx,
+        accountDisplayName: getAccountDisplayName(data.accounts, tx.accountId, tx.accountName || '-'),
+        toAccountDisplayName: tx.type === 'transfer' ? getAccountDisplayName(data.accounts, tx.toAccountId, tx.toAccountName || 'Akun Lain') : null,
         delta,
         runningBalance: running
       };
@@ -723,12 +726,14 @@ export const FinancialStatementModal = ({
                         const isTransfer = tx.type === 'transfer';
                         const isIncoming = tx.delta > 0;
                         const isOutgoing = tx.delta < 0;
+                        const srcLabel = getAccountDisplayName(data.accounts, tx.accountId, tx.accountName || '-');
+                        const dstLabel = getAccountDisplayName(data.accounts, tx.toAccountId, tx.toAccountName || 'Akun Lain');
                         const title = isTransfer
                           ? selectedAccount
-                            ? tx.accountName === selectedAccount.name
-                              ? `Transfer ke ${tx.toAccountName || 'Akun Lain'}`
-                              : `Transfer dari ${tx.accountName || 'Akun Lain'}`
-                            : `${tx.accountName || '-'} → ${tx.toAccountName || 'Akun Lain'}`
+                            ? isTransferFromAccount(tx, selectedAccount.id)
+                              ? `Transfer ke ${dstLabel}`
+                              : `Transfer dari ${srcLabel}`
+                            : `${srcLabel} → ${dstLabel}`
                           : tx.merchant || tx.category || 'Transaksi';
                         const showSubNote = tx.note && tx.note.trim() !== title.trim();
 
@@ -747,9 +752,9 @@ export const FinancialStatementModal = ({
                               </span>
                             </td>
                             <td className="es-col-acc">
-                              {isTransfer && tx.toAccountName
-                                ? `${tx.accountName} → ${tx.toAccountName}`
-                                : tx.accountName || '-'}
+                              {isTransfer && (tx.toAccountId || tx.toAccountName)
+                                ? `${srcLabel} → ${dstLabel}`
+                                : srcLabel}
                             </td>
                             <td className="col-kind">
                               <span className={`es-kind-pill ${isIncoming ? 'in' : isOutgoing ? 'out' : 'tr'}`}>

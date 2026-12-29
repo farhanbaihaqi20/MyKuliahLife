@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { getAccountDisplayName } from '../../utils/financeLedger';
 import { maskMoney, getRelativeDateInfo, getLocalDateString } from '../../utils/formatters';
 import { SmartBudgetTipCard } from '../finance/SmartBudgetTipCard';
 import { AccumulativeBalanceModal } from '../finance/AccumulativeBalanceModal';
@@ -338,8 +339,8 @@ export const DesktopHomeView = () => {
                             <span>•</span>
                             <span className="desktop-wallet-chip">
                               {isTransfer
-                                ? `${tx.accountName} → ${tx.toAccountName || 'Dompet'}`
-                                : tx.accountName || 'Dompet'}
+                                ? `${getAccountDisplayName(data.accounts, tx.accountId, tx.accountName || 'Dompet')} → ${getAccountDisplayName(data.accounts, tx.toAccountId, tx.toAccountName || 'Dompet')}`
+                                : getAccountDisplayName(data.accounts, tx.accountId, tx.accountName || 'Dompet')}
                             </span>
                           </div>
                         </div>
