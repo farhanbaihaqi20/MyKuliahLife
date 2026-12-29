@@ -1,5 +1,5 @@
-# robots.txt for MyKuliahLife (https://mykuliahlife.web.id)
+# robots.txt for MyKuliahLife (https://www.mykuliahlife.web.id)
 User-agent: *
 Allow: /
 
-Sitemap: https://mykuliahlife.web.id/sitemap.xml
+Sitemap: https://www.mykuliahlife.web.id/sitemap.xml
