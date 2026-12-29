@@ -1,17 +1,4 @@
 {
-  "redirects": [
-    {
-      "source": "/:path*",
-      "has": [
-        {
-          "type": "host",
-          "value": "www.mykuliahlife.web.id"
-        }
-      ],
-      "destination": "https://mykuliahlife.web.id/:path*",
-      "permanent": true
-    }
-  ],
   "rewrites": [
     {
       "source": "/privacy",
