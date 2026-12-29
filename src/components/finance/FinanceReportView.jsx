@@ -270,14 +270,14 @@ export const FinanceReportView = ({ onEditTransaction }) => {
     const now = new Date();
 
     for (let i = 5; i >= 0; i--) {
-      const refD = new Date(now.getFullYear(), now.getMonth() - i, 15);
-      const cycle = getFinancialCycle(startDayOfMonth, refD);
+      const cycle = getFinancialCycleForMonthOffset(startDayOfMonth, now, i);
+      const refIso = startDayOfMonth === 1 ? cycle.startDate : cycle.endDate;
+      const [y, rm] = refIso.split('-').map(Number);
+      const mIdx = rm - 1;
       const cycleTxs = (data.transactions || []).filter(
         (t) => t.type === 'expense' && cycle.isDateInCycle(t.date)
       );
       const amount = cycleTxs.reduce((s, t) => s + (Number(t.amount) || 0), 0);
-      const mIdx = refD.getMonth();
-      const y = refD.getFullYear();
 
       list.push({
         offset: i,
@@ -316,15 +316,16 @@ export const FinanceReportView = ({ onEditTransaction }) => {
     const now = new Date();
     for (let i = 0; i <= 11; i++) {
       if (i === monthOffset) continue;
-      const refD = new Date(now.getFullYear(), now.getMonth() - i, 15);
-      const cycle = getFinancialCycle(startDayOfMonth, refD);
+      const cycle = getFinancialCycleForMonthOffset(startDayOfMonth, now, i);
       const hasAny = (data.transactions || []).some(
         (t) => t.type === 'expense' && cycle.isDateInCycle(t.date)
       );
       if (hasAny) {
+        const refIso = startDayOfMonth === 1 ? cycle.startDate : cycle.endDate;
+        const [ry, rm] = refIso.split('-').map(Number);
         return {
           offset: i,
-          label: `${INDONESIAN_MONTHS[refD.getMonth()]} ${refD.getFullYear()}`
+          label: `${INDONESIAN_MONTHS[rm - 1]} ${ry}`
         };
       }
     }
