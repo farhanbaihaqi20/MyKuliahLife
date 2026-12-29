@@ -4,5 +4,5 @@
 Contact: mailto:admin@mykuliahlife.web.id
 Expires: 2027-12-31T23:59:59.000Z
 Preferred-Languages: id, en
-Canonical: https://mykuliahlife.web.id/.well-known/security.txt
-Policy: https://mykuliahlife.web.id
+Canonical: https://www.mykuliahlife.web.id/.well-known/security.txt
+Policy: https://www.mykuliahlife.web.id/security.html

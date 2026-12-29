@@ -9,6 +9,10 @@
       "destination": "/terms.html"
     },
     {
+      "source": "/security",
+      "destination": "/security.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
