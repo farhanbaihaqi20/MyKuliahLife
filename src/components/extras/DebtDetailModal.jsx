@@ -35,7 +35,7 @@ const getMonogram = (name) => {
 };
 
 export const DebtDetailModal = ({ isOpen, onClose, debt, onEdit, onPay, onDeleted }) => {
-  const { deleteDebt } = useApp();
+  const { data, deleteDebt } = useApp();
   const [copiedReminder, setCopiedReminder] = useState(false);
   const [isConfirmDelete, setIsConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);

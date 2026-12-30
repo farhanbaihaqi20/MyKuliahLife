@@ -57,6 +57,7 @@ const getComponentIcon = (componentKey, category) => {
 
 export const MaintenanceDashboard = ({ onBack }) => {
   const {
+    data,
     fuelSettings = {},
     maintenanceLogs = [],
     maintenanceOverview,
@@ -649,7 +650,7 @@ export const MaintenanceDashboard = ({ onBack }) => {
                             <span>·</span>
                             <span className="mt-history-wallet">
                               <Wallet size={11} />
-                              {getAccountDisplayName(data.accounts, log.accountId, log.accountName || 'Dompet')}
+                              {getAccountDisplayName(data?.accounts, log.accountId, log.accountName || 'Dompet')}
                             </span>
                           </>
                         )}
@@ -773,7 +774,7 @@ export const MaintenanceDashboard = ({ onBack }) => {
                   />
                   <span>
                     Ikut hapus transaksi di Keuangan &amp; kembalikan saldo{' '}
-                    <strong>{getAccountDisplayName(data.accounts, deletingLog.accountId, deletingLog.accountName || 'Dompet')}</strong>
+                    <strong>{getAccountDisplayName(data?.accounts, deletingLog.accountId, deletingLog.accountName || 'Dompet')}</strong>
                   </span>
                 </label>
               )}

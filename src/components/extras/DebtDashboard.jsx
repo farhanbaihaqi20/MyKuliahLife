@@ -58,6 +58,7 @@ const getDueDiffDays = (dueDateStr) => {
 
 export const DebtDashboard = ({ onBack }) => {
   const {
+    data,
     debts = [],
     totalReceivable = 0,
     totalPayable = 0,
@@ -154,7 +155,7 @@ export const DebtDashboard = ({ onBack }) => {
       // newest
       return String(b.createdDate || '').localeCompare(String(a.createdDate || ''));
     });
-  }, [debts, filterTab, searchQuery, sortBy]);
+  }, [debts, data?.accounts, filterTab, searchQuery, sortBy]);
 
   return (
     <div className="dt-root animate-fade-in">
