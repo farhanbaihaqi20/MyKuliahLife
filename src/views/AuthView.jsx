@@ -4,7 +4,17 @@ import { Eye, EyeOff, Lock, Mail, User, ArrowRight, ShieldCheck, CheckCircle2, A
 import GoogleIcon from '../components/auth/GoogleIcon';
 import { DesktopAuthShowcase } from '../components/auth/DesktopAuthShowcase';
 import { useIsDesktop } from '../hooks/useIsDesktop';
-import { validateStrongPassword, evaluatePasswordStrength, formatAuthError, isValidEmail, sanitizeText } from '../utils/security';
+import {
+  validateStrongPassword,
+  evaluatePasswordStrength,
+  formatAuthError,
+  isValidEmail,
+  sanitizeText,
+  isExistingSupabaseAccountResponse,
+  isAlreadyRegisteredErrorMessage,
+  isRateLimitAuthError,
+  isNetworkOrUnavailableError
+} from '../utils/security';
 
 export const AuthView = () => {
   const { login, loginWithGoogle, register, resetPassword, enterLocalGuestAccount, enterDemoMode, hasSavedGuestAccount, verifySignupOtp, resendSignupOtp } = useApp();
@@ -21,8 +31,27 @@ export const AuthView = () => {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [termsError, setTermsError] = useState(false);
+  const [authHintAction, setAuthHintAction] = useState(null); // null | 'existing_account' | 'forgot_sent'
 
   const passwordStrength = mode === 'register' ? evaluatePasswordStrength(password) : null;
+
+  const switchAuthMode = (nextMode, { clearPassword = false } = {}) => {
+    setMode(nextMode);
+    setErrorMsg('');
+    setSuccessMsg('');
+    setTermsError(false);
+    setAuthHintAction(null);
+    if (clearPassword) setPassword('');
+    if (nextMode !== 'verify_otp') setOtpDigits(['', '', '', '', '', '']);
+  };
+
+  const handleEmailChange = (value) => {
+    setEmail(value);
+    if (authHintAction === 'existing_account') {
+      setAuthHintAction(null);
+      setErrorMsg('');
+    }
+  };
 
   // OTP Verification States
   const [pendingEmail, setPendingEmail] = useState('');
@@ -172,6 +201,7 @@ export const AuthView = () => {
   const handleGoogleSignIn = async () => {
     setErrorMsg('');
     setSuccessMsg('');
+    setAuthHintAction(null);
     if (mode === 'register' && !agreedToTerms) {
       setTermsError(true);
       setErrorMsg('Harap setujui Ketentuan Layanan dan Kebijakan Privasi sebelum mendaftar.');
@@ -199,8 +229,9 @@ export const AuthView = () => {
 
     setErrorMsg('');
     setSuccessMsg('');
+    setAuthHintAction(null);
 
-    const cleanEmail = email ? email.trim() : '';
+    const cleanEmail = email ? email.trim().toLowerCase() : '';
     if (!cleanEmail) {
       setErrorMsg('Harap masukkan alamat email mahasiswa Anda.');
       return;
@@ -212,26 +243,38 @@ export const AuthView = () => {
 
     setLoading(true);
     try {
-      // Panggil reset password langsung tanpa ekspos RPC publik (mencegah email enumeration)
+      // Panggil reset password langsung tanpa ekspos RPC publik (tetap cegah email enumeration)
       const res = await resetPassword(cleanEmail);
 
-      // Cooldown 60 detik setelah setiap pengiriman pemulihan kata sandi
+      if (!res.success) {
+        if (isRateLimitAuthError(res.error)) {
+          const cooldownTime = Date.now() + 60000;
+          setForgotCooldownUntil(cooldownTime);
+          sessionStorage.setItem('mkl_auth_forgot_cooldown', cooldownTime.toString());
+          setErrorMsg('Batas pengiriman email keamanan tercapai. Harap tunggu beberapa saat sebelum mencoba lagi.');
+          return;
+        }
+        if (isNetworkOrUnavailableError(res.error)) {
+          setErrorMsg(formatAuthError(res.error));
+          return;
+        }
+      }
+
+      // Cooldown 60 detik hanya saat permintaan benar-benar diproses server
       const cooldownTime = Date.now() + 60000;
       setForgotCooldownUntil(cooldownTime);
       sessionStorage.setItem('mkl_auth_forgot_cooldown', cooldownTime.toString());
 
-      if (!res.success) {
-        if (res.error?.toLowerCase().includes('rate limit') || res.error?.toLowerCase().includes('security purposes')) {
-          setErrorMsg('Batas pengiriman email keamanan tercapai. Harap tunggu beberapa saat sebelum mencoba lagi.');
-        } else {
-          // Respon netral demi mencegah email enumeration (OWASP recommendation)
-          setSuccessMsg(`Jika email ${cleanEmail} terdaftar di MyKuliahLife, instruksi dan tautan pemulihan kata sandi telah dikirim. Silakan periksa kotak masuk atau folder spam Anda.`);
-        }
-      } else {
-        setSuccessMsg(`Jika email ${cleanEmail} terdaftar di MyKuliahLife, instruksi dan tautan pemulihan kata sandi telah dikirim. Silakan periksa kotak masuk atau folder spam Anda.`);
-      }
+      setSuccessMsg(
+        `Permintaan pemulihan diproses. Jika ${cleanEmail} terdaftar dengan kata sandi, tautan reset telah dikirim.`
+      );
+      setAuthHintAction('forgot_sent');
     } catch (err) {
-      setErrorMsg('Terjadi kendala saat memproses permintaan pemulihan kata sandi.');
+      if (isNetworkOrUnavailableError(err)) {
+        setErrorMsg(formatAuthError(err));
+      } else {
+        setErrorMsg('Terjadi kendala saat memproses permintaan pemulihan kata sandi.');
+      }
     } finally {
       setLoading(false);
     }
@@ -241,6 +284,7 @@ export const AuthView = () => {
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
+    setAuthHintAction(null);
 
     if (mode === 'login' && loginCountdown > 0) {
       setErrorMsg(`Akses masuk sementara dikunci demi keamanan. Silakan tunggu ${loginCountdown} detik.`);
@@ -321,20 +365,31 @@ export const AuthView = () => {
           sessionStorage.removeItem('mkl_auth_login_lockout');
         }
       } else {
-        const res = await register(cleanEmail, password, { full_name: sanitizeText(fullName.trim() || 'Mahasiswa', 150) });
+        const normalizedEmail = cleanEmail.toLowerCase();
+        const res = await register(normalizedEmail, password, { full_name: sanitizeText(fullName.trim() || 'Mahasiswa', 150) });
         if (!res.success) {
-          setErrorMsg(formatAuthError(res.error || 'Gagal mendaftar. Silakan coba lagi.'));
+          if (isAlreadyRegisteredErrorMessage(res.error)) {
+            setErrorMsg('Email ini sudah terdaftar. Jika lupa sandi atau dulu mendaftar dengan Google, gunakan pilihan di bawah.');
+            setAuthHintAction('existing_account');
+          } else {
+            setErrorMsg(formatAuthError(res.error || 'Gagal mendaftar. Silakan coba lagi.'));
+          }
+        } else if (isExistingSupabaseAccountResponse(res.data)) {
+          // Supabase obfuscated response (Confirm Email ON): identities === [] means email already exists.
+          // Do NOT navigate to verify_otp and do NOT trigger the 30s signup cooldown since no OTP was sent.
+          setErrorMsg('Email ini sudah terdaftar. Jika lupa sandi atau dulu mendaftar dengan Google, gunakan pilihan di bawah.');
+          setAuthHintAction('existing_account');
         } else {
-          // Cooldown 30 detik setelah pendaftaran
+          // Cooldown 30 detik setelah pendaftaran baru yang benar-benar memproses email OTP
           const cooldownTime = Date.now() + 30000;
           setRegisterCooldownUntil(cooldownTime);
           sessionStorage.setItem('mkl_auth_register_cooldown', cooldownTime.toString());
 
           if (res.data?.user && !res.data?.session) {
-            setPendingEmail(cleanEmail);
+            setPendingEmail(normalizedEmail);
             setMode('verify_otp');
             setOtpDigits(['', '', '', '', '', '']);
-            setSuccessMsg(`Pendaftaran berhasil! Kode verifikasi 6 digit telah dikirim ke ${cleanEmail}. Masukkan kode di bawah ini atau klik tautan di email kamu.`);
+            setSuccessMsg(`Pendaftaran berhasil! Kode verifikasi 6 digit telah dikirim ke ${normalizedEmail}. Masukkan kode di bawah ini atau klik tautan di email kamu.`);
           }
         }
       }
@@ -380,11 +435,7 @@ export const AuthView = () => {
               <button
                 type="button"
                 className="dauth-inline-link"
-                onClick={() => {
-                  setMode('login');
-                  setErrorMsg('');
-                  setSuccessMsg('');
-                }}
+                onClick={() => switchAuthMode('login')}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginBottom: 12, color: '#64748B' }}
               >
                 <ArrowLeft size={13} />
@@ -396,16 +447,67 @@ export const AuthView = () => {
             <p className="dauth-subheading">{desktopSubtitle}</p>
 
             {errorMsg && (
-              <div className="dauth-alert is-error" role="alert">
-                <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
-                <span>{formatAuthError(errorMsg)}</span>
+              <div className="dauth-alert is-error is-column" role="alert">
+                <div className="auth-alert-top">
+                  <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+                  <span>{formatAuthError(errorMsg)}</span>
+                </div>
+                {authHintAction === 'existing_account' && (
+                  <div className="auth-hint-actions">
+                    <button
+                      type="button"
+                      className="auth-hint-btn is-primary"
+                      onClick={() => switchAuthMode('login')}
+                    >
+                      Masuk
+                    </button>
+                    <button
+                      type="button"
+                      className="auth-hint-btn"
+                      onClick={() => switchAuthMode('forgot', { clearPassword: true })}
+                    >
+                      Lupa Sandi?
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
             {successMsg && (
               <div className="dauth-alert is-success" role="status">
                 <CheckCircle2 size={15} style={{ flexShrink: 0, marginTop: 1 }} />
-                <span>{successMsg}</span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <span>{successMsg}</span>
+                </div>
+              </div>
+            )}
+
+            {authHintAction === 'forgot_sent' && mode === 'forgot' && (
+              <div className="auth-recovery-help">
+                <p className="auth-recovery-help-title">Belum menerima email dalam 1–2 menit?</p>
+                <ul className="auth-recovery-help-list">
+                  <li>Periksa folder <strong>Spam</strong> atau <strong>Promosi</strong> serta ejaan email.</li>
+                  <li>Jika dulu daftar lewat Google, gunakan tombol masuk Google.</li>
+                  <li>Jika email belum terdaftar, silakan buat akun baru.</li>
+                </ul>
+                <div className="auth-hint-actions">
+                  <button
+                    type="button"
+                    className="auth-hint-btn"
+                    onClick={handleGoogleSignIn}
+                    disabled={isGoogleLoading || loading}
+                  >
+                    <GoogleIcon size={13} />
+                    <span>Masuk Google</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="auth-hint-btn is-primary"
+                    onClick={() => switchAuthMode('register', { clearPassword: true })}
+                  >
+                    Daftar Baru
+                  </button>
+                </div>
               </div>
             )}
 
@@ -469,12 +571,7 @@ export const AuthView = () => {
                   <button
                     type="button"
                     className="dauth-inline-link"
-                    onClick={() => {
-                      setMode('login');
-                      setErrorMsg('');
-                      setSuccessMsg('');
-                      setOtpDigits(['', '', '', '', '', '']);
-                    }}
+                    onClick={() => switchAuthMode('login')}
                     style={{ color: '#64748B' }}
                   >
                     Ganti email
@@ -493,7 +590,7 @@ export const AuthView = () => {
                       className="dauth-input"
                       placeholder="nama@kampus.ac.id"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => handleEmailChange(e.target.value)}
                       required
                       disabled={loading || forgotCountdown > 0}
                     />
@@ -528,12 +625,7 @@ export const AuthView = () => {
                     role="tab"
                     aria-selected={mode === 'login'}
                     className={`dauth-tab ${mode === 'login' ? 'active' : ''}`}
-                    onClick={() => {
-                      setMode('login');
-                      setErrorMsg('');
-                      setSuccessMsg('');
-                      setTermsError(false);
-                    }}
+                    onClick={() => switchAuthMode('login')}
                   >
                     Masuk
                   </button>
@@ -542,12 +634,7 @@ export const AuthView = () => {
                     role="tab"
                     aria-selected={mode === 'register'}
                     className={`dauth-tab ${mode === 'register' ? 'active' : ''}`}
-                    onClick={() => {
-                      setMode('register');
-                      setErrorMsg('');
-                      setSuccessMsg('');
-                      setTermsError(false);
-                    }}
+                    onClick={() => switchAuthMode('register')}
                   >
                     Daftar Akun
                   </button>
@@ -603,7 +690,7 @@ export const AuthView = () => {
                         className="dauth-input"
                         placeholder="nama@kampus.ac.id"
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => handleEmailChange(e.target.value)}
                         required
                         autoComplete="email"
                         disabled={loading || isGoogleLoading || (mode === 'login' && loginCountdown > 0) || (mode === 'register' && registerCountdown > 0)}
@@ -618,11 +705,7 @@ export const AuthView = () => {
                         <button
                           type="button"
                           className="dauth-inline-link"
-                          onClick={() => {
-                            setMode('forgot');
-                            setErrorMsg('');
-                            setSuccessMsg('');
-                          }}
+                          onClick={() => switchAuthMode('forgot', { clearPassword: true })}
                         >
                           Lupa kata sandi?
                         </button>
@@ -858,18 +941,67 @@ export const AuthView = () => {
         <div className="auth-modern-card">
           {/* Alerts */}
           {errorMsg && (
-            <div className="auth-modern-alert error">
-              <AlertCircle size={18} className="alert-icon" />
-              <div className="alert-body">
+            <div className="auth-modern-alert error is-column" role="alert">
+              <div className="auth-alert-top">
+                <AlertCircle size={16} className="alert-icon" />
                 <span className="alert-text">{formatAuthError(errorMsg)}</span>
               </div>
+              {authHintAction === 'existing_account' && (
+                <div className="auth-hint-actions">
+                  <button
+                    type="button"
+                    className="auth-hint-btn is-primary"
+                    onClick={() => switchAuthMode('login')}
+                  >
+                    Masuk
+                  </button>
+                  <button
+                    type="button"
+                    className="auth-hint-btn"
+                    onClick={() => switchAuthMode('forgot', { clearPassword: true })}
+                  >
+                    Lupa Sandi?
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
           {successMsg && (
-            <div className="auth-modern-alert success">
+            <div className="auth-modern-alert success" role="status">
               <CheckCircle2 size={16} className="alert-icon" />
-              <span>{successMsg}</span>
+              <div className="alert-body">
+                <span>{successMsg}</span>
+              </div>
+            </div>
+          )}
+
+          {authHintAction === 'forgot_sent' && mode === 'forgot' && (
+            <div className="auth-recovery-help">
+              <p className="auth-recovery-help-title">Belum menerima email dalam 1–2 menit?</p>
+              <ul className="auth-recovery-help-list">
+                <li>Periksa folder <strong>Spam</strong> atau <strong>Promosi</strong> serta ejaan email.</li>
+                <li>Jika dulu daftar lewat Google, gunakan tombol masuk Google.</li>
+                <li>Jika email belum terdaftar, silakan buat akun baru.</li>
+              </ul>
+              <div className="auth-hint-actions">
+                <button
+                  type="button"
+                  className="auth-hint-btn"
+                  onClick={handleGoogleSignIn}
+                  disabled={isGoogleLoading || loading}
+                >
+                  <GoogleIcon size={13} />
+                  <span>Masuk dengan Google</span>
+                </button>
+                <button
+                  type="button"
+                  className="auth-hint-btn is-primary"
+                  onClick={() => switchAuthMode('register', { clearPassword: true })}
+                >
+                  Daftar Akun Baru
+                </button>
+              </div>
             </div>
           )}
 
@@ -972,12 +1104,7 @@ export const AuthView = () => {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setMode('login');
-                    setErrorMsg('');
-                    setSuccessMsg('');
-                    setOtpDigits(['', '', '', '', '', '']);
-                  }}
+                  onClick={() => switchAuthMode('login')}
                   style={{
                     background: 'none',
                     border: 'none',
@@ -997,11 +1124,7 @@ export const AuthView = () => {
                 <button
                   type="button"
                   className="auth-back-link-inline"
-                  onClick={() => {
-                    setMode('login');
-                    setErrorMsg('');
-                    setSuccessMsg('');
-                  }}
+                  onClick={() => switchAuthMode('login')}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -1037,7 +1160,7 @@ export const AuthView = () => {
                       className="auth-modern-input"
                       placeholder="nama@kampus.ac.id"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => handleEmailChange(e.target.value)}
                       required
                       disabled={loading || forgotCountdown > 0}
                     />
@@ -1101,24 +1224,14 @@ export const AuthView = () => {
                 <button
                   type="button"
                   className={`auth-modern-tab ${mode === 'login' ? 'active' : ''}`}
-                  onClick={() => {
-                    setMode('login');
-                    setErrorMsg('');
-                    setSuccessMsg('');
-                    setTermsError(false);
-                  }}
+                  onClick={() => switchAuthMode('login')}
                 >
                   Masuk
                 </button>
                 <button
                   type="button"
                   className={`auth-modern-tab ${mode === 'register' ? 'active' : ''}`}
-                  onClick={() => {
-                    setMode('register');
-                    setErrorMsg('');
-                    setSuccessMsg('');
-                    setTermsError(false);
-                  }}
+                  onClick={() => switchAuthMode('register')}
                 >
                   Daftar Akun
                 </button>
@@ -1152,7 +1265,7 @@ export const AuthView = () => {
                       className="auth-modern-input"
                       placeholder="nama@kampus.ac.id"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => handleEmailChange(e.target.value)}
                       required
                       disabled={loading || isGoogleLoading || (mode === 'login' && loginCountdown > 0) || (mode === 'register' && registerCountdown > 0)}
                     />
@@ -1166,11 +1279,7 @@ export const AuthView = () => {
                       <button
                         type="button"
                         className="auth-forgot-link-btn"
-                        onClick={() => {
-                          setMode('forgot');
-                          setErrorMsg('');
-                          setSuccessMsg('');
-                        }}
+                        onClick={() => switchAuthMode('forgot', { clearPassword: true })}
                         style={{
                           background: 'none',
                           border: 'none',

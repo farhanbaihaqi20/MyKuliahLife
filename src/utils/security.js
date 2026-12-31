@@ -390,3 +390,58 @@ export const formatAuthError = (error) => {
 
   return raw;
 };
+
+/**
+ * Detects Supabase Auth's obfuscated response for an already-registered email
+ * when "Confirm email" is enabled (returns user with session: null and identities: []).
+ * Fail-safe: returns false when identities is undefined/null so genuine new signups still proceed to OTP.
+ */
+export const isExistingSupabaseAccountResponse = (authData) => {
+  if (!authData || typeof authData !== 'object') return false;
+  if (authData.session) return false;
+  const identities = authData.user?.identities;
+  return Array.isArray(identities) && identities.length === 0;
+};
+
+/**
+ * Detects explicit "already registered" auth errors (e.g. when Confirm email is disabled).
+ */
+export const isAlreadyRegisteredErrorMessage = (error) => {
+  if (!error) return false;
+  const lower = (typeof error === 'string' ? error : error.message || String(error)).toLowerCase();
+  return (
+    lower.includes('user already registered') ||
+    lower.includes('user_already_exists') ||
+    lower.includes('already exists') ||
+    lower.includes('email already in use')
+  );
+};
+
+/**
+ * Detects rate-limit / security throttle errors from auth endpoints.
+ */
+export const isRateLimitAuthError = (error) => {
+  if (!error) return false;
+  const lower = (typeof error === 'string' ? error : error.message || String(error)).toLowerCase();
+  return (
+    lower.includes('rate limit') ||
+    lower.includes('too many requests') ||
+    lower.includes('security purposes') ||
+    lower.includes('over_email_send_rate_limit')
+  );
+};
+
+/**
+ * Detects network outages or unconfigured cloud service errors (never reveals email existence).
+ */
+export const isNetworkOrUnavailableError = (error) => {
+  if (!error) return false;
+  const lower = (typeof error === 'string' ? error : error.message || String(error)).toLowerCase();
+  return (
+    lower.includes('failed to fetch') ||
+    lower.includes('network error') ||
+    lower.includes('timeout') ||
+    lower.includes('belum aktif') ||
+    lower.includes('pemeliharaan')
+  );
+};

@@ -22,7 +22,11 @@ import {
 } from '../src/utils/wellnessAnalytics.js';
 import {
   validateStrongPassword,
-  evaluatePasswordStrength
+  evaluatePasswordStrength,
+  isExistingSupabaseAccountResponse,
+  isAlreadyRegisteredErrorMessage,
+  isRateLimitAuthError,
+  isNetworkOrUnavailableError
 } from '../src/utils/security.js';
 
 // --- dateCycle ---
@@ -241,4 +245,43 @@ test('evaluatePasswordStrength blocks predictable words+digits and requires comp
   assert.equal(validateStrongPassword('Kopi#Kampus92').valid, true);
   assert.equal(evaluatePasswordStrength('Password@123_2-22-2').label, 'Kuat');
   assert.equal(validateStrongPassword('Password@123_2-22-2').valid, true);
+});
+
+// --- Option A auth helpers ---
+test('Option A auth helpers safely distinguish existing vs new Supabase signUp responses', () => {
+  // Confirm Email ON + existing confirmed user -> session null & identities: []
+  assert.equal(
+    isExistingSupabaseAccountResponse({ user: { id: 'u1', identities: [] }, session: null }),
+    true
+  );
+
+  // Confirm Email ON + genuinely new user -> session null & identities: [{ provider: 'email' }]
+  assert.equal(
+    isExistingSupabaseAccountResponse({ user: { id: 'u2', identities: [{ provider: 'email' }] }, session: null }),
+    false
+  );
+
+  // Confirm Email OFF + new signup -> session present
+  assert.equal(
+    isExistingSupabaseAccountResponse({ user: { id: 'u3', identities: [] }, session: { access_token: 'tok' } }),
+    false
+  );
+
+  // Fail-safe: missing / null identities must NOT be misclassified as existing
+  assert.equal(isExistingSupabaseAccountResponse({ user: { id: 'u4' }, session: null }), false);
+  assert.equal(isExistingSupabaseAccountResponse({ user: { id: 'u5', identities: null }, session: null }), false);
+  assert.equal(isExistingSupabaseAccountResponse(null), false);
+
+  // Error classifiers
+  assert.equal(isAlreadyRegisteredErrorMessage('User already registered'), true);
+  assert.equal(isAlreadyRegisteredErrorMessage('user_already_exists'), true);
+  assert.equal(isAlreadyRegisteredErrorMessage('Invalid login credentials'), false);
+
+  assert.equal(isRateLimitAuthError('For security purposes, you can only request this once every 60 seconds'), true);
+  assert.equal(isRateLimitAuthError('over_email_send_rate_limit'), true);
+  assert.equal(isRateLimitAuthError('Invalid email'), false);
+
+  assert.equal(isNetworkOrUnavailableError('Failed to fetch'), true);
+  assert.equal(isNetworkOrUnavailableError('Layanan cloud saat ini belum aktif.'), true);
+  assert.equal(isNetworkOrUnavailableError('User already registered'), false);
 });

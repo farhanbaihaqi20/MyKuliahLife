@@ -145,6 +145,98 @@
   color: #1665D8;
 }
 
+/* Auth Option A: Inline Action Hints & Forgot-Password Guidance */
+.auth-modern-alert.is-column,
+.dauth-alert.is-column {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.auth-alert-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.auth-hint-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.auth-hint-btn {
+  width: 100%;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.auth-hint-btn:hover:not(:disabled) {
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+}
+
+.auth-hint-btn.is-primary {
+  background: #1665D8;
+  border-color: #1665D8;
+  color: #FFFFFF;
+}
+
+.auth-hint-btn.is-primary:hover:not(:disabled) {
+  background: #1254B7;
+  border-color: #1254B7;
+}
+
+.auth-hint-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.auth-recovery-help {
+  margin-bottom: 14px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  font-size: 11.5px;
+  color: #475569;
+  line-height: 1.48;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.auth-recovery-help-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.auth-recovery-help-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
 /* HomeView / DesktopHomeView: Subtle Mode Strip */
 .mkl-mode-strip {
   display: flex;
