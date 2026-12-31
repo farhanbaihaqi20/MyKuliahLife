@@ -1049,6 +1049,78 @@
   border-color: #FCA5A5;
 }
 
+/* Mobile Safe Separation: Isolated Danger Zone (above) & Exit Session (bottom) */
+.pf-mobile-danger-card {
+  background: #FFFBFB;
+  border: 1px solid #FECACA;
+  border-radius: 18px;
+  padding: 16px 15px;
+}
+
+.pf-mobile-exit-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pf-mobile-exit-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #64748B;
+}
+
+/* Desktop Safe Session Exit Row (Below Danger Zone, Above Legal Footer) */
+.pf-session-exit-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 15px 22px;
+  border-radius: 12px;
+  border: 1px solid #E5E7EB;
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.pf-session-exit-copy {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pf-session-exit-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #F1F5F9;
+  color: #334155;
+  border: 1px solid #E2E8F0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pf-session-exit-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.pf-session-exit-desc {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #64748B;
+  line-height: 1.45;
+}
+
 /* Legal & Version Meta Footer */
 .pf-legal-strip {
   display: flex;
@@ -1613,67 +1685,389 @@
 
 /* ----------------------------------------------------------------------------
    8. DESKTOP EXECUTIVE WORKSPACE (>= 1024px)
+   Unified 1280px width, equal-height summary row, full-width Settings Matrix,
+   isolated Danger Zone & centered full-width footer. Zero orphaned whitespace.
    ---------------------------------------------------------------------------- */
 @media (min-width: 1024px) {
   .pf-root {
-    max-width: 1140px;
-    margin: 0 auto;
-    padding: 4px 0 40px;
-    gap: 20px;
+    max-width: 100%;
+    margin: 0;
+    padding: 0 0 28px;
+    gap: 16px;
   }
 
   .pf-hero-card {
-    padding: 24px 28px;
-    border-radius: 24px;
+    padding: 20px 24px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #0E2A63 0%, #1656C1 60%, #1A6CE0 100%);
+    border: 1px solid rgba(147, 197, 253, 0.22);
+    box-shadow: 0 10px 24px -14px rgba(14, 42, 99, 0.42);
+  }
+
+  .pf-hero-top {
+    margin-bottom: 14px;
+  }
+
+  .pf-hero-kicker {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    border-radius: 6px;
+    font-size: 10px;
+  }
+
+  .pf-hero-status-chip {
+    border-radius: 6px;
+  }
+
+  .pf-hero-icon-btn,
+  .pf-hero-edit-btn {
+    height: 32px;
+    border-radius: 8px;
+  }
+
+  .pf-hero-icon-btn {
+    width: 32px;
   }
 
   .pf-hero-body {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    gap: 28px;
+    gap: 24px;
   }
 
   .pf-avatar-shell,
   .pf-avatar-frame {
-    width: 80px;
-    height: 80px;
-    border-radius: 20px;
+    width: 64px;
+    height: 64px;
+    border-radius: 12px;
+  }
+
+  .pf-avatar-upload-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
   }
 
   .pf-student-name {
-    font-size: 24px;
+    font-family: 'Plus Jakarta Sans', 'Geist', sans-serif;
+    font-size: 21px;
   }
 
+  /* Inline Hero Telemetry Strip separated by subtle vertical hairlines (NO boxes!) */
   .pf-hero-telemetry {
     flex-shrink: 0;
-    width: 440px;
-    padding-top: 0;
+    width: auto;
+    min-width: 410px;
+    padding: 0 0 0 24px;
     border-top: none;
-    gap: 10px;
+    border-left: 1px solid rgba(255, 255, 255, 0.18);
+    gap: 0;
   }
 
   .pf-telemetry-item {
-    padding: 12px 14px;
+    padding: 4px 18px;
+    border-radius: 0;
+    background: transparent;
+    border: none;
+    border-right: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .pf-telemetry-item:last-child {
+    border-right: none;
+    padding-right: 0;
   }
 
   .pf-telemetry-value {
-    font-size: 16.5px;
+    font-size: 16px;
   }
 
-  .pf-grid {
+  /* Desktop Sections Container */
+  .pf-desktop-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* Equal-Height 2-Column Overview Grid */
+  .pf-summary-row {
     display: grid;
-    grid-template-columns: minmax(0, 1.45fr) minmax(330px, 0.95fr);
-    gap: 20px;
-    align-items: start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
   }
 
   .pf-card {
-    padding: 22px 24px;
-    border-radius: 22px;
+    padding: 18px 20px;
+    border-radius: 12px;
+    border-color: #E5E7EB;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   }
 
-  .pf-kpi-val {
-    font-size: 18px;
+  .pf-summary-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .pf-card-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+  }
+
+  .pf-card-title {
+    font-family: 'Plus Jakarta Sans', 'Geist', sans-serif;
+    font-size: 14.5px;
+    font-weight: 700;
+  }
+
+  .pf-ghost-btn,
+  .pf-link-cta-btn,
+  .pf-neutral-action-btn,
+  .pf-danger-ghost-btn,
+  .pf-connect-google-btn {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+
+  /* Flat Tonal Metric Panel (NO outer border box inside white card!) */
+  .pf-flat-metric-block {
+    padding: 14px 16px;
+    border-radius: 9px;
+    background: #F8FAFC;
+    border: none;
+    margin-bottom: 14px;
+  }
+
+  .pf-feature-value {
+    font-family: 'Plus Jakarta Sans', 'Geist', sans-serif;
+    font-size: 24px;
+  }
+
+  .pf-feature-value.is-compact {
+    font-size: 19px;
+  }
+
+  .pf-predicate-pill {
+    border-radius: 6px;
+    font-size: 10.5px;
+    padding: 2px 8px;
+  }
+
+  /* Inline Hairline-Divided KPIs (NO nested cards!) */
+  .pf-inline-kpis {
+    display: grid;
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid #EEF2F6;
+  }
+
+  .pf-inline-kpis.cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .pf-inline-kpis.cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pf-inline-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 14px;
+    border-right: 1px solid #EEF2F6;
+    min-width: 0;
+  }
+
+  .pf-inline-kpi:first-child {
+    padding-left: 0;
+  }
+
+  .pf-inline-kpi:last-child {
+    border-right: none;
+    padding-right: 0;
+  }
+
+  .pf-inline-kpi-lbl {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748B;
+  }
+
+  .pf-inline-kpi-val {
+    font-size: 16px;
+    font-weight: 800;
+    color: #0F172A;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pf-inline-kpi-val.is-emerald { color: #047857; }
+  .pf-inline-kpi-val.is-rose { color: #B91C1C; }
+  .pf-inline-kpi-val.is-amber { color: #B45309; }
+
+  .pf-inline-kpi-sub {
+    font-size: 11px;
+    color: #64748B;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Enterprise Full-Width Settings Matrix */
+  .pf-settings-matrix {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .pf-matrix-head {
+    padding: 16px 22px;
+    border-bottom: 1px solid #EEF2F6;
+    background: #FAFBFD;
+  }
+
+  .pf-matrix-row {
+    display: grid;
+    grid-template-columns: minmax(260px, 1.25fr) minmax(240px, 1.15fr) minmax(136px, auto);
+    align-items: center;
+    gap: 20px;
+    padding: 16px 22px;
+    border-bottom: 1px solid #EEF2F6;
+  }
+
+  .pf-matrix-row:last-child {
+    border-bottom: none;
+  }
+
+  .pf-matrix-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .pf-matrix-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #EFF6FF;
+    color: #1665D8;
+    border: 1px solid #DBEAFE;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .pf-matrix-icon.is-slate {
+    background: #F1F5F9;
+    color: #334155;
+    border-color: #E2E8F0;
+  }
+
+  .pf-matrix-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .pf-cycle-pill,
+  .pf-storage-pill,
+  .pf-state-pill {
+    border-radius: 6px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px;
+  }
+
+  .pf-matrix-providers {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .pf-matrix-providers > .pf-storage-pill {
+    width: fit-content;
+    align-self: flex-start;
+  }
+
+  .pf-inline-provider {
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: #F8FAFC;
+    border: 1px solid #EEF2F6;
+    min-width: 0;
+  }
+
+  .pf-inline-provider-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #0F172A;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pf-matrix-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  /* Isolated Full-Width Danger Zone */
+  .pf-danger-zone {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 16px 22px;
+    border-radius: 12px;
+    border: 1px solid #FECACA;
+    background: #FFFBFB;
+  }
+
+  .pf-danger-title {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #991B1B;
+  }
+
+  .pf-danger-desc {
+    margin: 3px 0 0;
+    font-size: 12px;
+    color: #64748B;
+    line-height: 1.45;
+  }
+
+  /* Full-Width Centered Legal Footer */
+  .pf-legal-strip.is-full-width {
+    width: 100%;
+    padding: 10px 0 4px;
+    flex-direction: row;
+    justify-content: space-between;
+    border-top: 1px solid #E5E7EB;
+    margin-top: 4px;
   }
 }

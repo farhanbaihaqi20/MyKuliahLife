@@ -1489,7 +1489,7 @@
    ============================================================================ */
 @media (min-width: 1024px) {
   .fn-root {
-    gap: 22px;
+    gap: 16px;
   }
 
   /* Hide Mobile Dock & redundant mobile section headers on Desktop */
@@ -1507,10 +1507,11 @@
   }
 
   .fn-desktop-header-text h2 {
+    font-family: 'Plus Jakarta Sans', 'Geist', sans-serif;
     font-size: 20px;
     font-weight: 800;
     color: #0F172A;
-    letter-spacing: -0.45px;
+    letter-spacing: -0.025em;
     margin: 0;
   }
 
@@ -1532,52 +1533,56 @@
   .fn-dompet-top-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
-    gap: 20px;
+    gap: 16px;
     align-items: stretch;
   }
 
   .fn-wealth-card {
-    padding: 24px 26px;
+    padding: 22px 24px;
+    border-radius: 14px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
   }
 
   .fn-wealth-amount {
-    font-size: 36px;
+    font-size: 34px;
   }
 
   .fn-quick-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: 10px;
     height: 100%;
   }
 
   .fn-quick-action {
     flex-direction: row;
     justify-content: flex-start;
-    padding: 16px;
+    padding: 14px 16px;
     gap: 12px;
-    border-radius: 18px;
+    border-radius: 12px;
+    border-color: #E5E7EB;
     font-size: 13px;
     text-align: left;
   }
 
   .fn-quick-icon {
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
     flex-shrink: 0;
   }
 
-  /* TRUE Multi-Column Wallet Cards Grid (Kills stretched 1000px bars!) */
+  /* TRUE Multi-Column Wallet Cards Grid */
   .fn-wallet-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
+    gap: 14px;
   }
 
   .fn-wallet-card {
-    padding: 18px 20px;
+    padding: 16px 18px;
+    border-radius: 12px;
+    border-color: #E5E7EB;
   }
 
   /* Cross-Module Finance Pulse -> 4-column summary strip */

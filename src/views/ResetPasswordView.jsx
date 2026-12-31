@@ -14,10 +14,13 @@ import {
   Check
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { DesktopAuthShowcase } from '../components/auth/DesktopAuthShowcase';
+import { useIsDesktop } from '../hooks/useIsDesktop';
 import { validateStrongPassword, formatAuthError } from '../utils/security';
 
 export const ResetPasswordView = () => {
   const { updatePassword, setIsResetPasswordModalOpen, logout } = useApp();
+  const isDesktop = useIsDesktop();
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -92,6 +95,192 @@ export const ResetPasswordView = () => {
     }
     setIsResetPasswordModalOpen(false);
   };
+
+  if (isDesktop) {
+    return (
+      <div className="dauth-shell">
+        <main className="dauth-form-pane">
+          <div className="dauth-brand-row">
+            <img src="/logo.png" alt="MyKuliahLife" className="dauth-brand-logo" />
+            <span className="dauth-brand-wordmark">MyKuliahLife</span>
+            <span className="dauth-brand-tag">Keamanan</span>
+          </div>
+
+          <div className="dauth-form-center">
+            <div className="reset-valid-chip" style={{ marginBottom: 12 }}>
+              <CheckCircle2 size={12} strokeWidth={2.5} />
+              <span>Tautan pemulihan valid</span>
+            </div>
+            <h1 className="dauth-heading">Buat kata sandi baru</h1>
+            <p className="dauth-subheading">
+              Pilih kata sandi baru yang kuat untuk mengamankan akun Anda.
+            </p>
+
+            {errorMsg && (
+              <div className="dauth-alert is-error" role="alert">
+                <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+                <span>{formatAuthError(errorMsg)}</span>
+              </div>
+            )}
+
+            {successMsg && (
+              <div className="dauth-alert is-success" role="status">
+                <CheckCircle2 size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+                <span>{successMsg}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="dauth-form" noValidate>
+              <div className="dauth-field">
+                <label className="dauth-label" htmlFor="d-reset-new-password">
+                  Kata sandi baru
+                </label>
+                <div className="dauth-input-wrap">
+                  <Lock size={15} className="dauth-input-icon" />
+                  <input
+                    id="d-reset-new-password"
+                    type={showNewPassword ? 'text' : 'password'}
+                    className="dauth-input"
+                    placeholder="Minimal 8 karakter (huruf & angka)"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                    disabled={loading || !!successMsg}
+                    autoComplete="new-password"
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    className="dauth-pwd-toggle"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    aria-label="Tampilkan atau sembunyikan kata sandi baru"
+                  >
+                    {showNewPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+
+                {newPassword && (
+                  <div className="reset-strength-wrap" style={{ marginTop: 6 }}>
+                    <div className="reset-strength-bars">
+                      <div
+                        className="reset-strength-segment"
+                        style={{ backgroundColor: strength.score >= 1 ? strength.color : '#E2E8F0' }}
+                      />
+                      <div
+                        className="reset-strength-segment"
+                        style={{ backgroundColor: strength.score >= 2 ? strength.color : '#E2E8F0' }}
+                      />
+                      <div
+                        className="reset-strength-segment"
+                        style={{ backgroundColor: strength.score >= 3 ? strength.color : '#E2E8F0' }}
+                      />
+                    </div>
+                    <div className="reset-strength-meta">
+                      <span style={{ color: strength.color, fontWeight: 600 }}>{strength.label}</span>
+                      <span className="reset-strength-hint">Min. 8 karakter</span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="reset-req-list" aria-live="polite" style={{ marginTop: 6 }}>
+                  <span className={`reset-req-pill ${hasMinLength ? 'met' : ''}`}>
+                    <Check size={11} strokeWidth={3} />
+                    <span>Min. 8 karakter</span>
+                  </span>
+                  <span className={`reset-req-pill ${hasLetterAndNumber ? 'met' : ''}`}>
+                    <Check size={11} strokeWidth={3} />
+                    <span>Huruf &amp; angka</span>
+                  </span>
+                  <span className={`reset-req-pill ${isConfirmMatch ? 'met' : ''}`}>
+                    <Check size={11} strokeWidth={3} />
+                    <span>Konfirmasi cocok</span>
+                  </span>
+                </div>
+              </div>
+
+              <div className="dauth-field">
+                <label className="dauth-label" htmlFor="d-reset-confirm-password">
+                  Konfirmasi kata sandi baru
+                </label>
+                <div className="dauth-input-wrap">
+                  <Lock size={15} className="dauth-input-icon" />
+                  <input
+                    id="d-reset-confirm-password"
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    className={`dauth-input ${
+                      isConfirmMismatch ? 'input-mismatch' : isConfirmMatch ? 'input-match' : ''
+                    }`}
+                    placeholder="Ketik ulang kata sandi baru"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                    disabled={loading || !!successMsg}
+                    autoComplete="new-password"
+                  />
+                  <button
+                    type="button"
+                    className="dauth-pwd-toggle"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    aria-label="Tampilkan atau sembunyikan konfirmasi kata sandi"
+                  >
+                    {showConfirmPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+                {isConfirmMismatch && (
+                  <span className="reset-match-note error">Konfirmasi kata sandi belum cocok.</span>
+                )}
+                {isConfirmMatch && (
+                  <span className="reset-match-note success">Kata sandi cocok dan siap disimpan.</span>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                className="dauth-submit-btn"
+                disabled={loading || !!successMsg}
+                style={{ marginTop: 4 }}
+              >
+                {loading ? (
+                  <span className="auth-btn-spinner-wrap">
+                    <span className="auth-btn-spinner" />
+                    <span>Menyimpan kata sandi...</span>
+                  </span>
+                ) : (
+                  <>
+                    <span>Simpan &amp; Masuk</span>
+                    <ArrowRight size={15} />
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div style={{ marginTop: 14, textAlign: 'center' }}>
+              <button
+                type="button"
+                className="dauth-inline-link"
+                onClick={handleCancel}
+                disabled={loading || !!successMsg}
+                style={{ color: '#64748B', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+              >
+                <ArrowLeft size={13} />
+                <span>Batal &amp; kembali ke halaman masuk</span>
+              </button>
+            </div>
+          </div>
+
+          <footer className="dauth-rail-footer">
+            <span>&copy; 2026 MyKuliahLife</span>
+            <div className="dauth-rail-links">
+              <a href="/terms.html" target="_blank" rel="noopener noreferrer">Ketentuan</a>
+              <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privasi</a>
+            </div>
+          </footer>
+        </main>
+
+        <DesktopAuthShowcase variant="reset" />
+      </div>
+    );
+  }
 
   return (
     <div className="auth-modern-wrapper reset-password-wrapper">

@@ -1762,7 +1762,7 @@
 /* Desktop Breakpoint Refinements (>= 1024px) */
 @media (min-width: 1024px) {
   .desktop-workspace .ac-root {
-    gap: 18px;
+    gap: 16px;
   }
 
   /* Eliminate duplicate 4-tab bar & redundant semester banner on Desktop */

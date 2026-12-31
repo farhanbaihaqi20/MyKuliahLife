@@ -30,6 +30,7 @@ import {
   Info
 } from 'lucide-react';
 import GoogleIcon from '../components/auth/GoogleIcon';
+import { useIsDesktop } from '../hooks/useIsDesktop';
 import confetti from 'canvas-confetti';
 import { sanitizeImageUrl } from '../utils/security';
 import { getActiveAccounts } from '../utils/financeLedger';
@@ -72,6 +73,7 @@ export const ProfileSyncView = () => {
   } = useApp();
 
   const fileInputRef = useRef(null);
+  const isDesktop = useIsDesktop();
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [statusNotice, setStatusNotice] = useState(null);
   const [isDeleteCloudOpen, setIsDeleteCloudOpen] = useState(false);
@@ -606,7 +608,482 @@ export const ProfileSyncView = () => {
         </div>
       )}
 
-      {/* 2. ASYMMETRIC TWO-COLUMN WORKSPACE GRID */}
+      {/* 2. WORKSPACE SECTIONS (Enterprise Matrix on Desktop / Stacked Cards on Mobile) */}
+      {isDesktop ? (
+        <div className="pf-desktop-sections">
+          {/* Equal-Height 2-Column Executive Overview Row */}
+          <div className="pf-summary-row">
+            {/* A. Ringkasan Akademik */}
+            <section className="pf-card pf-summary-card" aria-labelledby="pf-academic-title">
+              <div className="pf-card-head">
+                <div className="pf-card-title-wrap">
+                  <div className="pf-card-icon">
+                    <GraduationCap size={17} />
+                  </div>
+                  <div>
+                    <h3 id="pf-academic-title" className="pf-card-title">Ringkasan Akademik</h3>
+                    <p className="pf-card-subtitle">Semester {activeSemester} &amp; capaian kumulatif</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="pf-ghost-btn"
+                  onClick={() => navigateTo('grades')}
+                >
+                  <span>Detail IPK</span>
+                  <ArrowUpRight size={13} />
+                </button>
+              </div>
+
+              <div className="pf-flat-metric-block">
+                <div className="pf-feature-row">
+                  <div>
+                    <div className="pf-feature-label">Indeks Prestasi Kumulatif</div>
+                    <div className="pf-feature-value-line">
+                      <span className="pf-feature-value is-blue">{cumulativeGpa.toFixed(2)}</span>
+                      <span className="pf-feature-scale">/ 4.00</span>
+                    </div>
+                  </div>
+                  <span className={`pf-predicate-pill ${gpaPredicate.tone}`}>{gpaPredicate.label}</span>
+                </div>
+
+                <div className="pf-progress-block">
+                  <div className="pf-progress-track">
+                    <div className="pf-progress-fill" style={{ width: `${gpaProgressPercent}%` }} />
+                  </div>
+                  <div className="pf-progress-meta">
+                    <span>Progres menuju target kelulusan</span>
+                    <span>
+                      Target <strong>{targetGpaNum.toFixed(2)}</strong> ({gpaProgressPercent}%)
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pf-inline-kpis cols-3">
+                <div className="pf-inline-kpi">
+                  <span className="pf-inline-kpi-lbl"><BookOpen size={12} /> Beban Studi</span>
+                  <strong className="pf-inline-kpi-val">{activeSemesterSks} SKS</strong>
+                  <span className="pf-inline-kpi-sub">Semester {activeSemester}</span>
+                </div>
+                <div className="pf-inline-kpi">
+                  <span className="pf-inline-kpi-lbl"><Layers size={12} /> Mata Kuliah</span>
+                  <strong className="pf-inline-kpi-val">{activeSemesterCourses.length} Matkul</strong>
+                  <span className="pf-inline-kpi-sub">Terjadwal aktif</span>
+                </div>
+                <div className="pf-inline-kpi">
+                  <span className="pf-inline-kpi-lbl"><Clock size={12} /> Tugas Aktif</span>
+                  <strong className={`pf-inline-kpi-val ${pendingAssignments.length > 0 ? 'is-rose' : 'is-emerald'}`}>
+                    {pendingAssignments.length} Tugas
+                  </strong>
+                  <span className="pf-inline-kpi-sub">
+                    {pendingAssignments.length > 0 ? 'Perlu selesai' : 'Semua tuntas'}
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            {/* B. Ringkasan Keuangan */}
+            <section className="pf-card pf-summary-card" aria-labelledby="pf-finance-title">
+              <div className="pf-card-head">
+                <div className="pf-card-title-wrap">
+                  <div className="pf-card-icon is-emerald">
+                    <Wallet size={17} />
+                  </div>
+                  <div>
+                    <h3 id="pf-finance-title" className="pf-card-title">Ringkasan Keuangan</h3>
+                    <p className="pf-card-subtitle">Status total aset, belanja siklus &amp; tagihan</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="pf-ghost-btn"
+                  onClick={() => navigateTo('finance', 'accounts')}
+                >
+                  <span>Buka Keuangan</span>
+                  <ArrowUpRight size={13} />
+                </button>
+              </div>
+
+              <div className="pf-flat-metric-block">
+                <div className="pf-fin-dual">
+                  <div>
+                    <div className="pf-feature-label">Total Akumulasi Aset</div>
+                    <div className="pf-feature-value-line">
+                      <span className="pf-feature-value is-emerald is-compact">
+                        {maskMoney(totalBalance, isBalanceVisible)}
+                      </span>
+                    </div>
+                    <div className="pf-kpi-sub" style={{ marginTop: 3 }}>
+                      Dari {activeWalletCount} dompet aktif
+                    </div>
+                  </div>
+                  <div className="pf-fin-divider">
+                    <div className="pf-feature-row" style={{ alignItems: 'center' }}>
+                      <span className="pf-feature-label">Belanja Siklus</span>
+                      <span className={`pf-predicate-pill ${budgetTone}`}>{budgetStatusLabel}</span>
+                    </div>
+                    <div className="pf-feature-value-line">
+                      <span className="pf-feature-value is-danger is-compact">
+                        {maskMoney(cycleExpenses, isBalanceVisible)}
+                      </span>
+                    </div>
+                    <div className="pf-kpi-sub" style={{ marginTop: 3 }}>
+                      Batas {maskMoney(activeBudgetTotal, isBalanceVisible)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pf-progress-block">
+                  <div className="pf-progress-track">
+                    <div className={`pf-progress-fill ${budgetTone}`} style={{ width: `${budgetUsagePercent}%` }} />
+                  </div>
+                  <div className="pf-progress-meta">
+                    <span>Pemakaian anggaran siklus berjalan</span>
+                    <span>
+                      <strong>{budgetUsagePercent}%</strong> terpakai
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pf-inline-kpis cols-2">
+                <div className="pf-inline-kpi">
+                  <span className="pf-inline-kpi-lbl"><Receipt size={12} /> Tagihan Aktif</span>
+                  <strong className={`pf-inline-kpi-val ${unpaidBills.length > 0 ? 'is-amber' : 'is-emerald'}`}>
+                    {unpaidBills.length} Tagihan
+                  </strong>
+                  <span className="pf-inline-kpi-sub">
+                    {unpaidBills.length > 0
+                      ? `${maskMoney(unpaidBillsTotal, isBalanceVisible)} belum dibayar`
+                      : 'Tidak ada tagihan tertunggak'}
+                  </span>
+                </div>
+                <div className="pf-inline-kpi">
+                  <span className="pf-inline-kpi-lbl"><Target size={12} /> Target Tabungan</span>
+                  <strong className="pf-inline-kpi-val">{(data.savingsTargets || []).length} Target</strong>
+                  <span className="pf-inline-kpi-sub">
+                    Terkumpul {maskMoney(totalSavingsCollected, isBalanceVisible)}
+                  </span>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          {/* Full-Width Unified Enterprise Settings Matrix */}
+          <section className="pf-card pf-settings-matrix" aria-labelledby="pf-settings-matrix-title">
+            <div className="pf-matrix-head">
+              <div>
+                <h3 id="pf-settings-matrix-title" className="pf-card-title">Pengaturan Akun &amp; Sinkronisasi</h3>
+                <p className="pf-card-subtitle">Kelola siklus finansial, metode autentikasi, dan sesi aktif perangkat ini.</p>
+              </div>
+            </div>
+
+            {/* Row 1: Siklus & Anggaran */}
+            <div className="pf-matrix-row">
+              <div className="pf-matrix-label">
+                <div className="pf-matrix-icon"><Calendar size={15} /></div>
+                <div>
+                  <div className="pf-setting-label">Siklus &amp; Anggaran</div>
+                  <div className="pf-setting-desc">Tanggal reset anggaran dan plafon belanja bulanan</div>
+                </div>
+              </div>
+              <div className="pf-matrix-meta">
+                <span className="pf-cycle-pill">Tanggal {startDayOfMonth}</span>
+                <span className="pf-budget-figure">{maskMoney(activeBudgetTotal, isBalanceVisible)}</span>
+              </div>
+              <div className="pf-matrix-actions">
+                <button
+                  type="button"
+                  className="pf-ghost-btn"
+                  onClick={() => setIsCycleModalOpen(true)}
+                >
+                  Ubah Siklus
+                </button>
+              </div>
+            </div>
+
+            {isLocalAccount ? (
+              <>
+                {/* Row 2: Penyimpanan & Tautkan Akun Cloud */}
+                <div className="pf-matrix-row">
+                  <div className="pf-matrix-label">
+                    <div className="pf-matrix-icon is-slate"><HardDrive size={15} /></div>
+                    <div>
+                      <div className="pf-setting-label">Penyimpanan &amp; Sinkronisasi Cloud</div>
+                      <div className="pf-setting-desc">
+                        Data hanya tersimpan di browser ini. Tautkan email atau Google untuk pencadangan lintas perangkat.
+                      </div>
+                    </div>
+                  </div>
+                  <div className="pf-matrix-meta">
+                    <span className="pf-storage-pill">Mode Lokal</span>
+                  </div>
+                  <div className="pf-matrix-actions">
+                    <button
+                      type="button"
+                      className="pf-link-cta-btn"
+                      onClick={() => setIsLinkAccountModalOpen(true)}
+                    >
+                      <Link2 size={14} />
+                      <span>Tautkan Akun</span>
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                {/* Row 2: Akun Terhubung */}
+                <div className="pf-matrix-row is-stacked-controls">
+                  <div className="pf-matrix-label">
+                    <div className="pf-matrix-icon is-slate"><Link2 size={15} /></div>
+                    <div>
+                      <div className="pf-setting-label">Akun Terhubung</div>
+                      <div className="pf-setting-desc">
+                        {isDemoMode
+                          ? 'Mode demo aktif dengan data contoh sementara.'
+                          : 'Menghubungkan Google memungkinkan masuk via Google maupun email & kata sandi.'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pf-matrix-providers">
+                    {isDemoMode ? (
+                      <span className="pf-storage-pill">Mode Demo · Tanpa Penyimpanan</span>
+                    ) : (
+                      <>
+                        <div className="pf-inline-provider">
+                          <ShieldCheck size={14} style={{ color: '#1665D8', flexShrink: 0 }} />
+                          <span className="pf-inline-provider-name">{user?.email || 'Email & Sandi'}</span>
+                          <span className="pf-state-pill">Aktif</span>
+                        </div>
+
+                        <div className="pf-inline-provider">
+                          <GoogleIcon size={14} />
+                          <span className="pf-inline-provider-name">
+                            {googleIdentity
+                              ? googleIdentity.identity_data?.email || user?.email || 'Google Terhubung'
+                              : 'Google belum terhubung'}
+                          </span>
+                          {googleIdentity ? (
+                            <div className="pf-provider-right">
+                              <span className="pf-state-pill">Terhubung</span>
+                              {hasEmailIdentity && (
+                                <button
+                                  type="button"
+                                  className="pf-unlink-btn"
+                                  disabled={isUnlinkingGoogle}
+                                  title="Putuskan sambungan Google"
+                                  aria-label="Putuskan sambungan Google"
+                                  onClick={() =>
+                                    setConfirmDialog({
+                                      title: 'Putuskan Akun Google?',
+                                      description:
+                                        'Koneksi Google Sign-In akan dilepas dari akun ini. Anda tetap dapat masuk menggunakan email dan kata sandi seperti biasa.',
+                                      confirmLabel: 'Putuskan',
+                                      onConfirm: () => executeDisconnectGoogle(googleIdentity)
+                                    })
+                                  }
+                                >
+                                  <Unlink size={14} />
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              className="pf-connect-google-btn"
+                              onClick={handleConnectGoogle}
+                              disabled={isLinkingGoogle}
+                            >
+                              <GoogleIcon size={13} />
+                              <span>{isLinkingGoogle ? 'Menghubungkan...' : 'Hubungkan'}</span>
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="pf-matrix-actions">
+                    {!isGuestMode && (
+                      <button
+                        type="button"
+                        className="pf-ghost-btn"
+                        onClick={fetchIdentities}
+                        disabled={isLoadingIdentities}
+                        title="Muat ulang status akun"
+                      >
+                        <RefreshCw size={12} className={isLoadingIdentities ? 'spin' : ''} />
+                        <span>Segarkan</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Row 3: Sinkronisasi Data (Dipisahkan dari Keluar Akun) */}
+                {!isGuestMode && (
+                  <div className="pf-matrix-row">
+                    <div className="pf-matrix-label">
+                      <div className="pf-matrix-icon"><Cloud size={15} /></div>
+                      <div>
+                        <div className="pf-setting-label">Sinkronisasi Cloud</div>
+                        <div className="pf-setting-desc">
+                          {pendingSyncCount > 0
+                            ? `${pendingSyncCount} perubahan lokal menunggu sync cloud`
+                            : syncStatus.lastSynced
+                            ? `Terakhir sinkron pukul ${syncStatus.lastSynced}`
+                            : syncStatus.message || 'Sinkronisasi otomatis aktif'}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pf-matrix-meta">
+                      <span className={`sync-status-pill ${syncStatus.mode}`}>
+                        {syncStatus.mode === 'pending' ? `${pendingSyncCount} Pending` : syncStatus.mode === 'online' ? 'Aktif' : 'Offline'}
+                      </span>
+                    </div>
+
+                    <div className="pf-matrix-actions">
+                      <button
+                        type="button"
+                        className="pf-neutral-action-btn"
+                        onClick={handleManualSync}
+                        disabled={isManualSyncing}
+                      >
+                        <RefreshCw size={13} className={isManualSyncing ? 'spin' : ''} />
+                        <span>{isManualSyncing ? 'Menyinkronkan...' : 'Sinkronkan'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+
+          {/* Isolated Full-Width Danger Zone (di ATAS Keluar Akun agar tidak salah klik) */}
+          {isLocalAccount ? (
+            <section className="pf-danger-zone" aria-label="Zona Berbahaya">
+              <div>
+                <h4 className="pf-danger-title">Hapus Semua Data Lokal</h4>
+                <p className="pf-danger-desc">
+                  Menghapus seluruh catatan di perangkat ini secara permanen. Tautkan akun terlebih dahulu jika data masih diperlukan.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="pf-danger-ghost-btn"
+                onClick={() =>
+                  setConfirmDialog({
+                    title: 'Hapus Semua Data Lokal?',
+                    description:
+                      'Seluruh catatan di perangkat ini akan dihapus permanen. Tautkan akun terlebih dahulu jika data masih diperlukan.',
+                    confirmLabel: 'Hapus Data',
+                    onConfirm: () => {
+                      setConfirmDialog(null);
+                      resetGuestLocalData();
+                    }
+                  })
+                }
+              >
+                <Trash2 size={13} />
+                <span>Hapus Data Lokal</span>
+              </button>
+            </section>
+          ) : !isGuestMode && user?.id ? (
+            <section className="pf-danger-zone" aria-label="Zona Berbahaya">
+              <div>
+                <h4 className="pf-danger-title">Hapus Akun Cloud Permanen</h4>
+                <p className="pf-danger-desc">
+                  Menghapus akun, seluruh data cloud, foto profil, dan data lokal perangkat ini secara permanen. Tindakan ini tidak dapat dibatalkan.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="pf-danger-ghost-btn"
+                onClick={() => {
+                  setDeleteError('');
+                  setDeletePassword('');
+                  setDeleteConfirmText('');
+                  setIsDeleteCloudOpen(true);
+                }}
+              >
+                <Trash2 size={13} />
+                <span>Hapus Akun</span>
+              </button>
+            </section>
+          ) : null}
+
+          {/* Sesi / Keluar Akun — Paling Bawah (Aman & Terpisah dari Zona Berbahaya) */}
+          <section className="pf-session-exit-card" aria-label="Sesi Akun">
+            <div className="pf-session-exit-copy">
+              <div className="pf-session-exit-icon">
+                {isLocalAccount ? <LogIn size={16} /> : <LogOut size={16} />}
+              </div>
+              <div>
+                <h4 className="pf-session-exit-title">
+                  {isLocalAccount
+                    ? 'Ganti atau Masuk Akun'
+                    : isDemoMode
+                    ? 'Sesi Mode Demo'
+                    : 'Keluar dari Sesi Akun'}
+                </h4>
+                <p className="pf-session-exit-desc">
+                  {isLocalAccount
+                    ? 'Data lokal tetap tersimpan aman di perangkat ini saat kembali ke halaman masuk.'
+                    : isDemoMode
+                    ? 'Mengakhiri simulasi data contoh dan kembali ke halaman masuk.'
+                    : 'Mengakhiri sesi aktif di perangkat ini. Data cloud Anda tetap tersimpan aman.'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="pf-neutral-action-btn"
+              onClick={() =>
+                setConfirmDialog({
+                  title: isLocalAccount
+                    ? 'Kembali ke Halaman Masuk?'
+                    : isDemoMode
+                    ? 'Keluar dari Mode Demo?'
+                    : 'Keluar dari Akun?',
+                  description: isLocalAccount
+                    ? 'Data lokal tetap tersimpan di perangkat ini dan dapat dilanjutkan kapan saja.'
+                    : isDemoMode
+                    ? 'Anda akan keluar dari simulasi data contoh.'
+                    : 'Sesi aktif di perangkat ini akan diakhiri. Data cloud Anda tetap tersimpan aman.',
+                  confirmLabel: isLocalAccount ? 'Lanjutkan' : isDemoMode ? 'Keluar Demo' : 'Keluar',
+                  onConfirm: () => {
+                    setConfirmDialog(null);
+                    logout();
+                  }
+                })
+              }
+            >
+              {isLocalAccount ? <LogIn size={13} /> : <LogOut size={13} />}
+              <span>
+                {isLocalAccount ? 'Halaman Masuk' : isDemoMode ? 'Keluar Mode Demo' : 'Keluar Akun'}
+              </span>
+            </button>
+          </section>
+
+          {/* Full-Width Centered Legal Footer */}
+          <footer className="pf-legal-strip is-full-width">
+            <div className="pf-legal-links">
+              <a href="/privacy.html" target="_blank" rel="noopener noreferrer">
+                Kebijakan Privasi
+              </a>
+              <span style={{ color: '#CBD5E1' }}>&bull;</span>
+              <a href="/terms.html" target="_blank" rel="noopener noreferrer">
+                Ketentuan Layanan
+              </a>
+            </div>
+            <div className="pf-legal-version">
+              MyKuliahLife v1.0.0 &bull; Student Financial &amp; Academic OS
+            </div>
+          </footer>
+        </div>
+      ) : (
       <div className="pf-grid">
         {/* LEFT COLUMN: RINGKASAN AKADEMIK & RINGKASAN KEUANGAN */}
         <div className="pf-main-col">
@@ -834,98 +1311,95 @@ export const ProfileSyncView = () => {
 
           {/* D & E. AKUN, PENYIMPANAN & SESI (Unified, Uncluttered Settings Hierarchy) */}
           {isLocalAccount ? (
-            <section className="pf-card pf-account-unified" aria-labelledby="pf-account-title">
-              <div className="pf-card-head">
-                <div className="pf-card-title-wrap">
-                  <div className="pf-card-icon is-slate">
-                    <HardDrive size={17} />
+            <>
+              <section className="pf-card pf-account-unified" aria-labelledby="pf-account-title">
+                <div className="pf-card-head">
+                  <div className="pf-card-title-wrap">
+                    <div className="pf-card-icon is-slate">
+                      <HardDrive size={17} />
+                    </div>
+                    <div>
+                      <h3 id="pf-account-title" className="pf-card-title">Akun &amp; Penyimpanan</h3>
+                      <p className="pf-card-subtitle">Data hanya tersimpan di perangkat ini</p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 id="pf-account-title" className="pf-card-title">Akun &amp; Penyimpanan</h3>
-                    <p className="pf-card-subtitle">Data hanya tersimpan di perangkat ini</p>
-                  </div>
-                </div>
-                <span className="pf-storage-pill">Lokal</span>
-              </div>
-
-              <div className="pf-setting-rows">
-                {/* Primary optional upgrade: Cloud backup/sync */}
-                <div className="pf-account-row">
-                  <div className="pf-account-row-copy">
-                    <div className="pf-provider-name">Sinkronisasi Cloud</div>
-                    <p className="pf-setting-desc">
-                      Tautkan email atau Google untuk mencadangkan dan mengakses data lintas perangkat.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="pf-link-cta-btn"
-                    onClick={() => setIsLinkAccountModalOpen(true)}
-                  >
-                    <Link2 size={14} />
-                    <span>Tautkan Akun</span>
-                  </button>
+                  <span className="pf-storage-pill">Lokal</span>
                 </div>
 
-                {/* Neutral session switch (NOT red danger!) */}
-                <div className="pf-account-row is-compact">
-                  <div className="pf-account-row-copy">
-                    <div className="pf-provider-name">Ganti atau Masuk Akun</div>
-                    <p className="pf-setting-desc">
-                      Data lokal tetap aman di perangkat ini saat Anda kembali ke halaman masuk.
-                    </p>
+                <div className="pf-setting-rows">
+                  {/* Primary optional upgrade: Cloud backup/sync */}
+                  <div className="pf-account-row">
+                    <div className="pf-account-row-copy">
+                      <div className="pf-provider-name">Sinkronisasi Cloud</div>
+                      <p className="pf-setting-desc">
+                        Tautkan email atau Google untuk mencadangkan dan mengakses data lintas perangkat.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="pf-link-cta-btn"
+                      onClick={() => setIsLinkAccountModalOpen(true)}
+                    >
+                      <Link2 size={14} />
+                      <span>Tautkan Akun</span>
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    className="pf-neutral-action-btn"
-                    onClick={() =>
-                      setConfirmDialog({
-                        title: 'Kembali ke Halaman Masuk?',
-                        description:
-                          'Data lokal tetap tersimpan di perangkat ini dan dapat dilanjutkan kapan saja.',
-                        confirmLabel: 'Lanjutkan',
-                        onConfirm: () => {
-                          setConfirmDialog(null);
-                          logout();
-                        }
-                      })
-                    }
-                  >
-                    <LogIn size={14} />
-                    <span>Masuk</span>
-                  </button>
                 </div>
+              </section>
 
-                {/* Isolated destructive row */}
-                <div className="pf-account-row is-danger">
-                  <div className="pf-account-row-copy">
-                    <div className="pf-provider-name is-danger">Hapus Data Lokal</div>
-                    <p className="pf-setting-desc">
-                      Menghapus seluruh catatan di perangkat ini secara permanen.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="pf-danger-ghost-btn"
-                    onClick={() =>
-                      setConfirmDialog({
-                        title: 'Hapus Semua Data Lokal?',
-                        description:
-                          'Seluruh catatan di perangkat ini akan dihapus permanen. Tautkan akun terlebih dahulu jika data masih diperlukan.',
-                        confirmLabel: 'Hapus Data',
-                        onConfirm: () => {
-                          setConfirmDialog(null);
-                          resetGuestLocalData();
-                        }
-                      })
-                    }
-                  >
-                    <Trash2 size={13} />
-                    <span>Hapus</span>
-                  </button>
-                </div>
-              </div>
-            </section>
+              {/* Zona Berbahaya Terpisah (di ATAS Ganti/Masuk Akun) */}
+              <section className="pf-mobile-danger-card" aria-label="Zona Berbahaya">
+                <div className="pf-provider-name is-danger">Hapus Data Lokal</div>
+                <p className="pf-setting-desc" style={{ margin: '4px 0 12px', lineHeight: 1.5 }}>
+                  Menghapus seluruh catatan di perangkat ini secara permanen. Tautkan akun terlebih dahulu jika data masih diperlukan.
+                </p>
+                <button
+                  type="button"
+                  className="pf-danger-ghost-btn"
+                  onClick={() =>
+                    setConfirmDialog({
+                      title: 'Hapus Semua Data Lokal?',
+                      description:
+                        'Seluruh catatan di perangkat ini akan dihapus permanen. Tautkan akun terlebih dahulu jika data masih diperlukan.',
+                      confirmLabel: 'Hapus Data',
+                      onConfirm: () => {
+                        setConfirmDialog(null);
+                        resetGuestLocalData();
+                      }
+                    })
+                  }
+                >
+                  <Trash2 size={13} />
+                  <span>Hapus Data Lokal</span>
+                </button>
+              </section>
+
+              {/* Mobile Sesi / Masuk Akun — Paling Bawah (Terpisah dari Hapus Data) */}
+              <section className="pf-mobile-exit-card" aria-label="Sesi Akun">
+                <p className="pf-mobile-exit-note">
+                  Data lokal tetap tersimpan aman di perangkat ini saat kembali ke halaman masuk.
+                </p>
+                <button
+                  type="button"
+                  className="pf-neutral-action-btn is-full"
+                  onClick={() =>
+                    setConfirmDialog({
+                      title: 'Kembali ke Halaman Masuk?',
+                      description:
+                        'Data lokal tetap tersimpan di perangkat ini dan dapat dilanjutkan kapan saja.',
+                      confirmLabel: 'Lanjutkan',
+                      onConfirm: () => {
+                        setConfirmDialog(null);
+                        logout();
+                      }
+                    })
+                  }
+                >
+                  <LogIn size={14} />
+                  <span>Ganti atau Masuk Akun</span>
+                </button>
+              </section>
+            </>
           ) : (
             <>
               <section className="pf-card" aria-labelledby="pf-linked-title">
@@ -1041,188 +1515,92 @@ export const ProfileSyncView = () => {
                 )}
               </section>
 
-              <section className="pf-card" aria-labelledby="pf-session-title">
-                <div className="pf-card-head">
-                  <div className="pf-card-title-wrap">
-                    <div className="pf-card-icon">
-                      <Cloud size={17} />
+              {!isGuestMode && (
+                <section className="pf-card" aria-labelledby="pf-session-title">
+                  <div className="pf-card-head">
+                    <div className="pf-card-title-wrap">
+                      <div className="pf-card-icon">
+                        <Cloud size={17} />
+                      </div>
+                      <div>
+                        <h3 id="pf-session-title" className="pf-card-title">Sinkronisasi Cloud</h3>
+                        <p className="pf-card-subtitle">
+                          {pendingSyncCount > 0
+                            ? `${pendingSyncCount} perubahan lokal menunggu sync cloud`
+                            : syncStatus.lastSynced
+                            ? `Terakhir sinkron pukul ${syncStatus.lastSynced}`
+                            : syncStatus.message || 'Sinkronisasi otomatis aktif'}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <h3 id="pf-session-title" className="pf-card-title">Sinkronisasi &amp; Sesi</h3>
-                      <p className="pf-card-subtitle">
-                        {isDemoMode
-                          ? 'Sesi simulasi sementara'
-                          : pendingSyncCount > 0
-                          ? `${pendingSyncCount} perubahan lokal menunggu sync cloud`
-                          : syncStatus.lastSynced
-                          ? `Terakhir sinkron pukul ${syncStatus.lastSynced}`
-                          : syncStatus.message || 'Sinkronisasi otomatis aktif'}
-                      </p>
-                    </div>
+                    <span className={`sync-status-pill ${syncStatus.mode}`}>
+                      {syncStatus.mode === 'pending' ? `${pendingSyncCount} Pending` : syncStatus.mode === 'online' ? 'Aktif' : 'Offline'}
+                    </span>
                   </div>
-                  <span className={`sync-status-pill ${syncStatus.mode}`}>
-                    {isDemoMode ? 'Demo' : syncStatus.mode === 'pending' ? `${pendingSyncCount} Pending` : syncStatus.mode === 'online' ? 'Aktif' : 'Offline'}
-                  </span>
-                </div>
-
-                <div className="pf-session-actions is-row-desktop">
-                  {!isGuestMode && (
-                    <button
-                      type="button"
-                      className="pf-sync-now-btn"
-                      onClick={handleManualSync}
-                      disabled={isManualSyncing}
-                    >
-                      <RefreshCw size={14} className={isManualSyncing ? 'spin' : ''} />
-                      <span>{isManualSyncing ? 'Menyinkronkan...' : 'Sinkronkan'}</span>
-                    </button>
-                  )}
 
                   <button
                     type="button"
-                    className="pf-neutral-action-btn is-full"
-                    onClick={() =>
-                      setConfirmDialog({
-                        title: isDemoMode ? 'Keluar dari Mode Demo?' : 'Keluar dari Akun?',
-                        description: isDemoMode
-                          ? 'Anda akan keluar dari simulasi data contoh.'
-                          : 'Sesi aktif di perangkat ini akan diakhiri. Data cloud Anda tetap tersimpan aman.',
-                        confirmLabel: isDemoMode ? 'Keluar Demo' : 'Keluar',
-                        onConfirm: () => {
-                          setConfirmDialog(null);
-                          logout();
-                        }
-                      })
-                    }
+                    className="pf-sync-now-btn"
+                    onClick={handleManualSync}
+                    disabled={isManualSyncing}
                   >
-                    <LogOut size={14} />
-                    <span>{isDemoMode ? 'Keluar Mode Demo' : 'Keluar Akun'}</span>
+                    <RefreshCw size={14} className={isManualSyncing ? 'spin' : ''} />
+                    <span>{isManualSyncing ? 'Menyinkronkan...' : 'Sinkronkan'}</span>
                   </button>
-                </div>
-
-                {!isGuestMode && user?.id && (
-                  <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid #F1F5F9' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                      <div style={{ fontSize: 12, color: '#64748B' }}>
-                        <strong style={{ color: '#991B1B', display: 'block' }}>Hapus Akun Cloud Permanen</strong>
-                        Menghapus akun, seluruh data cloud, avatar, dan data lokal perangkat ini.
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDeleteError('');
-                          setDeletePassword('');
-                          setDeleteConfirmText('');
-                          setIsDeleteCloudOpen(true);
-                        }}
-                        style={{
-                          padding: '7px 12px',
-                          borderRadius: 10,
-                          border: '1px solid #FECACA',
-                          background: '#FEF2F2',
-                          color: '#B91C1C',
-                          fontSize: 12,
-                          fontWeight: 700,
-                          cursor: 'pointer'
-                        }}
-                      >
-                        Hapus Akun
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </section>
-
-              {isDeleteCloudOpen && (
-                <div
-                  className="fn-dialog-overlay"
-                  onClick={() => !isDeletingCloud && setIsDeleteCloudOpen(false)}
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label="Hapus Akun Cloud Permanen"
-                >
-                  <form
-                    className="fn-dialog-shell"
-                    style={{ maxWidth: 420, padding: 20 }}
-                    onClick={(e) => e.stopPropagation()}
-                    onSubmit={handleConfirmDeleteCloudAccount}
-                    noValidate
-                  >
-                    <h3 style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 800, color: '#991B1B' }}>
-                      Hapus Akun Cloud Permanen?
-                    </h3>
-                    <p style={{ margin: '0 0 14px', fontSize: 12.5, color: '#475569', lineHeight: 1.5 }}>
-                      Tindakan ini tidak dapat dibatalkan. Seluruh data keuangan, akademik, kesehatan, dan sesi di perangkat ini akan dihapus.
-                    </p>
-
-                    {isEmailPasswordUser ? (
-                      <div style={{ marginBottom: 10 }}>
-                        <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
-                          Verifikasi Kata Sandi
-                        </label>
-                        <input
-                          type="password"
-                          className="fn-input"
-                          value={deletePassword}
-                          onChange={(e) => setDeletePassword(e.target.value)}
-                          placeholder="Masukkan kata sandi akun Anda"
-                          autoComplete="current-password"
-                        />
-                      </div>
-                    ) : (
-                      <p style={{ fontSize: 12, color: '#B45309', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 8, padding: '8px 10px', marginBottom: 10 }}>
-                        Akun Google/OAuth memerlukan sesi login baru (maks. 10 menit terakhir). Jika ditolak, silakan keluar lalu masuk kembali terlebih dahulu.
-                      </p>
-                    )}
-
-                    <div style={{ marginBottom: 12 }}>
-                      <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
-                        Ketik <strong>HAPUS</strong> untuk konfirmasi
-                      </label>
-                      <input
-                        type="text"
-                        className="fn-input"
-                        value={deleteConfirmText}
-                        onChange={(e) => setDeleteConfirmText(e.target.value)}
-                        placeholder="HAPUS"
-                      />
-                    </div>
-
-                    {deleteError && (
-                      <div role="alert" style={{ marginBottom: 12, fontSize: 12, color: '#B91C1C', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '8px 10px' }}>
-                        {deleteError}
-                      </div>
-                    )}
-
-                    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                      <button
-                        type="button"
-                        className="fn-outline-btn"
-                        disabled={isDeletingCloud}
-                        onClick={() => setIsDeleteCloudOpen(false)}
-                      >
-                        Batal
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={isDeletingCloud}
-                        style={{
-                          padding: '9px 16px',
-                          borderRadius: 10,
-                          border: 'none',
-                          background: '#DC2626',
-                          color: '#FFFFFF',
-                          fontWeight: 700,
-                          fontSize: 13,
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {isDeletingCloud ? 'Menghapus...' : 'Hapus Permanen'}
-                      </button>
-                    </div>
-                  </form>
-                </div>
+                </section>
               )}
+
+              {/* Zona Berbahaya Terpisah (di ATAS Keluar Akun) */}
+              {!isGuestMode && user?.id && (
+                <section className="pf-mobile-danger-card" aria-label="Zona Berbahaya">
+                  <div className="pf-provider-name is-danger">Hapus Akun Cloud Permanen</div>
+                  <p className="pf-setting-desc" style={{ margin: '4px 0 12px', lineHeight: 1.5 }}>
+                    Menghapus akun, seluruh data cloud, foto profil, dan data lokal perangkat ini. Tindakan ini tidak dapat dibatalkan.
+                  </p>
+                  <button
+                    type="button"
+                    className="pf-danger-ghost-btn"
+                    onClick={() => {
+                      setDeleteError('');
+                      setDeletePassword('');
+                      setDeleteConfirmText('');
+                      setIsDeleteCloudOpen(true);
+                    }}
+                  >
+                    <Trash2 size={13} />
+                    <span>Hapus Akun</span>
+                  </button>
+                </section>
+              )}
+
+              {/* Mobile Keluar Akun — Paling Bawah (Terpisah dari Zona Berbahaya) */}
+              <section className="pf-mobile-exit-card" aria-label="Sesi Akun">
+                <p className="pf-mobile-exit-note">
+                  {isDemoMode
+                    ? 'Mengakhiri simulasi data contoh dan kembali ke halaman masuk.'
+                    : 'Sesi aktif di perangkat ini akan diakhiri. Data cloud Anda tetap tersimpan aman.'}
+                </p>
+                <button
+                  type="button"
+                  className="pf-neutral-action-btn is-full"
+                  onClick={() =>
+                    setConfirmDialog({
+                      title: isDemoMode ? 'Keluar dari Mode Demo?' : 'Keluar dari Akun?',
+                      description: isDemoMode
+                        ? 'Anda akan keluar dari simulasi data contoh.'
+                        : 'Sesi aktif di perangkat ini akan diakhiri. Data cloud Anda tetap tersimpan aman.',
+                      confirmLabel: isDemoMode ? 'Keluar Demo' : 'Keluar',
+                      onConfirm: () => {
+                        setConfirmDialog(null);
+                        logout();
+                      }
+                    })
+                  }
+                >
+                  <LogOut size={14} />
+                  <span>{isDemoMode ? 'Keluar Mode Demo' : 'Keluar Akun'}</span>
+                </button>
+              </section>
             </>
           )}
 
@@ -1243,6 +1621,99 @@ export const ProfileSyncView = () => {
           </div>
         </div>
       </div>
+      )}
+
+      {/* Shared Delete Cloud Account Modal (Accessible on both Desktop & Mobile!) */}
+      {isDeleteCloudOpen && (
+        <div
+          className="fn-dialog-overlay"
+          onClick={() => !isDeletingCloud && setIsDeleteCloudOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Hapus Akun Cloud Permanen"
+        >
+          <form
+            className="fn-dialog-shell"
+            style={{ maxWidth: 420, padding: 20 }}
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleConfirmDeleteCloudAccount}
+            noValidate
+          >
+            <h3 style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 800, color: '#991B1B' }}>
+              Hapus Akun Cloud Permanen?
+            </h3>
+            <p style={{ margin: '0 0 14px', fontSize: 12.5, color: '#475569', lineHeight: 1.5 }}>
+              Tindakan ini tidak dapat dibatalkan. Seluruh data keuangan, akademik, kesehatan, dan sesi di perangkat ini akan dihapus.
+            </p>
+
+            {isEmailPasswordUser ? (
+              <div style={{ marginBottom: 10 }}>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
+                  Verifikasi Kata Sandi
+                </label>
+                <input
+                  type="password"
+                  className="fn-input"
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  placeholder="Masukkan kata sandi akun Anda"
+                  autoComplete="current-password"
+                />
+              </div>
+            ) : (
+              <p style={{ fontSize: 12, color: '#B45309', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 8, padding: '8px 10px', marginBottom: 10 }}>
+                Akun Google/OAuth memerlukan sesi login baru (maks. 10 menit terakhir). Jika ditolak, silakan keluar lalu masuk kembali terlebih dahulu.
+              </p>
+            )}
+
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
+                Ketik <strong>HAPUS</strong> untuk konfirmasi
+              </label>
+              <input
+                type="text"
+                className="fn-input"
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                placeholder="HAPUS"
+              />
+            </div>
+
+            {deleteError && (
+              <div role="alert" style={{ marginBottom: 12, fontSize: 12, color: '#B91C1C', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '8px 10px' }}>
+                {deleteError}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="fn-outline-btn"
+                disabled={isDeletingCloud}
+                onClick={() => setIsDeleteCloudOpen(false)}
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={isDeletingCloud}
+                style={{
+                  padding: '9px 16px',
+                  borderRadius: 10,
+                  border: 'none',
+                  background: '#DC2626',
+                  color: '#FFFFFF',
+                  fontWeight: 700,
+                  fontSize: 13,
+                  cursor: 'pointer'
+                }}
+              >
+                {isDeletingCloud ? 'Menghapus...' : 'Hapus Permanen'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* 3. MODAL EDIT PROFIL TERPADU */}
       {isEditingProfile && (

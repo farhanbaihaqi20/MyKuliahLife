@@ -2,10 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { Eye, EyeOff, Lock, Mail, User, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle, ArrowLeft, KeyRound, Wallet, GraduationCap, HeartPulse, HardDrive, FlaskConical } from 'lucide-react';
 import GoogleIcon from '../components/auth/GoogleIcon';
+import { DesktopAuthShowcase } from '../components/auth/DesktopAuthShowcase';
+import { useIsDesktop } from '../hooks/useIsDesktop';
 import { validateStrongPassword, formatAuthError, isValidEmail, sanitizeText } from '../utils/security';
 
 export const AuthView = () => {
   const { login, loginWithGoogle, register, resetPassword, enterLocalGuestAccount, enterDemoMode, hasSavedGuestAccount, verifySignupOtp, resendSignupOtp } = useApp();
+  const isDesktop = useIsDesktop();
 
   const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot' | 'verify_otp'
   const [email, setEmail] = useState('');
@@ -326,6 +329,379 @@ export const AuthView = () => {
       setLoading(false);
     }
   };
+
+  if (isDesktop) {
+    const desktopTitle =
+      mode === 'verify_otp'
+        ? 'Verifikasi email'
+        : mode === 'forgot'
+        ? 'Pulihkan kata sandi'
+        : mode === 'register'
+        ? 'Buat akun baru'
+        : 'Masuk ke workspace';
+
+    const desktopSubtitle =
+      mode === 'verify_otp'
+        ? `Masukkan 6 digit kode yang dikirim ke ${pendingEmail || email}.`
+        : mode === 'forgot'
+        ? 'Kami akan mengirimkan tautan pemulihan ke email terdaftar.'
+        : mode === 'register'
+        ? 'Mulai kelola keuangan, kuliah, dan keseharian dalam satu tempat.'
+        : 'Lanjutkan pengelolaan keuangan dan perkuliahan Anda.';
+
+    return (
+      <div className="dauth-shell">
+        <main className="dauth-form-pane">
+          {/* Minimal Desktop Brand Row */}
+          <div className="dauth-brand-row">
+            <img src="/logo.png" alt="MyKuliahLife" className="dauth-brand-logo" />
+            <span className="dauth-brand-wordmark">MyKuliahLife</span>
+            <span className="dauth-brand-tag">Student OS</span>
+          </div>
+
+          {/* Center Form Block */}
+          <div className="dauth-form-center">
+            {mode === 'forgot' && (
+              <button
+                type="button"
+                className="dauth-inline-link"
+                onClick={() => {
+                  setMode('login');
+                  setErrorMsg('');
+                  setSuccessMsg('');
+                }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginBottom: 12, color: '#64748B' }}
+              >
+                <ArrowLeft size={13} />
+                <span>Kembali ke masuk</span>
+              </button>
+            )}
+
+            <h1 className="dauth-heading">{desktopTitle}</h1>
+            <p className="dauth-subheading">{desktopSubtitle}</p>
+
+            {errorMsg && (
+              <div className="dauth-alert is-error" role="alert">
+                <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+                <span>{formatAuthError(errorMsg)}</span>
+              </div>
+            )}
+
+            {successMsg && (
+              <div className="dauth-alert is-success" role="status">
+                <CheckCircle2 size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+                <span>{successMsg}</span>
+              </div>
+            )}
+
+            {mode === 'verify_otp' ? (
+              <div>
+                <form onSubmit={handleVerifyOtp} className="dauth-form" noValidate>
+                  <div className="auth-otp-boxes-container" style={{ margin: '4px 0 8px' }}>
+                    {otpDigits.map((digit, idx) => (
+                      <input
+                        key={idx}
+                        ref={(el) => (otpInputsRef.current[idx] = el)}
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        maxLength={1}
+                        className={`auth-otp-box ${digit ? 'filled' : ''}`}
+                        value={digit}
+                        onChange={(e) => handleOtpChange(idx, e.target.value)}
+                        onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                        onPaste={handleOtpPaste}
+                        disabled={otpLoading}
+                        aria-label={`Digit kode OTP ${idx + 1}`}
+                        autoFocus={idx === 0}
+                      />
+                    ))}
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="dauth-submit-btn"
+                    disabled={otpLoading || otpDigits.join('').length < 6}
+                  >
+                    {otpLoading ? (
+                      <span className="auth-btn-spinner-wrap">
+                        <span className="auth-btn-spinner" />
+                        <span>Memverifikasi kode...</span>
+                      </span>
+                    ) : (
+                      <>
+                        <span>Verifikasi &amp; Masuk</span>
+                        <ArrowRight size={15} />
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                <p style={{ fontSize: 11.5, color: '#64748B', lineHeight: 1.5, margin: '12px 0 0' }}>
+                  Anda juga dapat langsung mengeklik tautan konfirmasi pada email. Halaman ini mendeteksi otomatis saat akun aktif.
+                </p>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12 }}>
+                  <button
+                    type="button"
+                    className="dauth-inline-link"
+                    onClick={handleResendOtp}
+                    disabled={resendCooldown > 0 || otpLoading}
+                    style={{ color: resendCooldown > 0 ? '#94A3B8' : undefined }}
+                  >
+                    {resendCooldown > 0 ? `Kirim ulang (${resendCooldown}s)` : 'Kirim ulang kode'}
+                  </button>
+                  <button
+                    type="button"
+                    className="dauth-inline-link"
+                    onClick={() => {
+                      setMode('login');
+                      setErrorMsg('');
+                      setSuccessMsg('');
+                      setOtpDigits(['', '', '', '', '', '']);
+                    }}
+                    style={{ color: '#64748B' }}
+                  >
+                    Ganti email
+                  </button>
+                </div>
+              </div>
+            ) : mode === 'forgot' ? (
+              <form onSubmit={handleForgotPassword} className="dauth-form" noValidate>
+                <div className="dauth-field">
+                  <label className="dauth-label" htmlFor="dauth-forgot-email">Email terdaftar</label>
+                  <div className="dauth-input-wrap">
+                    <Mail size={15} className="dauth-input-icon" />
+                    <input
+                      id="dauth-forgot-email"
+                      type="email"
+                      className="dauth-input"
+                      placeholder="nama@kampus.ac.id"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                      disabled={loading || forgotCountdown > 0}
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="dauth-submit-btn"
+                  disabled={loading || forgotCountdown > 0}
+                >
+                  {loading ? (
+                    <span className="auth-btn-spinner-wrap">
+                      <span className="auth-btn-spinner" />
+                      <span>Mengirim tautan...</span>
+                    </span>
+                  ) : forgotCountdown > 0 ? (
+                    <span>Kirim ulang ({forgotCountdown}s)</span>
+                  ) : (
+                    <>
+                      <span>Kirim tautan pemulihan</span>
+                      <ArrowRight size={15} />
+                    </>
+                  )}
+                </button>
+              </form>
+            ) : (
+              <>
+                <div className="dauth-tabs" role="tablist">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === 'login'}
+                    className={`dauth-tab ${mode === 'login' ? 'active' : ''}`}
+                    onClick={() => {
+                      setMode('login');
+                      setErrorMsg('');
+                      setSuccessMsg('');
+                    }}
+                  >
+                    Masuk
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === 'register'}
+                    className={`dauth-tab ${mode === 'register' ? 'active' : ''}`}
+                    onClick={() => {
+                      setMode('register');
+                      setErrorMsg('');
+                      setSuccessMsg('');
+                    }}
+                  >
+                    Daftar Akun
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  className="dauth-google-btn"
+                  onClick={handleGoogleSignIn}
+                  disabled={isGoogleLoading || loading || (mode === 'login' && loginCountdown > 0)}
+                >
+                  {isGoogleLoading ? (
+                    <span className="google-spinner-wrap">
+                      <span className="auth-btn-spinner" />
+                      <span>Membuka Google...</span>
+                    </span>
+                  ) : (
+                    <>
+                      <GoogleIcon size={17} />
+                      <span>{mode === 'login' ? 'Lanjutkan dengan Google' : 'Daftar dengan Google'}</span>
+                    </>
+                  )}
+                </button>
+
+                <div className="dauth-divider">atau dengan email</div>
+
+                <form onSubmit={handleSubmit} className="dauth-form" noValidate>
+                  {mode === 'register' && (
+                    <div className="dauth-field">
+                      <label className="dauth-label" htmlFor="dauth-name">Nama lengkap</label>
+                      <div className="dauth-input-wrap">
+                        <User size={15} className="dauth-input-icon" />
+                        <input
+                          id="dauth-name"
+                          type="text"
+                          className="dauth-input"
+                          placeholder="Contoh: Farhan Rizki"
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          disabled={loading || isGoogleLoading || (mode === 'register' && registerCountdown > 0)}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="dauth-field">
+                    <label className="dauth-label" htmlFor="dauth-email">Email mahasiswa</label>
+                    <div className="dauth-input-wrap">
+                      <Mail size={15} className="dauth-input-icon" />
+                      <input
+                        id="dauth-email"
+                        type="email"
+                        className="dauth-input"
+                        placeholder="nama@kampus.ac.id"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        autoComplete="email"
+                        disabled={loading || isGoogleLoading || (mode === 'login' && loginCountdown > 0) || (mode === 'register' && registerCountdown > 0)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="dauth-field">
+                    <div className="dauth-label-row">
+                      <label className="dauth-label" htmlFor="dauth-password">Kata sandi</label>
+                      {mode === 'login' && (
+                        <button
+                          type="button"
+                          className="dauth-inline-link"
+                          onClick={() => {
+                            setMode('forgot');
+                            setErrorMsg('');
+                            setSuccessMsg('');
+                          }}
+                        >
+                          Lupa kata sandi?
+                        </button>
+                      )}
+                    </div>
+                    <div className="dauth-input-wrap">
+                      <Lock size={15} className="dauth-input-icon" />
+                      <input
+                        id="dauth-password"
+                        type={showPassword ? 'text' : 'password'}
+                        className="dauth-input"
+                        placeholder={mode === 'register' ? 'Min. 8 karakter (huruf & angka)' : 'Masukkan kata sandi'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                        autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                        disabled={loading || isGoogleLoading || (mode === 'login' && loginCountdown > 0) || (mode === 'register' && registerCountdown > 0)}
+                      />
+                      <button
+                        type="button"
+                        className="dauth-pwd-toggle"
+                        onClick={() => setShowPassword(!showPassword)}
+                        aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                      >
+                        {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="dauth-submit-btn"
+                    disabled={loading || isGoogleLoading || (mode === 'login' && loginCountdown > 0) || (mode === 'register' && registerCountdown > 0)}
+                  >
+                    {loading ? (
+                      <span className="auth-btn-spinner-wrap">
+                        <span className="auth-btn-spinner" />
+                        <span>Memverifikasi akun...</span>
+                      </span>
+                    ) : mode === 'login' && loginCountdown > 0 ? (
+                      <span>Terkunci ({loginCountdown}s)</span>
+                    ) : mode === 'register' && registerCountdown > 0 ? (
+                      <span>Tunggu ({registerCountdown}s)</span>
+                    ) : (
+                      <>
+                        <span>{mode === 'login' ? 'Masuk ke Dashboard' : 'Buat Akun & Mulai'}</span>
+                        <ArrowRight size={15} />
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                <div className="dauth-alt-access">
+                  <button
+                    type="button"
+                    className="dauth-local-btn"
+                    onClick={enterLocalGuestAccount}
+                    disabled={loading || isGoogleLoading}
+                  >
+                    <span className="dauth-local-left">
+                      <HardDrive size={14} />
+                      <span>{hasSavedGuestAccount ? 'Lanjutkan Akun Lokal' : 'Pakai tanpa akun (Lokal)'}</span>
+                    </span>
+                    <ArrowRight size={13} />
+                  </button>
+
+                  <div className="dauth-demo-row">
+                    <button
+                      type="button"
+                      className="dauth-demo-link"
+                      onClick={enterDemoMode}
+                      disabled={loading || isGoogleLoading}
+                    >
+                      <FlaskConical size={12} />
+                      <span>Coba Mode Demo (data contoh)</span>
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Grounded Footer */}
+          <footer className="dauth-rail-footer">
+            <span>&copy; 2026 MyKuliahLife</span>
+            <div className="dauth-rail-links">
+              <a href="/terms.html" target="_blank" rel="noopener noreferrer">Ketentuan</a>
+              <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privasi</a>
+            </div>
+          </footer>
+        </main>
+
+        <DesktopAuthShowcase variant="auth" />
+      </div>
+    );
+  }
 
   return (
     <div className="auth-modern-wrapper">

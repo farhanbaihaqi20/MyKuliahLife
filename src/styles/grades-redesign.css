@@ -1061,31 +1061,32 @@
    ---------------------------------------------------------------------------- */
 @media (min-width: 1024px) {
   .gr-root {
-    max-width: 1140px;
-    margin: 0 auto;
-    padding: 4px 0 40px;
-    gap: 20px;
+    max-width: 100%;
+    margin: 0;
+    padding: 0 0 32px;
+    gap: 16px;
   }
 
   .gr-top-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.18fr);
-    gap: 20px;
+    gap: 16px;
     align-items: stretch;
   }
 
   .gr-hero-card {
-    padding: 24px 26px;
-    border-radius: 24px;
+    padding: 22px 24px;
+    border-radius: 14px;
   }
 
   .gr-gpa-number {
-    font-size: 46px;
+    font-size: 42px;
   }
 
   .gr-trend-card {
-    padding: 22px 24px;
-    border-radius: 24px;
+    padding: 20px 22px;
+    border-radius: 12px;
+    border-color: #E5E7EB;
   }
 
   .gr-toolbar {

@@ -31,7 +31,7 @@ const EXTRAS_LABELS = {
   debt: 'Utang & Piutang',
   fuel: 'BBM & Kendaraan',
   maintenance: 'Servis & Ganti Oli',
-  health: 'SehatKu & Wellness',
+  health: 'SehatKu',
   lifestyle: 'Statistik Gaya Hidup'
 };
 
@@ -59,7 +59,7 @@ export const DesktopTopbar = () => {
       case 'home':
         return {
           section: 'Workspace',
-          title: `Beranda — Hai, ${data.profile?.fullName ? data.profile.fullName.split(' ')[0] : 'Mahasiswa'}!`
+          title: 'Beranda'
         };
       case 'finance':
         return {
@@ -78,13 +78,13 @@ export const DesktopTopbar = () => {
         };
       case 'extras':
         return {
-          section: 'Utilitas & Gaya Hidup',
+          section: 'Utilitas',
           title: EXTRAS_LABELS[extrasSubtab] || 'Menu Lainnya'
         };
       case 'profile':
         return {
           section: 'Pengaturan',
-          title: isDemoMode || isLocalAccount ? 'Profil & Penyimpanan Lokal' : 'Profil & Sinkronisasi Cloud'
+          title: isDemoMode || isLocalAccount ? 'Profil & Penyimpanan' : 'Profil & Sinkronisasi'
         };
       default:
         return {
@@ -92,29 +92,17 @@ export const DesktopTopbar = () => {
           title: 'Dashboard'
         };
     }
-  }, [activeTab, financeSubtab, academicTab, extrasSubtab, data.profile?.fullName, isLocalAccount, isDemoMode]);
-
-  const formattedToday = useMemo(() => {
-    return new Date().toLocaleDateString('id-ID', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric'
-    });
-  }, []);
+  }, [activeTab, financeSubtab, academicTab, extrasSubtab, isLocalAccount, isDemoMode]);
 
   const currentSem = activeSemester || data.activeSemester || data.profile?.semester || 1;
 
   return (
     <header className="desktop-topbar">
-      <div className="desktop-topbar-left">
-        <div className="desktop-breadcrumb">
-          <span className="desktop-breadcrumb-section">{breadcrumb.section}</span>
-          <ChevronRight size={14} className="desktop-breadcrumb-sep" />
-          <h1 className="desktop-topbar-title">{breadcrumb.title}</h1>
-        </div>
-        <span className="desktop-topbar-date">{formattedToday}</span>
-      </div>
+      <nav className="desktop-breadcrumb" aria-label="Breadcrumb">
+        <span className="desktop-breadcrumb-section">{breadcrumb.section}</span>
+        <ChevronRight size={13} className="desktop-breadcrumb-sep" aria-hidden="true" />
+        <h1 className="desktop-topbar-title">{breadcrumb.title}</h1>
+      </nav>
 
       <div className="desktop-topbar-actions">
         {/* Financial Cycle Picker Pill */}
@@ -124,10 +112,10 @@ export const DesktopTopbar = () => {
           onClick={() => setIsCycleModalOpen(true)}
           title="Ubah periode & tanggal siklus keuangan"
         >
-          <Calendar size={14} />
+          <Calendar size={13} />
           <span>{financialCycle.label}</span>
           <span className="desktop-pill-sub">{financialCycle.daysRemaining}h sisa</span>
-          <ChevronDown size={13} />
+          <ChevronDown size={12} />
         </button>
 
         {/* Active Semester Shortcut */}
@@ -137,7 +125,7 @@ export const DesktopTopbar = () => {
           onClick={() => navigateTo('academic', 'schedule')}
           title={`Semester aktif: Semester ${currentSem}`}
         >
-          <GraduationCap size={14} />
+          <GraduationCap size={13} />
           <span>Smt {currentSem}</span>
         </button>
 
@@ -149,10 +137,10 @@ export const DesktopTopbar = () => {
           title={isBalanceVisible ? 'Sembunyikan nominal saldo' : 'Tampilkan nominal saldo'}
           aria-label={isBalanceVisible ? 'Sembunyikan saldo' : 'Tampilkan saldo'}
         >
-          {isBalanceVisible ? <Eye size={16} /> : <EyeOff size={16} />}
+          {isBalanceVisible ? <Eye size={15} /> : <EyeOff size={15} />}
         </button>
 
-        {/* Quick Add Button */}
+        {/* Single Primary Action CTA */}
         <button
           type="button"
           className="desktop-topbar-add-btn"
@@ -160,10 +148,11 @@ export const DesktopTopbar = () => {
             setQuickAddType('transaction');
             setIsQuickAddOpen(true);
           }}
-          title="Catat Cepat (Ctrl+K)"
+          title="Catat Transaksi, Tugas, Catatan, atau Presensi (Ctrl+K)"
         >
-          <Plus size={16} strokeWidth={2.5} />
+          <Plus size={14} strokeWidth={2.6} />
           <span>Catat</span>
+          <kbd className="desktop-topbar-kbd">Ctrl K</kbd>
         </button>
       </div>
     </header>

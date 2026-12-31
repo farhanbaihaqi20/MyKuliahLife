@@ -1467,10 +1467,10 @@
 
 @media (min-width: 1024px) {
   .mt-root {
-    max-width: 1040px;
-    margin: 0 auto;
-    padding: 4px 0 48px;
-    gap: 18px;
+    max-width: 100%;
+    margin: 0;
+    padding: 0 0 36px;
+    gap: 16px;
   }
 
   .mt-back-btn {

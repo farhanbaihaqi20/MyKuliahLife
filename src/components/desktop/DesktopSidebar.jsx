@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { useApp } from '../../context/AppContext';
 import { sanitizeImageUrl } from '../../utils/security';
 import {
@@ -21,14 +21,11 @@ import {
   HeartPulse,
   Coffee,
   LayoutGrid,
-  Plus,
   ChevronDown,
   ChevronRight,
   PanelLeftClose,
   PanelLeftOpen,
-  User,
-  Cloud,
-  CloudOff
+  User
 } from 'lucide-react';
 
 export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
@@ -39,8 +36,6 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
     academicTab,
     extrasSubtab,
     navigateTo,
-    setIsQuickAddOpen,
-    setQuickAddType,
     activeSemester,
     activeDebtsCount,
     maintenanceAlertCount,
@@ -56,6 +51,27 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
 
   const [financeOpen, setFinanceOpen] = useState(true);
   const [academicOpen, setAcademicOpen] = useState(true);
+  const [showBottomFade, setShowBottomFade] = useState(false);
+  const navScrollRef = useRef(null);
+
+  const checkScrollFade = useCallback(() => {
+    const el = navScrollRef.current;
+    if (!el) return;
+    setShowBottomFade(el.scrollHeight - el.scrollTop - el.clientHeight > 6);
+  }, []);
+
+  useEffect(() => {
+    checkScrollFade();
+    const el = navScrollRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(checkScrollFade);
+    ro.observe(el);
+    window.addEventListener('resize', checkScrollFade);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', checkScrollFade);
+    };
+  }, [checkScrollFade, collapsed, financeOpen, academicOpen]);
 
   const unpaidBillsCount = useMemo(
     () => (data.bills || []).filter((b) => !b.isPaid).length,
@@ -97,7 +113,13 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
       badge: maintenanceAlertCount > 0 ? maintenanceAlertCount : null,
       badgeAlert: maintenanceAlertCount > 0
     },
-    { id: 'health', label: 'SehatKu App', icon: HeartPulse, isSehatKu: true, badge: (activeMedications || []).length > 0 ? `${activeMedications.length} obat` : (todayVitality?.score > 0 ? `${todayVitality.score}` : 'App') },
+    {
+      id: 'health',
+      label: 'SehatKu',
+      icon: HeartPulse,
+      isSehatKu: true,
+      badge: (activeMedications || []).length > 0 ? `${activeMedications.length}` : todayVitality?.score > 0 ? `${todayVitality.score}` : 'App'
+    },
     { id: 'lifestyle', label: 'Gaya Hidup', icon: Coffee },
     { id: 'menu', label: 'Semua Utilitas', icon: LayoutGrid }
   ];
@@ -105,14 +127,19 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
   const firstName = data.profile?.fullName ? data.profile.fullName.split(' ')[0] : 'Mahasiswa';
   const avatarSrc = sanitizeImageUrl(localAvatar);
 
-  const handleOpenQuickAdd = () => {
-    setQuickAddType('transaction');
-    setIsQuickAddOpen(true);
-  };
+  const statusMeta = isDemoMode
+    ? { dot: 'pending', label: 'Mode Demo' }
+    : isLocalAccount
+    ? { dot: 'offline', label: 'Akun Lokal' }
+    : syncStatus.mode === 'pending'
+    ? { dot: 'pending', label: `${pendingSyncCount} Pending` }
+    : syncStatus.mode === 'online'
+    ? { dot: 'online', label: 'Cloud Aktif' }
+    : { dot: 'offline', label: 'Offline' };
 
   return (
     <aside className={`desktop-sidebar ${collapsed ? 'is-collapsed' : ''}`} aria-label="Navigasi Utama Desktop">
-      {/* Brand Row */}
+      {/* Brand Row (56px, aligned with Topbar) */}
       <div className="desktop-sidebar-brand">
         <button
           type="button"
@@ -124,7 +151,7 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
           {!collapsed && (
             <div className="desktop-brand-text">
               <span className="desktop-brand-name">MyKuliahLife</span>
-              <span className="desktop-brand-tag">Personal OS</span>
+              <span className="desktop-brand-tag">Student OS</span>
             </div>
           )}
         </button>
@@ -136,222 +163,218 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
           title={collapsed ? 'Perluas Sidebar' : 'Ciutkan Sidebar'}
           aria-label={collapsed ? 'Perluas Sidebar' : 'Ciutkan Sidebar'}
         >
-          {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
         </button>
       </div>
 
-      {/* Primary Quick Add CTA */}
-      <div className="desktop-sidebar-cta-wrap">
-        <button
-          type="button"
-          className="desktop-quick-add-cta"
-          onClick={handleOpenQuickAdd}
-          title="Catat Transaksi, Tugas, Catatan, atau Presensi (Ctrl+K)"
+      {/* Scrollable Navigation Groups with Soft Overflow Fade */}
+      <div className="desktop-sidebar-nav-wrap">
+        <nav
+          ref={navScrollRef}
+          onScroll={checkScrollFade}
+          className="desktop-sidebar-nav"
         >
-          <span className="desktop-quick-add-icon">
-            <Plus size={18} strokeWidth={2.7} />
-          </span>
-          {!collapsed && (
-            <>
-              <span className="desktop-quick-add-label">Catat Cepat</span>
-              <kbd className="desktop-kbd-hint">Ctrl K</kbd>
-            </>
-          )}
-        </button>
-      </div>
-
-      {/* Scrollable Navigation Groups */}
-      <nav className="desktop-sidebar-nav">
-        {/* UTAMA */}
-        <div className="desktop-nav-group">
-          {!collapsed && <div className="desktop-nav-group-label">Utama</div>}
-          <button
-            type="button"
-            className={`desktop-nav-item ${activeTab === 'home' ? 'active' : ''}`}
-            onClick={() => navigateTo('home')}
-            title="Beranda (Overview)"
-          >
-            <Home size={18} className="desktop-nav-icon" />
-            {!collapsed && <span className="desktop-nav-text">Beranda</span>}
-          </button>
-        </div>
-
-        {/* KEUANGAN */}
-        <div className="desktop-nav-group">
-          {!collapsed ? (
+          {/* UTAMA */}
+          <div className="desktop-nav-group">
+            {!collapsed && <div className="desktop-nav-group-label">Utama</div>}
             <button
               type="button"
-              className="desktop-nav-group-toggle"
-              onClick={() => setFinanceOpen((prev) => !prev)}
+              className={`desktop-nav-item ${activeTab === 'home' ? 'active' : ''}`}
+              aria-current={activeTab === 'home' ? 'page' : undefined}
+              onClick={() => navigateTo('home')}
+              title="Beranda"
             >
-              <span>Keuangan</span>
-              {financeOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+              <Home size={16} className="desktop-nav-icon" />
+              {!collapsed && <span className="desktop-nav-text">Beranda</span>}
             </button>
-          ) : (
-            <div className="desktop-nav-divider" />
-          )}
+          </div>
 
-          {collapsed ? (
-            <button
-              type="button"
-              className={`desktop-nav-item ${activeTab === 'finance' ? 'active' : ''}`}
-              onClick={() => navigateTo('finance', financeSubtab || 'accounts')}
-              title="Keuangan & Dompet"
-            >
-              <Wallet size={18} className="desktop-nav-icon" />
-              {unpaidBillsCount > 0 && <span className="desktop-nav-dot-alert" />}
-            </button>
-          ) : (
-            financeOpen && (
-              <div className="desktop-nav-sublist">
-                {financeItems.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeTab === 'finance' && financeSubtab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={`desktop-nav-item ${isActive ? 'active' : ''}`}
-                      onClick={() => navigateTo('finance', item.id)}
-                    >
-                      <Icon size={17} className="desktop-nav-icon" />
-                      <span className="desktop-nav-text">{item.label}</span>
-                      {item.badge !== null && item.badge !== undefined && (
-                        <span className={`desktop-nav-badge ${item.badgeAlert ? 'alert' : ''}`}>
-                          {item.badge}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )
-          )}
-        </div>
-
-        {/* AKADEMIK */}
-        <div className="desktop-nav-group">
-          {!collapsed ? (
-            <button
-              type="button"
-              className="desktop-nav-group-toggle"
-              onClick={() => setAcademicOpen((prev) => !prev)}
-            >
-              <span>Akademik</span>
-              {academicOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-            </button>
-          ) : (
-            <div className="desktop-nav-divider" />
-          )}
-
-          {collapsed ? (
-            <>
+          {/* KEUANGAN */}
+          <div className="desktop-nav-group">
+            {!collapsed ? (
               <button
                 type="button"
-                className={`desktop-nav-item ${activeTab === 'academic' ? 'active' : ''}`}
-                onClick={() => navigateTo('academic', academicTab || 'schedule')}
-                title="Perkuliahan"
+                className="desktop-nav-group-toggle"
+                aria-expanded={financeOpen}
+                onClick={() => setFinanceOpen((prev) => !prev)}
               >
-                <GraduationCap size={18} className="desktop-nav-icon" />
-                {pendingAssignmentsCount > 0 && <span className="desktop-nav-dot-alert" />}
+                <span>Keuangan</span>
+                {financeOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
               </button>
+            ) : (
+              <div className="desktop-nav-divider" />
+            )}
+
+            {collapsed ? (
               <button
                 type="button"
-                className={`desktop-nav-item ${activeTab === 'grades' ? 'active' : ''}`}
-                onClick={() => navigateTo('grades')}
-                title="Nilai & IPK"
+                className={`desktop-nav-item ${activeTab === 'finance' ? 'active' : ''}`}
+                aria-current={activeTab === 'finance' ? 'page' : undefined}
+                onClick={() => navigateTo('finance', financeSubtab || 'accounts')}
+                title="Keuangan & Dompet"
               >
-                <Award size={18} className="desktop-nav-icon" />
+                <Wallet size={16} className="desktop-nav-icon" />
+                {unpaidBillsCount > 0 && <span className="desktop-nav-dot-alert" />}
               </button>
-            </>
-          ) : (
-            academicOpen && (
-              <div className="desktop-nav-sublist">
-                {academicItems.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeTab === 'academic' && academicTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={`desktop-nav-item ${isActive ? 'active' : ''}`}
-                      onClick={() => navigateTo('academic', item.id)}
-                    >
-                      <Icon size={17} className="desktop-nav-icon" />
-                      <span className="desktop-nav-text">{item.label}</span>
-                      {item.badge !== null && item.badge !== undefined && (
-                        <span className={`desktop-nav-badge ${item.badgeAlert ? 'alert' : ''}`}>
-                          {item.badge}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+            ) : (
+              financeOpen && (
+                <div className="desktop-nav-sublist">
+                  {financeItems.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeTab === 'finance' && financeSubtab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`desktop-nav-item ${isActive ? 'active' : ''}`}
+                        aria-current={isActive ? 'page' : undefined}
+                        onClick={() => navigateTo('finance', item.id)}
+                      >
+                        <Icon size={15.5} className="desktop-nav-icon" />
+                        <span className="desktop-nav-text">{item.label}</span>
+                        {item.badge !== null && item.badge !== undefined && (
+                          <span className={`desktop-nav-badge ${item.badgeAlert ? 'alert' : ''}`}>
+                            {item.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )
+            )}
+          </div>
+
+          {/* AKADEMIK */}
+          <div className="desktop-nav-group">
+            {!collapsed ? (
+              <button
+                type="button"
+                className="desktop-nav-group-toggle"
+                aria-expanded={academicOpen}
+                onClick={() => setAcademicOpen((prev) => !prev)}
+              >
+                <span>Akademik</span>
+                {academicOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+              </button>
+            ) : (
+              <div className="desktop-nav-divider" />
+            )}
+
+            {collapsed ? (
+              <>
+                <button
+                  type="button"
+                  className={`desktop-nav-item ${activeTab === 'academic' ? 'active' : ''}`}
+                  aria-current={activeTab === 'academic' ? 'page' : undefined}
+                  onClick={() => navigateTo('academic', academicTab || 'schedule')}
+                  title="Perkuliahan"
+                >
+                  <GraduationCap size={16} className="desktop-nav-icon" />
+                  {pendingAssignmentsCount > 0 && <span className="desktop-nav-dot-alert" />}
+                </button>
                 <button
                   type="button"
                   className={`desktop-nav-item ${activeTab === 'grades' ? 'active' : ''}`}
+                  aria-current={activeTab === 'grades' ? 'page' : undefined}
                   onClick={() => navigateTo('grades')}
+                  title="Nilai & IPK"
                 >
-                  <Award size={17} className="desktop-nav-icon" />
-                  <span className="desktop-nav-text">Nilai & IPK</span>
+                  <Award size={16} className="desktop-nav-icon" />
                 </button>
-              </div>
-            )
-          )}
-        </div>
-
-        {/* UTILITAS & GAYA HIDUP */}
-        <div className="desktop-nav-group">
-          {!collapsed ? (
-            <div className="desktop-nav-group-label">Utilitas & Gaya Hidup</div>
-          ) : (
-            <div className="desktop-nav-divider" />
-          )}
-
-          <div className="desktop-nav-sublist">
-            {extrasItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === 'extras' && extrasSubtab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`desktop-nav-item ${isActive ? 'active' : ''} ${item.isSehatKu ? 'is-sehatku-launcher' : ''}`}
-                  onClick={() => navigateTo('extras', item.id)}
-                  title={item.label}
-                >
-                  <Icon size={17} className="desktop-nav-icon" />
-                  {collapsed && item.badgeAlert && <span className="desktop-nav-dot-alert" />}
-                  {!collapsed && (
-                    <>
-                      <span className="desktop-nav-text">{item.label}</span>
-                      {item.badge !== null && item.badge !== undefined && (
-                        <span className={`desktop-nav-badge ${item.badgeAlert ? 'alert' : ''}`}>
-                          {item.badge}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </button>
-              );
-            })}
+              </>
+            ) : (
+              academicOpen && (
+                <div className="desktop-nav-sublist">
+                  {academicItems.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeTab === 'academic' && academicTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`desktop-nav-item ${isActive ? 'active' : ''}`}
+                        aria-current={isActive ? 'page' : undefined}
+                        onClick={() => navigateTo('academic', item.id)}
+                      >
+                        <Icon size={15.5} className="desktop-nav-icon" />
+                        <span className="desktop-nav-text">{item.label}</span>
+                        {item.badge !== null && item.badge !== undefined && (
+                          <span className={`desktop-nav-badge ${item.badgeAlert ? 'alert' : ''}`}>
+                            {item.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    className={`desktop-nav-item ${activeTab === 'grades' ? 'active' : ''}`}
+                    aria-current={activeTab === 'grades' ? 'page' : undefined}
+                    onClick={() => navigateTo('grades')}
+                  >
+                    <Award size={15.5} className="desktop-nav-icon" />
+                    <span className="desktop-nav-text">Nilai &amp; IPK</span>
+                  </button>
+                </div>
+              )
+            )}
           </div>
-        </div>
-      </nav>
 
-      {/* Footer Profile & Cloud Sync Card */}
+          {/* UTILITAS */}
+          <div className="desktop-nav-group">
+            {!collapsed ? (
+              <div className="desktop-nav-group-label">Utilitas &amp; Hidup</div>
+            ) : (
+              <div className="desktop-nav-divider" />
+            )}
+
+            <div className="desktop-nav-sublist">
+              {extrasItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === 'extras' && extrasSubtab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`desktop-nav-item ${isActive ? 'active' : ''} ${item.isSehatKu ? 'is-sehatku-launcher' : ''}`}
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => navigateTo('extras', item.id)}
+                    title={item.label}
+                  >
+                    <Icon size={15.5} className="desktop-nav-icon" />
+                    {collapsed && item.badgeAlert && <span className="desktop-nav-dot-alert" />}
+                    {!collapsed && (
+                      <>
+                        <span className="desktop-nav-text">{item.label}</span>
+                        {item.badge !== null && item.badge !== undefined && (
+                          <span className={`desktop-nav-badge ${item.badgeAlert ? 'alert' : ''}`}>
+                            {item.badge}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </nav>
+
+        <div
+          className={`desktop-sidebar-scroll-fade ${showBottomFade ? 'is-visible' : ''}`}
+          aria-hidden="true"
+        />
+      </div>
+
+      {/* Compact Footer Profile Link */}
       <div className="desktop-sidebar-footer">
         <button
           type="button"
           className={`desktop-profile-pill ${activeTab === 'profile' ? 'active' : ''}`}
+          aria-current={activeTab === 'profile' ? 'page' : undefined}
           onClick={() => navigateTo('profile')}
-          title={
-            isDemoMode
-              ? 'Buka Profil & Pengaturan (Mode Demo)'
-              : isLocalAccount
-              ? 'Buka Profil & Pengaturan (Tersimpan di perangkat ini, belum tersinkron ke cloud)'
-              : 'Buka Profil, Pengaturan & Sinkronisasi Cloud'
-          }
+          title="Profil, Pengaturan & Sinkronisasi"
         >
           <div className="desktop-profile-avatar">
             {avatarSrc ? (
@@ -361,45 +384,21 @@ export const DesktopSidebar = ({ collapsed, onToggleCollapse }) => {
                 onError={() => saveLocalAvatar('')}
               />
             ) : (
-              <User size={18} />
+              <User size={16} />
             )}
-            <span
-              className={`desktop-sync-dot ${syncStatus.mode === 'online' && !isLocalAccount && !isDemoMode ? 'online' : 'offline'}`}
-            />
+            <span className={`desktop-sync-dot ${statusMeta.dot}`} />
           </div>
 
           {!collapsed && (
-            <div className="desktop-profile-meta">
-              <div className="desktop-profile-name">{firstName}</div>
-              <div className="desktop-profile-sub">
-                {isDemoMode ? (
-                  <>
-                    <CloudOff size={11} />
-                    <span>Smt {currentSemNum} · Mode Demo</span>
-                  </>
-                ) : isLocalAccount ? (
-                  <>
-                    <CloudOff size={11} />
-                    <span title="Tersimpan di perangkat ini, belum tersinkron ke cloud">Smt {currentSemNum} · Lokal (belum sync)</span>
-                  </>
-                ) : syncStatus.mode === 'pending' ? (
-                  <>
-                    <CloudOff size={11} />
-                    <span>Smt {currentSemNum} · {pendingSyncCount} Pending</span>
-                  </>
-                ) : syncStatus.mode === 'online' ? (
-                  <>
-                    <Cloud size={11} />
-                    <span>Smt {currentSemNum} · Cloud Aktif</span>
-                  </>
-                ) : (
-                  <>
-                    <CloudOff size={11} />
-                    <span>Smt {currentSemNum} · Offline</span>
-                  </>
-                )}
+            <>
+              <div className="desktop-profile-meta">
+                <div className="desktop-profile-name">{firstName}</div>
+                <div className="desktop-profile-sub">
+                  <span>{statusMeta.label}</span>
+                </div>
               </div>
-            </div>
+              <ChevronRight size={14} className="desktop-profile-chevron" />
+            </>
           )}
         </button>
       </div>

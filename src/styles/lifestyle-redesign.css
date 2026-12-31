@@ -1040,7 +1040,8 @@
    ---------------------------------------------------------------------------- */
 @media (min-width: 1024px) {
   .ls-root {
-    padding: 0 0 40px;
+    max-width: 100%;
+    padding: 0 0 32px;
     gap: 16px;
   }
 
@@ -1049,7 +1050,9 @@
   }
 
   .ls-summary {
-    padding: 22px 24px;
+    padding: 20px 22px;
+    border-radius: 12px;
+    border-color: #E5E7EB;
   }
 
   .ls-summary-headline {
@@ -1067,7 +1070,9 @@
   }
 
   .ls-panel {
-    padding: 20px 22px;
+    padding: 18px 20px;
+    border-radius: 12px;
+    border-color: #E5E7EB;
   }
 }
 
