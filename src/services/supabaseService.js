@@ -2199,16 +2199,46 @@ export const cloudService = {
       });
       if (error) {
         const msg = String(error.message || '');
+        const ctx = error.context;
+        const status = typeof ctx?.status === 'number' ? ctx.status : error.status;
+        let payload = null;
+        if (ctx && typeof ctx.json === 'function') {
+          try {
+            const reader = typeof ctx.clone === 'function' ? ctx.clone() : ctx;
+            payload = await reader.json();
+          } catch {
+            // Non-JSON error body
+          }
+        }
+        const serverError = String(payload?.error || payload?.message || payload?.msg || '').trim();
+        const serverCode = String(payload?.code || '').trim();
+        const isFetchError =
+          error.name === 'FunctionsFetchError' ||
+          msg.toLowerCase().includes('failed to send a request');
         const isNotDeployed =
+          status === 404 ||
+          serverCode === 'NOT_FOUND' ||
           msg.toLowerCase().includes('not found') ||
-          msg.toLowerCase().includes('failed to send a request') ||
-          error.status === 404;
+          serverError.toLowerCase().includes('not found');
+        if (isNotDeployed) {
+          return {
+            success: false,
+            code: 'FUNCTION_UNAVAILABLE',
+            error: 'Fitur hapus akun otomatis belum aktif di server cloud. Silakan ajukan penghapusan akun ke admin@mykuliahlife.web.id (diproses maksimal 3×24 jam).'
+          };
+        }
+        if (isFetchError) {
+          return {
+            success: false,
+            code: 'NETWORK_ERROR',
+            error: 'Tidak dapat menghubungi layanan hapus akun. Silakan coba lagi atau hubungi admin@mykuliahlife.web.id.'
+          };
+        }
+        const isGenericSdkMsg = msg.toLowerCase().includes('non-2xx status code');
         return {
           success: false,
-          code: isNotDeployed ? 'FUNCTION_UNAVAILABLE' : 'DELETE_FAILED',
-          error: isNotDeployed
-            ? 'Fitur hapus akun otomatis belum aktif di server cloud. Silakan ajukan penghapusan akun ke admin@mykuliahlife.web.id (diproses maksimal 3×24 jam).'
-            : msg || 'Gagal menghapus akun cloud.'
+          code: serverCode || 'DELETE_FAILED',
+          error: serverError || (!isGenericSdkMsg ? msg : '') || 'Gagal menghapus akun cloud.'
         };
       }
       if (data?.error) {

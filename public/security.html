@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Praktik keamanan MyKuliahLife — enkripsi, header keamanan web, isolasi akun dengan RLS, dan panduan pelaporan celah keamanan." />
+    <meta name="description" content="Praktik keamanan MyKuliahLife: enkripsi, header keamanan web, isolasi akun dengan RLS, praktik pengujian, dan cara melaporkan celah secara privat." />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://www.mykuliahlife.web.id/security.html" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="MyKuliahLife" />
     <meta property="og:url" content="https://www.mykuliahlife.web.id/security.html" />
-    <meta property="og:title" content="Keamanan — MyKuliahLife" />
+    <meta property="og:title" content="Keamanan | MyKuliahLife" />
     <meta property="og:description" content="Cara kami melindungi data di MyKuliahLife dan panduan melaporkan kerentanan secara privat." />
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -18,7 +18,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/legal.css" />
-    <title>Keamanan — MyKuliahLife</title>
+    <title>Keamanan | MyKuliahLife</title>
   </head>
   <body>
     <header class="legal-nav">
@@ -57,14 +57,14 @@
 
         <h1 class="legal-title">Keamanan</h1>
         <p class="legal-lead">
-          Cara kami melindungi akun dan catatan Anda, serta cara melaporkan temuan kerentanan secara privat.
+          Cara kami melindungi akun dan catatan Anda, apa yang belum kami miliki, serta cara melaporkan temuan kerentanan secara privat.
         </p>
 
         <div class="legal-meta-bar">
           <div class="legal-meta-items">
-            <span>Diperbarui 29 Desember 2026</span>
+            <span>Diperbarui 31 Desember 2026</span>
             <span class="legal-meta-sep" aria-hidden="true">&middot;</span>
-            <span>Versi 2.0</span>
+            <span>Versi 2.1</span>
             <span class="legal-meta-sep" aria-hidden="true">&middot;</span>
             <span>RFC 9116</span>
           </div>
@@ -84,8 +84,10 @@
           <li><a href="#header" class="toc-link">2. Header keamanan web</a></li>
           <li><a href="#isolasi" class="toc-link">3. Autentikasi &amp; isolasi akun</a></li>
           <li><a href="#phishing" class="toc-link">4. Yang tidak pernah kami minta</a></li>
-          <li><a href="#pelaporan" class="toc-link">5. Pelaporan kerentanan</a></li>
-          <li><a href="#kontak" class="toc-link">6. Kontak &amp; security.txt</a></li>
+          <li><a href="#pengembangan" class="toc-link">5. Praktik pengembangan</a></li>
+          <li><a href="#pelaporan" class="toc-link">6. Pelaporan kerentanan</a></li>
+          <li><a href="#keterbatasan" class="toc-link">7. Keterbatasan kami</a></li>
+          <li><a href="#kontak" class="toc-link">8. Kontak &amp; security.txt</a></li>
         </ol>
 
         <hr class="sidebar-divider" />
@@ -118,8 +120,10 @@
             <a href="#header">2. Header keamanan web</a>
             <a href="#isolasi">3. Autentikasi &amp; isolasi akun</a>
             <a href="#phishing">4. Yang tidak pernah kami minta</a>
-            <a href="#pelaporan">5. Pelaporan kerentanan</a>
-            <a href="#kontak">6. Kontak &amp; security.txt</a>
+            <a href="#pengembangan">5. Praktik pengembangan</a>
+            <a href="#pelaporan">6. Pelaporan kerentanan</a>
+            <a href="#keterbatasan">7. Keterbatasan kami</a>
+            <a href="#kontak">8. Kontak &amp; security.txt</a>
           </div>
         </details>
 
@@ -128,15 +132,15 @@
           <div class="glance-grid">
             <div class="glance-item">
               <strong>Terenkripsi</strong>
-              <p>HTTPS/TLS di setiap koneksi dan enkripsi AES-256 pada basis data cloud.</p>
+              <p>Semua koneksi memakai HTTPS dengan HSTS, dan data di basis data cloud dienkripsi AES-256.</p>
             </div>
             <div class="glance-item">
               <strong>Terpisah per pengguna</strong>
-              <p>Setiap kueri ke PostgreSQL diverifikasi lewat kebijakan Row Level Security.</p>
+              <p>Setiap kueri ke PostgreSQL melewati kebijakan Row Level Security berbasis <code>auth.uid()</code>.</p>
             </div>
             <div class="glance-item">
               <strong>Lapor secara privat</strong>
-              <p>Temuan celah keamanan dapat dikirim langsung ke tim kami via email.</p>
+              <p>Temuan celah dapat dikirim lewat GitHub Security Advisories atau email, tidak lewat issue publik.</p>
             </div>
           </div>
         </div>
@@ -144,10 +148,13 @@
         <section id="enkripsi" class="legal-section">
           <h2>1. Enkripsi dan penyimpanan</h2>
           <p>
-            Seluruh lalu lintas antara peramban Anda, hosting Vercel, dan backend Supabase berjalan di atas <strong>HTTPS / TLS 1.3</strong> dengan HSTS aktif serta direktif <code>upgrade-insecure-requests</code>.
+            Seluruh lalu lintas antara peramban Anda, hosting Vercel, dan backend Supabase berjalan di atas <strong>HTTPS</strong> dengan HSTS preload aktif serta direktif <code>upgrade-insecure-requests</code>.
           </p>
           <p>
-            Basis data PostgreSQL dan penyimpanan avatar di Supabase dienkripsi saat diam (<em>at rest</em>) dengan standar <strong>AES-256</strong>. Jika Anda memakai <strong>Mode Tamu</strong>, data tidak meninggalkan peramban dan hanya disimpan di <code>localStorage</code> perangkat Anda.
+            Basis data PostgreSQL dan penyimpanan avatar di Supabase dienkripsi saat diam (<em>at rest</em>) dengan standar <strong>AES-256</strong>. Kata sandi ditangani Supabase Auth dan disimpan dalam bentuk ter-<em>hash</em>; kami tidak memiliki akses ke kata sandi Anda.
+          </p>
+          <p>
+            Jika Anda memakai <strong>Mode Tamu</strong>, data tidak meninggalkan peramban dan hanya disimpan di <code>localStorage</code> perangkat Anda.
           </p>
         </section>
 
@@ -168,7 +175,7 @@
               <tbody>
                 <tr>
                   <td><code>Content-Security-Policy</code></td>
-                  <td>Membatasi skrip, font, gambar, dan koneksi API hanya ke origin tepercaya (<code>'self'</code>, Supabase, Google).</td>
+                  <td>Membatasi skrip, font, gambar, dan koneksi API hanya ke origin tepercaya (<code>'self'</code>, Supabase, Google). Dilengkapi <code>frame-ancestors 'none'</code>, <code>object-src 'none'</code>, dan <code>base-uri 'self'</code>.</td>
                 </tr>
                 <tr>
                   <td><code>Strict-Transport-Security</code></td>
@@ -190,6 +197,18 @@
                   <td><code>Permissions-Policy</code></td>
                   <td>Mematikan akses kamera, mikrofon, dan geolokasi secara bawaan.</td>
                 </tr>
+                <tr>
+                  <td><code>Cross-Origin-Opener-Policy</code></td>
+                  <td>Memisahkan jendela aplikasi dari situs lain (<code>same-origin-allow-popups</code>) sehingga popup OAuth tetap berfungsi tanpa membuka akses ke jendela asal.</td>
+                </tr>
+                <tr>
+                  <td><code>Cross-Origin-Resource-Policy</code></td>
+                  <td>Membatasi aset hanya dapat dimuat oleh origin sendiri (<code>same-origin</code>).</td>
+                </tr>
+                <tr>
+                  <td><code>X-Permitted-Cross-Domain-Policies</code></td>
+                  <td>Menolak berkas kebijakan lintas domain Adobe (<code>none</code>).</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -198,9 +217,12 @@
         <section id="isolasi" class="legal-section">
           <h2>3. Autentikasi dan isolasi akun</h2>
           <ul>
-            <li><strong>OAuth 2.0 &amp; PKCE:</strong> proses masuk dengan Google maupun email memakai token sesi terenkripsi dengan perlindungan <em>Proof Key for Code Exchange</em> (PKCE).</li>
-            <li><strong>Row Level Security (RLS):</strong> setiap tabel pengguna—transaksi, dompet, budget, mata kuliah, tugas, catatan, utang-piutang, log BBM, perawatan, dan SehatKu—dibatasi aturan RLS berbasis <code>auth.uid()</code>.</li>
-            <li><strong>Unggahan avatar:</strong> penyimpanan foto profil dibatasi per folder pengguna beserta validasi tipe berkas dan ukuran maksimum.</li>
+            <li><strong>OAuth 2.0 dan PKCE:</strong> proses masuk dengan Google maupun email memakai token sesi dengan perlindungan <em>Proof Key for Code Exchange</em> (PKCE), OTP, dan tautan reset kata sandi.</li>
+            <li><strong>Kebijakan kata sandi:</strong> pendaftaran menyaring kata sandi umum dan memberi indikator kekuatan sebelum akun dibuat.</li>
+            <li><strong>Row Level Security (RLS):</strong> setiap tabel pengguna (transaksi, dompet, budget, mata kuliah, tugas, catatan, utang-piutang, log BBM, perawatan, dan SehatKu) dibatasi aturan RLS berbasis <code>auth.uid()</code>.</li>
+            <li><strong>Integritas kepemilikan:</strong> trigger database mengunci kolom <code>user_id</code> dan <code>profiles.id</code> agar tidak bisa diubah setelah dibuat, serta fungsi <code>SECURITY DEFINER</code> membatasi <code>search_path</code> (mitigasi CWE-426).</li>
+            <li><strong>Operasi saldo atomik:</strong> perubahan transaksi kritis dijalankan lewat fungsi RPC database sehingga saldo dompet tidak bisa berubah setengah jalan.</li>
+            <li><strong>Unggahan avatar:</strong> penyimpanan foto profil dibatasi per folder <code>auth.uid()</code>, dengan validasi tipe berkas dan ukuran maksimum.</li>
           </ul>
         </section>
 
@@ -217,30 +239,65 @@
           </p>
         </section>
 
+        <section id="pengembangan" class="legal-section">
+          <h2>5. Praktik pengembangan dan pengujian</h2>
+          <ul>
+            <li><strong>Kode terbuka:</strong> kode sumber tersedia di <a href="https://github.com/farhanbaihaqi20/MyKuliahLife" target="_blank" rel="noopener noreferrer">github.com/farhanbaihaqi20/MyKuliahLife</a> di bawah Apache License 2.0, jadi siapa pun bisa memeriksa implementasi kontrol di halaman ini.</li>
+            <li><strong>Tes otomatis:</strong> 33 unit test mencakup ledger dompet, antrean sinkronisasi (outbox), perhitungan siklus anggaran, presensi, dan validasi kata sandi. Tes dijalankan dengan <code>npm test</code> sebelum rilis.</li>
+            <li><strong>Migrasi berversi:</strong> skema, trigger, dan policy RLS dikelola lewat migrasi SQL yang tercatat di folder <code>supabase/migrations</code>, sehingga setiap perubahan otorisasi bisa ditelusuri.</li>
+            <li><strong>Hardening build:</strong> build produksi mematikan source map dan membuang pemanggilan <code>console</code> serta <code>debugger</code>.</li>
+            <li><strong>Rahasia di sisi server:</strong> frontend hanya memakai anon/publishable key. Operasi istimewa seperti penghapusan akun berjalan di Edge Function, bukan dengan <code>service_role</code> key di peramban.</li>
+          </ul>
+        </section>
+
         <section id="pelaporan" class="legal-section">
-          <h2>5. Pelaporan kerentanan</h2>
+          <h2>6. Pelaporan kerentanan</h2>
           <p>
-            Jika Anda menemukan celah keamanan di MyKuliahLife, mohon beri tahu kami secara privat sebelum memublikasikannya. Kami menghargai pengujian yang dilakukan dengan itikad baik:
+            Jika Anda menemukan celah keamanan di MyKuliahLife, mohon beri tahu kami secara privat sebelum memublikasikannya. Kami menghargai pengujian yang dilakukan dengan itikad baik.
           </p>
-          <ol>
-            <li>Sertakan lokasi fitur/URL, langkah reproduksi yang jelas, serta perkiraan dampaknya.</li>
-            <li>Jangan mengakses, mengubah, atau menghapus data milik pengguna lain.</li>
-            <li>Hindari pengujian yang mengganggu layanan seperti DoS/DDoS, spam email autentikasi, atau pemindaian massal.</li>
-            <li>Kami menanggapi laporan yang valid maksimal dalam <strong>2 hari kerja</strong> dan memberi tahu perkembangan perbaikannya.</li>
-          </ol>
+          <p>
+            Kanal pelaporan yang tersedia:
+          </p>
+          <ul>
+            <li><a href="https://github.com/farhanbaihaqi20/MyKuliahLife/security/advisories/new" target="_blank" rel="noopener noreferrer">GitHub Security Advisories</a> untuk pelaporan terenkripsi dan diskusi privat di repositori.</li>
+            <li>Email ke <a href="mailto:admin@mykuliahlife.web.id">admin@mykuliahlife.web.id</a> dengan subjek <code>[Security Report]</code>.</li>
+            <li>Berkas <a href="/.well-known/security.txt">/.well-known/security.txt</a> untuk pemindai otomatis dan peneliti.</li>
+          </ul>
+          <p>
+            Sertakan lokasi fitur atau URL, langkah reproduksi yang jelas, perkiraan dampak, serta versi atau commit yang diuji. Jangan mengakses, mengubah, atau menghapus data milik pengguna lain, dan hindari pengujian yang mengganggu layanan seperti DoS, spam email autentikasi, atau pemindaian massal.
+          </p>
+          <p>
+            Kami mengonfirmasi penerimaan laporan maksimal dalam <strong>2 hari kerja</strong>, memberi kabar saat perbaikan disiapkan, dan mencantumkan kredit pelapor pada advisory kecuali Anda meminta sebaliknya. Penelitian yang dilakukan dengan itikad baik sesuai panduan ini kami anggap diizinkan, dan kami tidak akan menempuh langkah hukum terhadap pelapor yang mematuhinya.
+          </p>
+        </section>
+
+        <section id="keterbatasan" class="legal-section">
+          <h2>7. Keterbatasan yang kami akui</h2>
+          <p>
+            Kami memilih menyebutkan apa yang belum ada daripada membiarkan Anda menduga terlalu jauh:
+          </p>
+          <ul>
+            <li>MyKuliahLife belum memiliki sertifikasi ISO/IEC 27001 atau SOC 2, dan belum menjalani audit keamanan independen.</li>
+            <li>Belum ada program <em>bug bounty</em> berbayar. Laporan tetap kami tangani dan hargai.</li>
+            <li>Autentikasi dua faktor bawaan belum tersedia di aplikasi. Jika Anda masuk lewat Google, perlindungan akun mengikuti keamanan akun Google Anda.</li>
+            <li>Proyek ini dikelola perorangan, jadi tanggapan bergantung pada ketersediaan waktu pengelola.</li>
+          </ul>
+          <p>
+            Insiden yang berdampak pada pengguna, bila terjadi, akan dicatat di halaman ini beserta langkah penanganannya. Halaman ini terakhir diperbarui pada 31 Desember 2026.
+          </p>
         </section>
 
         <section id="kontak" class="legal-section">
-          <h2>6. Kontak dan security.txt</h2>
+          <h2>8. Kontak dan security.txt</h2>
           <p>
-            Kirim laporan keamanan ke email di bawah ini. Untuk pemindai otomatis dan peneliti, kami juga menyediakan berkas standar RFC 9116.
+            Kirim laporan keamanan lewat kanal di bawah ini. Untuk pemindai otomatis dan peneliti, kami juga menyediakan berkas standar RFC 9116.
           </p>
 
           <div class="contact-row">
             <div class="contact-item">
-              <div class="contact-label">Laporan Keamanan</div>
+              <div class="contact-label">Laporan keamanan</div>
               <div class="contact-value"><a href="mailto:admin@mykuliahlife.web.id">admin@mykuliahlife.web.id</a></div>
-              <p class="contact-note">Gunakan subjek <code>[Security Report]</code> agar cepat ditangani.</p>
+              <p class="contact-note">Gunakan subjek <code>[Security Report]</code>, atau kirim lewat <a href="https://github.com/farhanbaihaqi20/MyKuliahLife/security/advisories/new" target="_blank" rel="noopener noreferrer">GitHub Security Advisories</a>.</p>
             </div>
             <div class="contact-item">
               <div class="contact-label">Standar RFC 9116</div>
@@ -288,7 +345,7 @@
             <div class="footer-col-title">Tautan</div>
             <ul class="footer-nav-list">
               <li><a href="/">Buka aplikasi</a></li>
-              <li><a href="mailto:sinyalterpercayaid@gmail.com">Kontak dukungan</a></li>
+              <li><a href="mailto:admin@mykuliahlife.web.id">Kontak dukungan</a></li>
               <li><a href="/.well-known/security.txt">security.txt</a></li>
             </ul>
           </div>

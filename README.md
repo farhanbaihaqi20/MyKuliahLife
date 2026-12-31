@@ -43,7 +43,7 @@ Tampilan mobile-first: satu tangan untuk mencatat, layar lebar untuk membaca lap
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/beranda.png" alt="Beranda MyKuliahLife" width="210" /> | <img src="docs/screenshots/keuangan.png" alt="Modul keuangan dan dompet" width="210" /> | <img src="docs/screenshots/akademik.png" alt="Modul akademik dan jadwal kuliah" width="210" /> | <img src="docs/screenshots/ekstra.png" alt="Modul ekstra dan SehatKu" width="210" /> |
 
-> Coba langsung tanpa mendaftar: **[www.mykuliahlife.web.id](https://www.mykuliahlife.web.id/)** — buka **Mode Tamu** dan semua fitur aktif dengan data lokal.
+> Coba langsung tanpa mendaftar: **[www.mykuliahlife.web.id](https://www.mykuliahlife.web.id/)**. Buka **Mode Tamu** dan semua fitur aktif dengan data lokal.
 
 ---
 
@@ -83,7 +83,7 @@ Pola keuangan mahasiswa tidak selalu mengikuti kalender bulan standar, jadi sikl
 
 Data akademik diarsipkan per semester, sehingga riwayat mata kuliah, presensi, dan nilai tidak saling bercampur.
 
-- **Manajemen mata kuliah (semester 1–8).** Kelola SKS, jadwal, ruang kelas, dan kontak dosen per semester.
+- **Manajemen mata kuliah (semester 1 sampai 8).** Kelola SKS, jadwal, ruang kelas, dan kontak dosen per semester.
 - **Presensi 16 pertemuan.** Tandai kehadiran dengan sekali ketuk, lengkap dengan hitungan sisa jatah alpa sebelum UAS.
 - **Tugas dan catatan materi.** Hubungkan tenggat tugas, catatan kuliah, dan kisi-kisi ujian langsung ke mata kuliah terkait.
 - **Kalkulator IPS dan IPK.** Hitung IPS dari bobot SKS dan nilai huruf, dengan pantauan IPK kumulatif menuju target kelulusan.
@@ -144,7 +144,7 @@ Lapisan pertahanan dipasang berlapis: database, edge header, sampai validasi di 
 | **Security header di edge** | `vercel.json` dan `public/_headers` memasang CSP, HSTS (preload), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP, dan CORP. |
 | **Pertahanan sisi klien** | Sanitasi URL (hanya `http`/`https`), proteksi CSV formula injection (OWASP CWE-1236, RFC 4180), validasi email RFC 5322. |
 
-Menemukan celah keamanan? Jangan buka issue publik — ikuti panduan di [SECURITY.md](SECURITY.md).
+Menemukan celah keamanan? Jangan buka issue publik. Ikuti panduan di [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -219,7 +219,7 @@ npm install
 
 ### 2. Konfigurasi environment (opsional)
 
-Buat `.env.local` di root proyek dan isi kredensial dari dashboard Supabase. Gunakan **anon/publishable key** — jangan pernah menaruh `service_role` key di sisi klien.
+Buat `.env.local` di root proyek dan isi kredensial dari dashboard Supabase. Gunakan **anon/publishable key**, dan jangan pernah menaruh `service_role` key di sisi klien.
 
 ```env
 VITE_SUPABASE_URL=https://your-project-id.supabase.co
@@ -259,7 +259,7 @@ Aplikasi berjalan di `http://localhost:5188`.
 
 ## Menjalankan tes
 
-Tes berjalan tanpa Supabase, tanpa `.env.local`, dan tanpa jaringan — cukup Node.js.
+Tes berjalan tanpa Supabase, tanpa `.env.local`, dan tanpa jaringan. Cukup Node.js.
 
 ```bash
 npm test
@@ -308,9 +308,9 @@ Punya usulan lain? Buka [diskusi lewat issue](../../issues/new/choose).
 
 Laporan bug dan usulan perbaikan sangat diterima:
 
-1. **Bug report** — gunakan [template bug report](../../issues/new/choose) dan sertakan langkah reproduksi, hasil yang diharapkan, serta tangkapan layar jika menyangkut tampilan.
-2. **Fitur atau perubahan besar** — buka issue lebih dulu untuk mendiskusikan ruang lingkup dan pendekatan teknis sebelum mengirim pull request.
-3. **Pull request** — pastikan `npm test` dan `npm run build` lulus, jelaskan alasan perubahan, dan jaga satu PR untuk satu topik.
+1. **Bug report:** gunakan [template bug report](../../issues/new/choose), sertakan langkah reproduksi, hasil yang diharapkan, serta tangkapan layar jika menyangkut tampilan.
+2. **Fitur atau perubahan besar:** buka issue lebih dulu untuk mendiskusikan ruang lingkup dan pendekatan teknis sebelum mengirim pull request.
+3. **Pull request:** pastikan `npm test` dan `npm run build` lulus, jelaskan alasan perubahan, dan jaga satu PR untuk satu topik.
 
 Untuk kerentanan keamanan, ikuti [SECURITY.md](SECURITY.md) dan jangan membuka issue publik.
 

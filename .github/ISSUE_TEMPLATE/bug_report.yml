@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Terima kasih sudah meluangkan waktu. Jangan laporkan kerentanan keamanan di sini — ikuti [SECURITY.md](https://github.com/farhanbaihaqi20/MyKuliahLife/blob/main/SECURITY.md).
+        Terima kasih sudah meluangkan waktu. Jangan laporkan kerentanan keamanan di sini. Ikuti [SECURITY.md](https://github.com/farhanbaihaqi20/MyKuliahLife/blob/main/SECURITY.md).
   - type: textarea
     id: ringkasan
     attributes:
