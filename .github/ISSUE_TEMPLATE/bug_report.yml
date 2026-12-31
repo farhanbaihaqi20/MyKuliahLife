@@ -1,0 +1,83 @@
+name: Bug report
+description: Laporkan perilaku yang tidak sesuai harapan
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Terima kasih sudah meluangkan waktu. Jangan laporkan kerentanan keamanan di sini — ikuti [SECURITY.md](https://github.com/farhanbaihaqi20/MyKuliahLife/blob/main/SECURITY.md).
+  - type: textarea
+    id: ringkasan
+    attributes:
+      label: Ringkasan masalah
+      description: Satu atau dua kalimat tentang apa yang salah.
+      placeholder: Saldo dompet tidak kembali setelah transaksi transfer dihapus.
+    validations:
+      required: true
+  - type: textarea
+    id: langkah
+    attributes:
+      label: Langkah reproduksi
+      description: Urutan langkah sampai masalah muncul. Sertakan data contoh jika perlu.
+      placeholder: |
+        1. Buka modul Keuangan
+        2. Tambah dompet "BCA" dan "Tunai"
+        3. Transfer Rp 50.000 dari BCA ke Tunai
+        4. Hapus transaksi transfer
+        5. Saldo BCA tidak kembali
+    validations:
+      required: true
+  - type: textarea
+    id: harapan
+    attributes:
+      label: Hasil yang diharapkan
+      placeholder: Saldo kedua dompet kembali seperti sebelum transfer.
+    validations:
+      required: true
+  - type: textarea
+    id: aktual
+    attributes:
+      label: Hasil yang terjadi
+      placeholder: Saldo BCA tetap berkurang Rp 50.000.
+    validations:
+      required: true
+  - type: dropdown
+    id: modul
+    attributes:
+      label: Modul terkait
+      options:
+        - Keuangan & Dompet
+        - Anggaran & Tagihan
+        - Akademik & Jadwal
+        - Ekstra (utang, BBM, perawatan)
+        - SehatKu
+        - Profil & KTM
+        - Autentikasi
+        - Lainnya
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode aplikasi
+      options:
+        - Mode Tamu (tanpa login)
+        - Akun dengan Supabase
+    validations:
+      required: true
+  - type: input
+    id: lingkungan
+    attributes:
+      label: Lingkungan
+      description: Perangkat, browser, dan versi.
+      placeholder: Windows 11, Chrome 143 / Android 15, PWA terpasang
+    validations:
+      required: true
+  - type: textarea
+    id: tambahan
+    attributes:
+      label: Konteks tambahan
+      description: Tangkapan layar, pesan error di console, atau catatan lain.
+    validations:
+      required: false

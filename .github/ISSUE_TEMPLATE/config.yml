@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Laporan kerentanan keamanan
+    url: https://github.com/farhanbaihaqi20/MyKuliahLife/security/advisories/new
+    about: Laporkan celah keamanan secara privat, jangan lewat issue publik.
+  - name: Pertanyaan penggunaan
+    url: https://www.mykuliahlife.web.id/
+    about: Coba aplikasi langsung dalam Mode Tamu sebelum melaporkan masalah.

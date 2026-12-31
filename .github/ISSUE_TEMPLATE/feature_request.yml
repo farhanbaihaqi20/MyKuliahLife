@@ -1,0 +1,53 @@
+name: Feature request
+description: Usulkan fitur atau perubahan perilaku
+title: "[feat] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Untuk perubahan besar, jelaskan dulu masalahnya — solusinya biasanya ikut jelas setelah itu.
+  - type: textarea
+    id: masalah
+    attributes:
+      label: Masalah yang ingin diselesaikan
+      description: Apa yang sekarang menyulitkan, dan kapan itu terjadi?
+      placeholder: Waktu patungan tugas kelompok, aku harus menghitung manual di kalkulator lalu mencatat dua transaksi terpisah.
+    validations:
+      required: true
+  - type: textarea
+    id: usulan
+    attributes:
+      label: Usulan solusi
+      placeholder: Kalkulator split bill yang langsung membuat catatan utang-piutang per peserta.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatif
+    attributes:
+      label: Alternatif yang sudah dipertimbangkan
+    validations:
+      required: false
+  - type: dropdown
+    id: modul
+    attributes:
+      label: Modul terkait
+      options:
+        - Keuangan & Dompet
+        - Anggaran & Tagihan
+        - Akademik & Jadwal
+        - Ekstra (utang, BBM, perawatan)
+        - SehatKu
+        - Profil & KTM
+        - Autentikasi & sinkronisasi
+        - Tampilan & aksesibilitas
+        - Baru (modul sendiri)
+    validations:
+      required: true
+  - type: textarea
+    id: tambahan
+    attributes:
+      label: Konteks tambahan
+      description: Sketsa, referensi aplikasi lain, atau catatan teknis.
+    validations:
+      required: false
