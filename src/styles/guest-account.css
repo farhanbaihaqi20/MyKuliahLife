@@ -3,7 +3,7 @@
    Aligned with the core slate/royal-blue design system. Minimal, crisp, zero slop.
    ============================================================================ */
 
-/* AuthView: Secondary Developer Demo Pill below Local Account Card */
+/* AuthView: Clean Secondary Demo Link below Local Account Card */
 .guest-btn-arrow {
   color: #64748B;
   flex-shrink: 0;
@@ -16,27 +16,27 @@
 }
 
 .auth-demo-inline-btn {
-  margin-top: 8px;
-  width: 100%;
+  margin: 10px auto 0;
+  width: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 7px 12px;
-  border-radius: 10px;
+  padding: 6px 12px;
+  border-radius: 999px;
   background: transparent;
-  border: 1px solid transparent;
+  border: none;
   color: #64748B;
-  font-size: 11.5px;
+  font-family: inherit;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  transition: background 0.16s ease, color 0.16s ease;
 }
 
 .auth-demo-inline-btn:hover:not(:disabled) {
-  background: #F1F5F9;
-  border-color: #E2E8F0;
-  color: #334155;
+  background: rgba(15, 23, 42, 0.05);
+  color: #1E293B;
 }
 
 .auth-demo-inline-btn:disabled {
@@ -44,15 +44,105 @@
   cursor: not-allowed;
 }
 
-.auth-demo-tag {
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  background: #E2E8F0;
+/* Mobile & Shared Terms Consent Checkbox */
+.auth-consent-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+  box-sizing: border-box;
+}
+
+.auth-consent-row:hover {
+  border-color: #CBD5E1;
+}
+
+.auth-consent-row.has-error {
+  border-color: #FCA5A5;
+  background: #FEF2F2;
+}
+
+.auth-consent-checkbox {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: #1665D8;
+  cursor: pointer;
+}
+
+.auth-consent-text {
+  font-size: 12px;
+  line-height: 1.48;
   color: #475569;
+  font-weight: 500;
+}
+
+.auth-consent-text a {
+  color: #1665D8;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-consent-text a:hover {
+  text-decoration: underline;
+}
+
+/* Clean Mobile Guest Divider & Footer */
+.guest-section-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94A3B8;
+}
+
+.guest-section-divider::before,
+.guest-section-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #E2E8F0;
+}
+
+.auth-trust-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #64748B;
+}
+
+.auth-legal-links {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: #CBD5E1;
+}
+
+.auth-legal-links a {
+  color: #64748B;
+  text-decoration: none;
+  font-weight: 600;
+  padding: 2px 4px;
+}
+
+.auth-legal-links a:hover {
+  color: #1665D8;
 }
 
 /* HomeView / DesktopHomeView: Subtle Mode Strip */

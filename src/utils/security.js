@@ -85,9 +85,43 @@ const COMMON_WEAK_PASSWORDS = new Set([
   'mahasiswa'
 ]);
 
+const COMMON_WEAK_ROOTS = [
+  'password',
+  'passwd',
+  'admin',
+  'qwerty',
+  'welcome',
+  'letmein',
+  'indonesia',
+  'mahasiswa',
+  'rahasia',
+  'kampus',
+  'abcdef'
+];
+
+const isPredictablePassword = (password) => {
+  const normalized = password.toLowerCase().trim();
+  if (COMMON_WEAK_PASSWORDS.has(normalized)) return true;
+
+  // All identical characters (e.g. "aaaaaaaa" or "11111111")
+  if (/^(.)\1+$/.test(normalized)) return true;
+
+  // Only flag simple "commonRoot + digits" when the password is short/trivial (e.g. "Password12", "Admin123", "Qwerty99")
+  // Never penalize long, complex passwords like "Password@123_2-22-2"
+  const hasSymbol = /[^A-Za-z0-9\s]/.test(password);
+  if (!hasSymbol && normalized.length <= 12) {
+    const coreLetters = normalized.replace(/[0-9]+$/g, '');
+    if (coreLetters.length >= 4 && COMMON_WEAK_ROOTS.includes(coreLetters)) {
+      return true;
+    }
+  }
+
+  return false;
+};
+
 /**
  * Validates password strength to prevent weak credentials and algorithmic hash DoS attacks.
- * Enforces minimum 8 characters, maximum 128 characters, requires letters & numbers, and blocks common passwords.
+ * Enforces minimum 8 characters, maximum 128 characters, requires letters & numbers, and blocks predictable passwords.
  * 
  * @param {string} password
  * @returns {{ valid: boolean, message: string }}
@@ -102,13 +136,74 @@ export const validateStrongPassword = (password) => {
   if (password.length > 128) {
     return { valid: false, message: 'Kata sandi maksimal 128 karakter demi keamanan komputasi hash.' };
   }
-  if (COMMON_WEAK_PASSWORDS.has(password.toLowerCase().trim())) {
-    return { valid: false, message: 'Kata sandi terlalu umum dan mudah ditebak. Harap gunakan kata sandi yang lebih unik.' };
+  if (isPredictablePassword(password)) {
+    return { valid: false, message: 'Kata sandi terlalu umum atau mudah ditebak. Hindari kata umum dan angka berurutan.' };
   }
   if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
     return { valid: false, message: 'Kata sandi harus mengandung kombinasi huruf dan angka.' };
   }
   return { valid: true, message: '' };
+};
+
+/**
+ * Evaluates live password strength consistently with validateStrongPassword().
+ * @param {string} password
+ * @returns {{ score: number, label: string, color: string, hint: string, hasMinLength: boolean, hasLetterAndNumber: boolean, hasMixedCase: boolean, hasSymbol: boolean, isCommon: boolean }}
+ */
+export const evaluatePasswordStrength = (password) => {
+  if (!password || typeof password !== 'string') {
+    return {
+      score: 0,
+      label: '',
+      color: '#CBD5E1',
+      hint: '',
+      hasMinLength: false,
+      hasLetterAndNumber: false,
+      hasMixedCase: false,
+      hasSymbol: false,
+      isCommon: false
+    };
+  }
+
+  const hasMinLength = password.length >= 8;
+  const hasLetterAndNumber = /[A-Za-z]/.test(password) && /[0-9]/.test(password);
+  const hasMixedCase = /[a-z]/.test(password) && /[A-Z]/.test(password);
+  const hasSymbol = /[^A-Za-z0-9\s]/.test(password);
+  const isCommon = isPredictablePassword(password);
+
+  if (!hasMinLength) {
+    return { score: 1, label: 'Lemah', color: '#EF4444', hint: 'Minimal 8 karakter', hasMinLength, hasLetterAndNumber, hasMixedCase, hasSymbol, isCommon };
+  }
+  if (isCommon) {
+    return { score: 1, label: 'Lemah', color: '#EF4444', hint: 'Terlalu umum / berurutan', hasMinLength, hasLetterAndNumber, hasMixedCase, hasSymbol, isCommon };
+  }
+  if (!hasLetterAndNumber) {
+    return { score: 1, label: 'Lemah', color: '#EF4444', hint: 'Padukan huruf & angka', hasMinLength, hasLetterAndNumber, hasMixedCase, hasSymbol, isCommon };
+  }
+
+  // Strong requires BOTH complexity (mixed case + symbol) OR a long unique passphrase (>= 14 chars)
+  const isStrong = (hasMixedCase && hasSymbol) || (password.length >= 14 && (hasMixedCase || hasSymbol));
+  if (isStrong) {
+    return { score: 3, label: 'Kuat', color: '#10B981', hint: 'Aman & sulit ditebak', hasMinLength, hasLetterAndNumber, hasMixedCase, hasSymbol, isCommon };
+  }
+
+  const nextHint = !hasSymbol
+    ? 'Tambah simbol (!@#$)'
+    : !hasMixedCase
+    ? 'Campur huruf besar & kecil'
+    : 'Panjangkan 10+ karakter';
+
+  return {
+    score: 2,
+    label: 'Sedang',
+    color: '#F59E0B',
+    hint: nextHint,
+    hasMinLength,
+    hasLetterAndNumber,
+    hasMixedCase,
+    hasSymbol,
+    isCommon
+  };
 };
 
 /**

@@ -4,7 +4,7 @@ import { Eye, EyeOff, Lock, Mail, User, ArrowRight, ShieldCheck, CheckCircle2, A
 import GoogleIcon from '../components/auth/GoogleIcon';
 import { DesktopAuthShowcase } from '../components/auth/DesktopAuthShowcase';
 import { useIsDesktop } from '../hooks/useIsDesktop';
-import { validateStrongPassword, formatAuthError, isValidEmail, sanitizeText } from '../utils/security';
+import { validateStrongPassword, evaluatePasswordStrength, formatAuthError, isValidEmail, sanitizeText } from '../utils/security';
 
 export const AuthView = () => {
   const { login, loginWithGoogle, register, resetPassword, enterLocalGuestAccount, enterDemoMode, hasSavedGuestAccount, verifySignupOtp, resendSignupOtp } = useApp();
@@ -19,6 +19,10 @@ export const AuthView = () => {
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [termsError, setTermsError] = useState(false);
+
+  const passwordStrength = mode === 'register' ? evaluatePasswordStrength(password) : null;
 
   // OTP Verification States
   const [pendingEmail, setPendingEmail] = useState('');
@@ -168,6 +172,12 @@ export const AuthView = () => {
   const handleGoogleSignIn = async () => {
     setErrorMsg('');
     setSuccessMsg('');
+    if (mode === 'register' && !agreedToTerms) {
+      setTermsError(true);
+      setErrorMsg('Harap setujui Ketentuan Layanan dan Kebijakan Privasi sebelum mendaftar.');
+      return;
+    }
+    setTermsError(false);
     setIsGoogleLoading(true);
 
     try {
@@ -262,6 +272,11 @@ export const AuthView = () => {
       const pwdCheck = validateStrongPassword(password);
       if (!pwdCheck.valid) {
         setErrorMsg(pwdCheck.message);
+        return;
+      }
+      if (!agreedToTerms) {
+        setTermsError(true);
+        setErrorMsg('Harap centang persetujuan Ketentuan Layanan dan Kebijakan Privasi sebelum membuat akun.');
         return;
       }
     } else if (password.length < 6) {
@@ -517,6 +532,7 @@ export const AuthView = () => {
                       setMode('login');
                       setErrorMsg('');
                       setSuccessMsg('');
+                      setTermsError(false);
                     }}
                   >
                     Masuk
@@ -530,6 +546,7 @@ export const AuthView = () => {
                       setMode('register');
                       setErrorMsg('');
                       setSuccessMsg('');
+                      setTermsError(false);
                     }}
                   >
                     Daftar Akun
@@ -633,7 +650,66 @@ export const AuthView = () => {
                         {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                       </button>
                     </div>
+                    {mode === 'register' && password && passwordStrength && (
+                      <div className="reset-strength-wrap" style={{ marginTop: 6 }} aria-live="polite">
+                        <div className="reset-strength-bars">
+                          {[1, 2, 3].map((lvl) => (
+                            <div
+                              key={lvl}
+                              className="reset-strength-segment"
+                              style={{ backgroundColor: passwordStrength.score >= lvl ? passwordStrength.color : '#E2E8F0' }}
+                            />
+                          ))}
+                        </div>
+                        <div className="reset-strength-meta" style={{ marginTop: 4 }}>
+                          <span style={{ color: passwordStrength.color, fontWeight: 700 }}>{passwordStrength.label}</span>
+                          <span className="reset-strength-hint">{passwordStrength.hint}</span>
+                        </div>
+                      </div>
+                    )}
                   </div>
+
+                  {mode === 'register' && (
+                    <label
+                      htmlFor="dauth-agree-terms"
+                      className={`dauth-consent-row ${termsError ? 'has-error' : ''}`}
+                    >
+                      <input
+                        id="dauth-agree-terms"
+                        type="checkbox"
+                        className="dauth-consent-checkbox"
+                        checked={agreedToTerms}
+                        onChange={(e) => {
+                          setAgreedToTerms(e.target.checked);
+                          if (e.target.checked) {
+                            setTermsError(false);
+                            setErrorMsg('');
+                          }
+                        }}
+                      />
+                      <span className="dauth-consent-text">
+                        Saya telah membaca dan menyetujui{' '}
+                        <a
+                          href="/terms.html"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          Ketentuan Layanan
+                        </a>{' '}
+                        serta{' '}
+                        <a
+                          href="/privacy.html"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          Kebijakan Privasi
+                        </a>{' '}
+                        MyKuliahLife.
+                      </span>
+                    </label>
+                  )}
 
                   <button
                     type="submit"
@@ -1029,6 +1105,7 @@ export const AuthView = () => {
                     setMode('login');
                     setErrorMsg('');
                     setSuccessMsg('');
+                    setTermsError(false);
                   }}
                 >
                   Masuk
@@ -1040,6 +1117,7 @@ export const AuthView = () => {
                     setMode('register');
                     setErrorMsg('');
                     setSuccessMsg('');
+                    setTermsError(false);
                   }}
                 >
                   Daftar Akun
@@ -1112,7 +1190,7 @@ export const AuthView = () => {
                     <input
                       type={showPassword ? 'text' : 'password'}
                       className="auth-modern-input"
-                      placeholder={mode === 'register' ? 'Minimal 8 karakter (huruf & angka)' : 'Masukkan kata sandi'}
+                      placeholder={mode === 'register' ? 'Min. 8 karakter (huruf & angka)' : 'Masukkan kata sandi'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
@@ -1127,7 +1205,66 @@ export const AuthView = () => {
                       {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </div>
+                  {mode === 'register' && password && passwordStrength && (
+                    <div className="reset-strength-wrap" style={{ marginTop: 6 }} aria-live="polite">
+                      <div className="reset-strength-bars">
+                        {[1, 2, 3].map((lvl) => (
+                          <div
+                            key={lvl}
+                            className="reset-strength-segment"
+                            style={{ backgroundColor: passwordStrength.score >= lvl ? passwordStrength.color : '#E2E8F0' }}
+                          />
+                        ))}
+                      </div>
+                      <div className="reset-strength-meta" style={{ marginTop: 4 }}>
+                        <span style={{ color: passwordStrength.color, fontWeight: 700 }}>{passwordStrength.label}</span>
+                        <span className="reset-strength-hint">{passwordStrength.hint}</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
+
+                {mode === 'register' && (
+                  <label
+                    htmlFor="auth-agree-terms"
+                    className={`auth-consent-row ${termsError ? 'has-error' : ''}`}
+                  >
+                    <input
+                      id="auth-agree-terms"
+                      type="checkbox"
+                      className="auth-consent-checkbox"
+                      checked={agreedToTerms}
+                      onChange={(e) => {
+                        setAgreedToTerms(e.target.checked);
+                        if (e.target.checked) {
+                          setTermsError(false);
+                          setErrorMsg('');
+                        }
+                      }}
+                    />
+                    <span className="auth-consent-text">
+                      Saya telah membaca dan menyetujui{' '}
+                      <a
+                        href="/terms.html"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        Ketentuan Layanan
+                      </a>{' '}
+                      serta{' '}
+                      <a
+                        href="/privacy.html"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        Kebijakan Privasi
+                      </a>{' '}
+                      MyKuliahLife.
+                    </span>
+                  </label>
+                )}
 
                 <button
                   type="submit"
@@ -1155,10 +1292,10 @@ export const AuthView = () => {
           )}
         </div>
 
-        {/* Local Guest Account & Developer Demo Options */}
+        {/* Local Guest Account & Demo Options (Clean & Contained) */}
         <div className="auth-guest-section">
-          <div className="guest-section-header">
-            <span>Belum ingin daftar akun cloud?</span>
+          <div className="guest-section-divider">
+            <span>atau lanjutkan tanpa cloud</span>
           </div>
           <button
             type="button"
@@ -1176,8 +1313,8 @@ export const AuthView = () => {
                 </span>
                 <span className="guest-btn-subtitle">
                   {hasSavedGuestAccount
-                    ? 'Data tersimpan di browser ini siap dilanjutkan'
-                    : 'Fitur lengkap lokal, bisa ditautkan ke Email/Google nanti'}
+                    ? 'Data tersimpan di perangkat ini'
+                    : 'Bisa ditautkan ke Email/Google nanti'}
                 </span>
               </div>
             </div>
@@ -1191,21 +1328,20 @@ export const AuthView = () => {
             disabled={loading || isGoogleLoading}
           >
             <FlaskConical size={13} />
-            <span>Mode Demo (Data Contoh)</span>
-            <span className="auth-demo-tag">Testing</span>
+            <span>Coba Mode Demo</span>
           </button>
         </div>
 
-        {/* Security & Cloud Trust Footer */}
+        {/* Clean Minimal Trust & Legal Footer */}
         <footer className="auth-modern-footer">
-          <div className="auth-trust-badge">
-            <ShieldCheck size={14} className="trust-icon" />
-            <span>Keamanan data terproteksi dengan enkripsi cloud 256-bit</span>
+          <div className="auth-trust-inline">
+            <ShieldCheck size={13} className="trust-icon" />
+            <span>Data terenkripsi &amp; sinkron aman ke cloud</span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '12px', marginTop: '12px', fontSize: '11.5px', color: '#94A3B8' }}>
-            <a href="/terms.html" target="_blank" rel="noopener noreferrer" style={{ color: '#64748B', textDecoration: 'none' }}>Ketentuan Layanan</a>
-            <span>•</span>
-            <a href="/privacy.html" target="_blank" rel="noopener noreferrer" style={{ color: '#64748B', textDecoration: 'none' }}>Kebijakan Privasi</a>
+          <div className="auth-legal-links">
+            <a href="/terms.html" target="_blank" rel="noopener noreferrer">Ketentuan Layanan</a>
+            <span aria-hidden="true">·</span>
+            <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Kebijakan Privasi</a>
           </div>
         </footer>
       </div>

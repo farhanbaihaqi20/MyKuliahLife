@@ -20,6 +20,10 @@ import {
   calculateRemBedtimes,
   build7DayMetrics
 } from '../src/utils/wellnessAnalytics.js';
+import {
+  validateStrongPassword,
+  evaluatePasswordStrength
+} from '../src/utils/security.js';
 
 // --- dateCycle ---
 test('getFinancialCycle computes exact totalDays and daysRemaining without off-by-one', () => {
@@ -217,4 +221,24 @@ test('build7DayMetrics ignores deleted habit IDs when computing habitCompleted',
   const todayRow = series[series.length - 1];
   assert.equal(todayRow.habitCompleted, 1);
   assert.equal(todayRow.habitTotal, 1);
+});
+
+// --- password strength ---
+test('evaluatePasswordStrength blocks predictable words+digits and requires complexity for Kuat', () => {
+  // Simple common words with plain digits -> Lemah
+  assert.equal(evaluatePasswordStrength('Password12').label, 'Lemah');
+  assert.equal(validateStrongPassword('Password12').valid, false);
+  assert.equal(evaluatePasswordStrength('Password123').label, 'Lemah');
+  assert.equal(evaluatePasswordStrength('Admin123').label, 'Lemah');
+  assert.equal(evaluatePasswordStrength('Qwerty99').label, 'Lemah');
+
+  // Unique without special symbol -> Sedang (not Kuat)
+  assert.equal(evaluatePasswordStrength('KopiKampus92').label, 'Sedang');
+  assert.equal(validateStrongPassword('KopiKampus92').valid, true);
+
+  // Complex passwords WITH special symbols & mixed case -> Kuat (even if containing a common word)
+  assert.equal(evaluatePasswordStrength('Kopi#Kampus92').label, 'Kuat');
+  assert.equal(validateStrongPassword('Kopi#Kampus92').valid, true);
+  assert.equal(evaluatePasswordStrength('Password@123_2-22-2').label, 'Kuat');
+  assert.equal(validateStrongPassword('Password@123_2-22-2').valid, true);
 });

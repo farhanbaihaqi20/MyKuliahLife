@@ -65,10 +65,13 @@
   .desktop-shell select:focus-visible,
   .desktop-shell [role='button']:focus-visible,
   .dauth-shell button:focus-visible,
-  .dauth-shell a:focus-visible,
-  .dauth-shell input:focus-visible {
+  .dauth-shell a:focus-visible {
     outline: 2px solid var(--d-primary);
     outline-offset: 2px;
+  }
+
+  .dauth-shell input:focus-visible {
+    outline: none;
   }
 
   /* Splash Screen on Desktop */
@@ -2144,6 +2147,53 @@
 
   .dauth-pwd-toggle:hover {
     color: var(--d-ink-secondary);
+  }
+
+  /* Desktop Terms & Privacy Consent Checkbox */
+  .dauth-consent-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: var(--d-radius-control);
+    border: 1px solid var(--d-border);
+    background: var(--d-surface-subtle);
+    cursor: pointer;
+    transition: border-color 0.14s ease, background-color 0.14s ease;
+  }
+
+  .dauth-consent-row:hover {
+    border-color: var(--d-border-strong);
+  }
+
+  .dauth-consent-row.has-error {
+    border-color: #FCA5A5;
+    background: #FEF2F2;
+  }
+
+  .dauth-consent-checkbox {
+    width: 14px;
+    height: 14px;
+    margin-top: 2px;
+    flex-shrink: 0;
+    accent-color: var(--d-primary);
+    cursor: pointer;
+  }
+
+  .dauth-consent-text {
+    font-size: 11px;
+    line-height: 1.42;
+    color: var(--d-ink-secondary);
+  }
+
+  .dauth-consent-text a {
+    color: var(--d-primary);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .dauth-consent-text a:hover {
+    text-decoration: underline;
   }
 
   .dauth-submit-btn {

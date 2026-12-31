@@ -3442,7 +3442,7 @@ select,
 
 .auth-modern-input {
   width: 100%;
-  padding: 11.5px 14px 11.5px 38px;
+  padding: 11.5px 40px 11.5px 38px;
   border-radius: 12px;
   border: 1.5px solid #E2E8F0;
   background: #F8FAFC;
@@ -3546,7 +3546,12 @@ select,
 
 /* Guest / Demo Mode Section */
 .auth-guest-section {
-  margin-top: 16px;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   text-align: center;
 }
 
@@ -3559,24 +3564,26 @@ select,
 
 .auth-modern-guest-btn {
   width: 100%;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
+  gap: 10px;
+  padding: 12px 14px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.75);
-  backdrop-filter: blur(10px);
-  border: 1px dashed #CBD5E1;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
   text-align: left;
+  min-width: 0;
 }
 
 .auth-modern-guest-btn:hover:not(:disabled) {
   background: #FFFFFF;
-  border-color: #2563EB;
-  border-style: solid;
-  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08);
+  border-color: #BFDBFE;
+  box-shadow: 0 4px 12px rgba(22, 101, 216, 0.08);
   transform: translateY(-1px);
 }
 
@@ -3588,15 +3595,17 @@ select,
 .guest-btn-content {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
 }
 
 .guest-btn-badge {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 10px;
   background: #EFF6FF;
-  color: #2563EB;
+  color: #1665D8;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3606,17 +3615,24 @@ select,
 .guest-btn-text {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .guest-btn-title {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .guest-btn-subtitle {
-  font-size: 11px;
+  font-size: 11.5px;
   color: #64748B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .guest-btn-sparkle {
@@ -3626,7 +3642,11 @@ select,
 
 /* Footer Note */
 .auth-modern-footer {
-  margin-top: 18px;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid #E2E8F0;
   text-align: center;
 }
 

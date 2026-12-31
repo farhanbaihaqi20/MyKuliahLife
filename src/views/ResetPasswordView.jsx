@@ -16,7 +16,7 @@ import {
 import confetti from 'canvas-confetti';
 import { DesktopAuthShowcase } from '../components/auth/DesktopAuthShowcase';
 import { useIsDesktop } from '../hooks/useIsDesktop';
-import { validateStrongPassword, formatAuthError } from '../utils/security';
+import { validateStrongPassword, evaluatePasswordStrength, formatAuthError } from '../utils/security';
 
 export const ResetPasswordView = () => {
   const { updatePassword, setIsResetPasswordModalOpen, logout } = useApp();
@@ -30,27 +30,12 @@ export const ResetPasswordView = () => {
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  // Live Password Requirements
-  const hasMinLength = newPassword.length >= 8;
-  const hasLetterAndNumber = /[a-zA-Z]/.test(newPassword) && /[0-9]/.test(newPassword);
+  // Live Password Strength & Requirements (shared with AuthView)
+  const strength = evaluatePasswordStrength(newPassword);
+  const hasMinLength = strength.hasMinLength;
+  const hasLetterAndNumber = strength.hasLetterAndNumber;
   const isConfirmMatch = confirmPassword.length > 0 && newPassword === confirmPassword;
   const isConfirmMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
-
-  // Password Strength Calculation
-  const getPasswordStrength = (pass) => {
-    if (!pass) return { score: 0, label: '', color: '#CBD5E1' };
-    if (pass.length < 8) return { score: 1, label: 'Terlalu Pendek', color: '#EF4444' };
-
-    let score = 1;
-    if (pass.length >= 10) score++;
-    if (/[0-9]/.test(pass) && /[a-zA-Z]/.test(pass)) score++;
-    if (/[^a-zA-Z0-9]/.test(pass)) score++;
-
-    if (score <= 2) return { score: 2, label: 'Cukup Kuat', color: '#F59E0B' };
-    return { score: 3, label: 'Kuat & Aman', color: '#10B981' };
-  };
-
-  const strength = getPasswordStrength(newPassword);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
